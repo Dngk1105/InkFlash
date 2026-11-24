@@ -48,6 +48,20 @@ static size_t copy_span(char *buffer, size_t capacity, const char *text, size_t 
     return length;
 }
 
+/* Sum of the glyph advances of a NUL-terminated UTF-8 string, px. u8g2_GetUTF8Width() drops the blank columns after the
+ * last glyph, so centered and right-aligned text would land beside its place in Figma, which counts them. */
+static int16_t advance_width(u8g2_t *u8g2, const char *text) {
+    u8x8_t *u8x8  = u8g2_GetU8x8(u8g2);
+    int16_t width = 0;
+    u8x8_utf8_init(u8x8);
+    for (;; text++) {
+        const uint16_t code = u8x8_utf8_next(u8x8, (uint8_t)*text);
+        if (code == 0xFFFF) { return width; } /* end of string */
+        if (code == 0xFFFE) { continue; }     /* inside a multi-byte character */
+        width = (int16_t)(width + u8g2_GetGlyphWidth(u8g2, code));
+    }
+}
+
 /* Width in px of a UTF-8 span in the selected font. A span too long for one line buffer reports INT16_MAX, so the
  * line breaker never keeps a line that draw_line() could not copy whole. */
 static int16_t measure_span(ink_ui_canvas_t *canvas, const char *text, size_t length) {
@@ -55,7 +69,7 @@ static int16_t measure_span(ink_ui_canvas_t *canvas, const char *text, size_t le
     if (length >= SPAN_BYTES) { return INT16_MAX; }
     char span[SPAN_BYTES];
     copy_span(span, sizeof(span), text, length);
-    return (int16_t)u8g2_GetUTF8Width(&ui_screen(canvas)->u8g2, span);
+    return advance_width(&ui_screen(canvas)->u8g2, span);
 }
 
 /* y reference of u8g2_SetFontPosTop is ascent + 1, which draws every glyph one pixel below the typographic baseline and
@@ -209,7 +223,7 @@ static void reserve_ellipsis(ink_ui_canvas_t *canvas, layout_t *layout, int16_t 
     line_t       *last     = &layout->items[layout->count - 1];
     u8g2_t       *u8g2     = &ui_screen(canvas)->u8g2;
     const char   *ellipsis = u8g2_IsGlyph(u8g2, 0x2026) ? "\xE2\x80\xA6" : "...";
-    const int16_t el_w     = (int16_t)u8g2_GetUTF8Width(u8g2, ellipsis);
+    const int16_t el_w     = advance_width(u8g2, ellipsis);
 
     while (last->length > 0) {
         const int16_t text_w = measure_span(canvas, last->start, last->length);

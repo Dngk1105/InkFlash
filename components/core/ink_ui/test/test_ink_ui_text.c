@@ -306,10 +306,34 @@ static void test_baseline_is_ascent_below_top(void) {
     TEST_ASSERT_EQUAL_INT(rect.y + 15, last);
 }
 
+/* Purpose: right and center alignment must count the blank columns after the last glyph, as Figma does.
+ * Does: "Hg" advances 16 px in a 48 px rect; END and CENTER must give the same frame as START moved 32 px and 16 px. */
+static void test_align_uses_advance_width(void) {
+    static uint8_t       expected[FRAME_BYTES];
+    const ink_ui_align_t aligns[]  = {INK_UI_ALIGN_CENTER, INK_UI_ALIGN_END};
+    const int16_t        offsets[] = {16, 32};
+    ink_ui_text_style_t  style     = {.font = &ink_ui_font_unifont_vi_16, .max_lines = 1, .line_gap = 0};
+    for (int i = 0; i < 2; i++) {
+        ink_ui_rect_t rect = {.x = (int16_t)(8 + offsets[i]), .y = 8, .width = 16, .height = 16};
+        style.align        = INK_UI_ALIGN_START;
+        memset(s_frame, 0xFF, sizeof(s_frame));
+        ink_ui_text_draw(&s_canvas, rect, "Hg", &style, INK_UI_PAINT_BLACK);
+        memcpy(expected, s_frame, sizeof(expected));
+
+        rect        = (ink_ui_rect_t){.x = 8, .y = 8, .width = 48, .height = 16};
+        style.align = aligns[i];
+        memset(s_frame, 0xFF, sizeof(s_frame));
+        const ink_ui_size_t drawn = ink_ui_text_draw(&s_canvas, rect, "Hg", &style, INK_UI_PAINT_BLACK);
+        TEST_ASSERT_EQUAL_INT16(16, drawn.width);
+        TEST_ASSERT_EQUAL_MEMORY(expected, s_frame, sizeof(expected));
+    }
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_line_height_positive);
     RUN_TEST(test_baseline_is_ascent_below_top);
+    RUN_TEST(test_align_uses_advance_width);
     RUN_TEST(test_vietnamese_glyphs_present);
     RUN_TEST(test_example5_measure_wrap);
     RUN_TEST(test_newline_forces_break);
