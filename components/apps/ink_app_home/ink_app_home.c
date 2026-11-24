@@ -3,6 +3,7 @@
 
 #include "esp_log.h"
 #include "ink_display_frame.h"
+#include "ink_gesture_types.h"
 #include "ink_platform.h"
 #include "ink_ui.h"
 #include "views/home_help_portrait_view.gen.h"
@@ -26,19 +27,19 @@ enum : uint8_t {
 
 #define COMMAND_HELP INK_KEYMAP_COMMAND_APP_BASE
 
-/* A PRESS next, A DOUBLE_PRESS previous, B PRESS select, B HOLD back (closes help; ignored at the root of Home), A+B PRESS help.
+/* A PRESS previous, B PRESS next, B HOLD select, A HOLD back (closes help; ignored at the root of Home), A+B PRESS help.
  * REVIEW(app_home): A+B PRESS for help is meant for every app; system does not reserve it yet. */
 static const ink_keymap_table_t s_app_table = {
     .count = 5,
     .entries =
         {
-                  {.gesture = {INK_GESTURE_MODIFIER_NONE, INK_GESTURE_SOURCE_BUTTON, INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_PRESS},
-             .command = INK_KEYMAP_COMMAND_NEXT},
-                  {.gesture = {INK_GESTURE_MODIFIER_NONE, INK_GESTURE_SOURCE_BUTTON, INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_DOUBLE_PRESS},
-             .command = INK_KEYMAP_COMMAND_PREV},
                   {.gesture = {INK_GESTURE_MODIFIER_NONE, INK_GESTURE_SOURCE_BUTTON, INK_GESTURE_BUTTON_B, INK_GESTURE_TYPE_PRESS},
-             .command = INK_KEYMAP_COMMAND_SELECT},
+             .command = INK_KEYMAP_COMMAND_NEXT},
+                  {.gesture = {INK_GESTURE_MODIFIER_NONE, INK_GESTURE_SOURCE_BUTTON, INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_PRESS},
+             .command = INK_KEYMAP_COMMAND_PREV},
                   {.gesture = {INK_GESTURE_MODIFIER_NONE, INK_GESTURE_SOURCE_BUTTON, INK_GESTURE_BUTTON_B, INK_GESTURE_TYPE_HOLD},
+             .command = INK_KEYMAP_COMMAND_SELECT},
+                  {.gesture = {INK_GESTURE_MODIFIER_NONE, INK_GESTURE_SOURCE_BUTTON, INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_HOLD},
              .command = INK_KEYMAP_COMMAND_BACK},
                   {.gesture = {INK_GESTURE_MODIFIER_NONE, INK_GESTURE_SOURCE_BUTTON, INK_GESTURE_BUTTON_AB, INK_GESTURE_TYPE_PRESS},
              .command = COMMAND_HELP},
@@ -136,15 +137,15 @@ static const char *item_status(uint8_t item) {
 static const char *command_label(ink_keymap_command_t command) {
     switch (command) {
         case INK_KEYMAP_COMMAND_NEXT:
-            return "Tiếp";
+            return "Next";
         case INK_KEYMAP_COMMAND_PREV:
-            return "Trước";
+            return "Prev";
         case INK_KEYMAP_COMMAND_SELECT:
-            return "Mở";
+            return "Select";
         case INK_KEYMAP_COMMAND_BACK:
-            return "Đóng";
+            return "Close";
         case COMMAND_HELP:
-            return "Trợ giúp";
+            return "Help";
         default:
             return "";
     }
