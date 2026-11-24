@@ -12,6 +12,7 @@
 #include "ink_platform.h"
 #include "ink_scene.h"
 #include "ink_session.h"
+#include "ink_system_internal.h"
 #include "ink_ui.h"
 #include <stdatomic.h>
 #include <stdbool.h>
@@ -30,6 +31,7 @@ typedef enum : uint8_t {
     MESSAGE_SOURCE_DISPLAY, /* report of the display task: a frame was drawn, a cleanup ran... */
     MESSAGE_SOURCE_BOOT,    /* boot finished: open the first app on the main task (apps draw only from the main task) */
     MESSAGE_SOURCE_IDLE,    /* the idle timer of the wake session fired */
+    MESSAGE_SOURCE_BAR,     /* the revert timer of the bar fired */
     /* EXTEND(system): one source per module that posts messages (storage...). */
 } message_source_t;
 
@@ -138,6 +140,39 @@ static void show_top_scene(bool call_enter) {
     if (call_enter) { top.scene->enter(top.state, false); }
     refresh_wait_masks();
     top.scene->draw(top.state);
+}
+
+/* ---- Bar ---- */
+/* Design: docs/design/app-framework.md. The app draws the bar in its own frames; system draws it alone only when no
+ * frame of the app will show the change. */
+
+static ink_platform_timer_t s_bar_timer;
+
+static void post_bar(void *user_data) {
+    (void)user_data;
+    const message_t message = {.source = MESSAGE_SOURCE_BAR};
+    post_message(&message);
+}
+
+/* Labels of the scene on top; false when no app is open. */
+static bool bar_labels(system_bar_labels_t *out) {
+    top_scene_t top;
+    if (!get_top_scene(&top)) { return false; }
+    *out = (system_bar_labels_t){
+        .scene_table   = top.scene->keymap,
+        .app_table     = s_app->app_table,
+        .command_label = s_app->command_label,
+    };
+    return true;
+}
+
+void ink_system_draw_bar(ink_ui_canvas_t *canvas) {
+    system_bar_labels_t labels;
+    if (canvas != nullptr && bar_labels(&labels)) { system_bar_draw(canvas, &labels); }
+}
+
+void ink_system_notice(const char *text) {
+    system_bar_set_notice(text);
 }
 
 /* Close the open app: stop it and forget its stack. */
@@ -403,6 +438,25 @@ void ink_system_after_report(void (*next)(const uint8_t *state)) {
     s_after_report = next;
 }
 
+/* ---- Bar refresh ---- */
+
+/* Feed the held gesture to the bar, set its timer, and draw the bar alone if it changed. A frame still pending, or a
+ * scene in the middle of a two-phase draw, goes first: the next display report calls this again. */
+static void update_bar(void) {
+    ink_gesture_progress_t progress;
+    system_bar_progress(ink_input_progress(&progress) ? &progress : nullptr);
+
+    uint32_t deadline_ms = 0;
+    if (system_bar_next_deadline(&deadline_ms)) {
+        const int32_t remaining_ms = (int32_t)(deadline_ms - ink_platform_now_ms());
+        ESP_ERROR_CHECK_WITHOUT_ABORT(ink_platform_timer_start(s_bar_timer, remaining_ms > 0 ? (uint32_t)remaining_ms : 1));
+    }
+    if (s_app == nullptr || !s_app->shows_bar || s_after_report != nullptr) { return; }
+    if (ink_session_phase(&s_session) != INK_SESSION_PHASE_ACTIVE || ink_display_has_pending()) { return; }
+    system_bar_labels_t labels;
+    if (bar_labels(&labels)) { system_bar_refresh(&labels); }
+}
+
 /* ---- Gestures ---- */
 
 static void open_home(void) {
@@ -420,6 +474,7 @@ static void handle_gesture(const ink_gesture_t *gesture) {
     if (s_app == nullptr) { return; } /* a button pressed before the boot message was handled */
     /* Saving: nothing may draw over the background frame. */
     if (ink_session_phase(&s_session) != INK_SESSION_PHASE_ACTIVE) { return; }
+    system_bar_gesture(gesture, ink_platform_now_ms()); /* before the command: the frame it draws shows the gesture */
     if (gesture->type == INK_GESTURE_TYPE_HOLD_AB_SHORT) {
         if (s_app != s_apps[0]) { open_home(); } /* already in Home: ignored (docs/design/input/input.md) */
         return;
@@ -515,12 +570,16 @@ static void task_main(void *user_data) {
             case MESSAGE_SOURCE_IDLE:
                 run_session(INK_SESSION_EVENT_TIMER, 0);
                 break;
+            case MESSAGE_SOURCE_BAR:
+                system_bar_tick(ink_platform_now_ms());
+                break;
         }
         if (uxQueueMessagesWaiting(s_queue) == 0) {
             ink_input_on_queue_empty(messages_dropped, &gestures);
             handle_gestures(&gestures);
             messages_dropped = false;
         }
+        update_bar();
     }
 }
 
@@ -562,6 +621,8 @@ esp_err_t ink_system_start(const ink_system_config_t *config) {
     };
     if (ink_ui_canvas_init(&s_background_canvas, &frame_info, INK_UI_ROTATION_0) != INK_UI_OK) { return ESP_ERR_NOT_SUPPORTED; }
     esp_err_t error = ink_platform_timer_create(post_idle, nullptr, "ink_idle", &s_idle_timer);
+    if (!system_bar_init(&frame_info)) { return ESP_ERR_NOT_SUPPORTED; }
+    if (error == ESP_OK) { error = ink_platform_timer_create(post_bar, nullptr, "ink_bar", &s_bar_timer); }
     if (error == ESP_OK) { error = create_queue_task(); }
     if (error == ESP_OK) { error = ink_input_start(config->buttons, config->button_count, post_input, post_input_from_isr); }
 

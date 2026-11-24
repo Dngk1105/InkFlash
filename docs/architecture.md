@@ -8,7 +8,7 @@ Máy dùng deep sleep gần như cả ngày. Trên ESP32-S3, mỗi lần wake l�
 | Module | Việc | Task | Core module | Có code | Được gọi |
 |---|---|---|---|---|---|
 | `apps/` | Home, Settings và các app khác: hàm vòng đời, app table, scene | main | | Có (Home) | `system`, `study`, `display`, `ui` |
-| `system/` | Nhận message từ main queue, chuyển cho `session` và app, chạy scene stack, đi ngủ | main | | Có | `session`, `input`, `display`, `keymap`, `scene`, `ui` (vẽ background frame), `platform`; app qua con trỏ hàm do `main` đưa vào |
+| `system/` | Nhận message từ main queue, chuyển cho `session` và app, chạy scene stack, đi ngủ | main | | Có | `session`, `input`, `display`, `keymap`, `scene`, `bar`, `ui` (vẽ background frame và bar), `platform`; app qua con trỏ hàm do `main` đưa vào |
 | `study/` | Hàng thẻ đến hạn, chấm điểm | main | Có | Chưa | `fsrs`, `record`; storage và đồng hồ qua port |
 | `display/` | Owner duy nhất của panel: take frame kèm intent, chọn preset và profile, cleanup khi idle, tắt analog power, gọi driver, đo thời gian | display | | Có | `display_policy`, `frame_slots`, `hal`, `platform` |
 | `display_policy/` | Phần quyết định của `display`: so frame, tìm changed window, giữ debt và edge flag của từng pixel, chọn decision, cleanup stage khi idle, dựng old plane | display | Có | Có | Chỉ thư viện C chuẩn |
@@ -17,6 +17,7 @@ Máy dùng deep sleep gần như cả ngày. Trên ESP32-S3, mỗi lần wake l�
 | `input/` | Shell module của `gesture`: interrupt nút, timestamp, timer theo deadline của `gesture`, resync, nhận gesture config và wait mask | main | | Có | `gesture`, `hal`, `platform` |
 | `gesture/` | Edge của nút, IMU → gesture | main | Có | Có | Chỉ thư viện C chuẩn |
 | `keymap/` | Gesture → command theo keymap table của app; kiểm keymap table | main | Có | Có | `gesture` (chỉ dùng kiểu gesture) |
+| `bar/` | Gesture vừa phát và gesture đang giữ → hình của bar; hẹn lúc về hình nghỉ | main | Có | Có | `gesture` (chỉ dùng kiểu gesture) |
 | `scene/` | Scene stack trong app | main | Có | Có | Chỉ thư viện C chuẩn |
 | `fsrs/`, `record/` | Tính lịch ôn, mã hoá bản ghi | main | Có | Chưa | Chỉ thư viện C chuẩn |
 | `ui/` | Họa cụ để app vẽ lên frame: canvas, primitive, paint, chữ, thước | main | Có | Có | `u8g2`; `display_policy` (chỉ dùng kiểu frame info) |

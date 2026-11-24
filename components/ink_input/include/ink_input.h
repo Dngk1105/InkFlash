@@ -60,6 +60,14 @@ void ink_input_handle(const ink_input_message_t *message, ink_gesture_output_t *
 void ink_input_on_queue_empty(bool messages_dropped, ink_gesture_output_t *out_gestures);
 
 /**
+ * @brief Gesture being held now.
+ * @par Called from
+ * Main task, after ink_input_handle().
+ * @return false if nothing is held, or not started.
+ */
+bool ink_input_progress(ink_gesture_progress_t *out_progress);
+
+/**
  * @brief Change the gesture config; gestures in progress use it at once.
  * @par Called from
  * Main task (Settings app).

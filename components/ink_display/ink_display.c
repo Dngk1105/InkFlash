@@ -238,6 +238,14 @@ esp_err_t ink_display_submit(uint8_t *buffer, uint32_t input_ms, ink_display_int
     return ESP_OK;
 }
 
+bool ink_display_has_pending(void) {
+    if (s_task == nullptr) { return false; }
+    lock();
+    const int8_t pending = ink_frame_slots_pending(&s_slots);
+    unlock();
+    return pending != INK_FRAME_SLOTS_NONE;
+}
+
 /* ---- Profile from preset and temperature (display task) ---- */
 
 static bool band_profile(const ink_hal_display_band_t *bands, uint8_t count, int8_t celsius, uint16_t *out_id) {

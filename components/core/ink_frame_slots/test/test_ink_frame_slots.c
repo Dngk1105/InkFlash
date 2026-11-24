@@ -133,6 +133,15 @@ static void test_assume_shown_is_latest(void) {
     TEST_ASSERT_EQUAL(0, lease.copy_from);
 }
 
+static void test_pending_until_taken(void) {
+    TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_NONE, ink_frame_slots_pending(nullptr));
+    TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_NONE, ink_frame_slots_pending(&s_state));
+    const int8_t frame = acquire_and_submit();
+    TEST_ASSERT_EQUAL(frame, ink_frame_slots_pending(&s_state));
+    TEST_ASSERT_EQUAL(frame, ink_frame_slots_take(&s_state));
+    TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_NONE, ink_frame_slots_pending(&s_state));
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_rejects_null);
@@ -145,5 +154,6 @@ int main(void) {
     RUN_TEST(test_show_rejects_frame_not_taken);
     RUN_TEST(test_release_keeps_image_for_next_acquire);
     RUN_TEST(test_assume_shown_is_latest);
+    RUN_TEST(test_pending_until_taken);
     return UNITY_END();
 }

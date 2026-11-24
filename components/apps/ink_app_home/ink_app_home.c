@@ -22,7 +22,6 @@ enum : uint8_t {
 
 enum : uint8_t {
     ROOM_STATE_SELECTED = 0, /* selected item */
-    ROOM_STATE_NOTICE,       /* 1 = the bar shows "not available" in place of the button labels */
 };
 
 #define COMMAND_HELP INK_KEYMAP_COMMAND_APP_BASE
@@ -151,12 +150,6 @@ static const char *command_label(ink_keymap_command_t command) {
     }
 }
 
-static const char *press_label(ink_gesture_button_t button) {
-    const ink_gesture_t  gesture = {INK_GESTURE_MODIFIER_NONE, INK_GESTURE_SOURCE_BUTTON, button, INK_GESTURE_TYPE_PRESS};
-    ink_keymap_command_t command;
-    return ink_keymap_lookup(nullptr, &s_app_table, &gesture, &command) ? command_label(command) : "";
-}
-
 /* Short text of the gestures the Home table uses.
  * EXTEND(app_home): add the other gestures when a user can remap the table in Settings. */
 static const char *gesture_label(const ink_gesture_t *gesture) {
@@ -177,11 +170,9 @@ static const char *gesture_label(const ink_gesture_t *gesture) {
 /* ---- Scene room ---- */
 
 /* TODO(app_home): landscape view (home_main_landscape) once system knows the orientation.
- * TODO(app_home): gesture sprites of the bar once system owns the bar; the view draws both buttons idle.
  * PERF(app_home): every object of the room is its own bitmap; draw time is not measured. */
 static home_main_portrait_view_data_t room_data(const uint8_t *state) {
     const uint8_t selected = state[ROOM_STATE_SELECTED];
-    const bool    notice   = state[ROOM_STATE_NOTICE] != 0;
     return (home_main_portrait_view_data_t){
         .show_flashcard_idle     = selected != MASCOT_FLASHCARD,
         .show_flashcard_selected = selected == MASCOT_FLASHCARD,
@@ -194,20 +185,24 @@ static home_main_portrait_view_data_t room_data(const uint8_t *state) {
         .show_sleep_marker       = selected == MASCOT_SLEEP,
         .app_name                = item_name(selected),
         .status                  = item_status(selected),
-        .show_hint               = !notice,
-        .label_a                 = press_label(INK_GESTURE_BUTTON_A),
-        .label_b                 = press_label(INK_GESTURE_BUTTON_B),
-        .show_notice             = notice,
-        .notice                  = "Chưa có app",
-        .show_hold               = false,
+        .label_a                 = "", /* the bar is drawn by system, not by this view */
+        .label_b                 = "",
+        .notice                  = "",
         .hold_label              = "",
     };
 }
 
+/* Room, info and bar into the frame the canvas is bound to. */
+static void draw_room(const uint8_t *state) {
+    const home_main_portrait_view_data_t data = room_data(state);
+    home_main_portrait_view_draw_room(&s_canvas, &data);
+    home_main_portrait_view_draw_info(&s_canvas, &data);
+    ink_system_draw_bar(&s_canvas);
+}
+
 static void room_submit(const uint8_t *state, ink_display_intent_t intent) {
     if (!begin_frame()) { return; }
-    const home_main_portrait_view_data_t data = room_data(state);
-    home_main_portrait_view_draw(&s_canvas, &data);
+    draw_room(state);
     end_frame(intent, 0);
 }
 
@@ -215,7 +210,6 @@ static void room_submit(const uint8_t *state, ink_display_intent_t intent) {
 static void room_enter(uint8_t *state, bool restored) {
     (void)restored;
     if (state[ROOM_STATE_SELECTED] >= item_count()) { state[ROOM_STATE_SELECTED] = MASCOT_FLASHCARD; }
-    state[ROOM_STATE_NOTICE] = 0;
 }
 
 /* Whole screen: intent PAGE, because the scene just opened or came back (help closed). */
@@ -227,7 +221,6 @@ static void room_draw(const uint8_t *state) {
 static void room_move(uint8_t *state, int8_t step) {
     const uint8_t count        = item_count();
     state[ROOM_STATE_SELECTED] = (uint8_t)((state[ROOM_STATE_SELECTED] + count + step) % count);
-    state[ROOM_STATE_NOTICE]   = 0;
     room_submit(state, INK_DISPLAY_INTENT_TEXT);
 }
 
@@ -242,8 +235,7 @@ static void room_activate(uint8_t *state) {
         ESP_ERROR_CHECK_WITHOUT_ABORT(ink_system_open_app(app));
         return;
     }
-    state[ROOM_STATE_NOTICE] = 1;
-    room_submit(state, INK_DISPLAY_INTENT_TEXT);
+    ink_system_notice("Chưa có app");
 }
 
 static bool room_command(uint8_t *state, ink_keymap_command_t command) {
@@ -274,8 +266,7 @@ static void help_enter(uint8_t *state, bool restored) {
 /* Popup over the room. After wake the frame holds the background frame, so the room is drawn first. */
 static void help_draw(const uint8_t *state) {
     if (!begin_frame()) { return; }
-    const home_main_portrait_view_data_t room = room_data(state);
-    home_main_portrait_view_draw(&s_canvas, &room);
+    draw_room(state);
 
     home_help_portrait_view_data_t data = {.title = "Trợ giúp"};
     for (uint8_t i = 0; i < s_app_table.count && data.commands_count < HOME_HELP_PORTRAIT_VIEW_COMMANDS_MAX - 1; i++) {
@@ -317,11 +308,13 @@ static esp_err_t home_start(const uint8_t *snapshot, size_t length) {
 }
 
 const ink_system_app_t ink_app_home = {
-    .name        = "Home",
-    .start       = home_start,
-    .save        = nullptr,
-    .stop        = nullptr,
-    .app_table   = &s_app_table,
-    .scenes      = s_scenes,
-    .scene_count = HOME_SCENE_COUNT,
+    .name          = "Home",
+    .start         = home_start,
+    .save          = nullptr,
+    .stop          = nullptr,
+    .app_table     = &s_app_table,
+    .scenes        = s_scenes,
+    .scene_count   = HOME_SCENE_COUNT,
+    .shows_bar     = true,
+    .command_label = command_label,
 };

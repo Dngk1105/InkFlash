@@ -107,6 +107,13 @@ ink_display_options_t ink_display_default_options(const ink_hal_display_capabili
 esp_err_t ink_display_start(const ink_display_config_t *config);
 
 /**
+ * @brief A submitted frame is waiting for the display task. Submitting now would drop it, with its intent.
+ * @par Called from
+ * Main task (system, before a frame that may wait).
+ */
+bool ink_display_has_pending(void);
+
+/**
  * @brief Change options; the display task applies them before the next frame.
  * @par Called from
  * Main task.

@@ -96,12 +96,15 @@ modules:
   - id: scene
     prefix: ink_scene
     meaning: 'core module: scene stack tối đa 4 tầng, mỗi tầng scene_id và scene state; chép ra và vào snapshot.'
+  - id: bar
+    prefix: ink_bar
+    meaning: 'core module: gesture vừa phát và gesture đang giữ → hình của bar.'
   - id: session
     prefix: ink_session
     meaning: 'core module: state machine của wake session (event vào, action ra) và kiểm header của RTC slot.'
   - id: app_home
     prefix: ink_app_home
-    meaning: 'app Home: danh sách app và mục Ngủ, mũi tên chọn.'
+    meaning: 'app Home: room có mỗi app một mascot, mục Ngủ, bảng trợ giúp.'
 
 terms:
   # ---- Task ----

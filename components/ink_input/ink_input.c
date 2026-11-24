@@ -64,7 +64,8 @@ static bool                           s_resync_pending;                         
 #define PROGRESS_LOG_INTERVAL_MS 1000
 
 /*
- * Start the timer at the earliest deadline; while a gesture is in progress, at most PROGRESS_LOG_INTERVAL_MS away.
+ * Start the timer at the earliest deadline; while a gesture is in progress, at the next hold threshold and at most
+ * PROGRESS_LOG_INTERVAL_MS away.
  * Log progress only when called from the timer: from edges, one bounce would print dozens of lines.
  */
 static void update_gesture_timer(bool log) {
@@ -85,6 +86,11 @@ static void update_gesture_timer(bool log) {
         delay_ms                   = remaining_ms > 0 ? (uint32_t)remaining_ms : 1;
     }
     if (has_progress && delay_ms > PROGRESS_LOG_INTERVAL_MS) { delay_ms = PROGRESS_LOG_INTERVAL_MS; }
+    if (has_progress && progress.has_next) { /* wake at the next hold threshold, so the bar shows it in time */
+        const int32_t  remaining_ms = (int32_t)(progress.next_ms - now_ms);
+        const uint32_t next_ms      = remaining_ms > 0 ? (uint32_t)remaining_ms : 1;
+        if (next_ms < delay_ms) { delay_ms = next_ms; }
+    }
     ESP_ERROR_CHECK(ink_platform_timer_start(s_gesture_timer, delay_ms));
 }
 
@@ -154,6 +160,10 @@ void ink_input_handle(const ink_input_message_t *message, ink_gesture_output_t *
         }
     }
     update_gesture_timer(message->type == INK_INPUT_MESSAGE_TIMER_EXPIRED);
+}
+
+bool ink_input_progress(ink_gesture_progress_t *out_progress) {
+    return s_buttons != nullptr && ink_gesture_progress(&s_gesture_state, ink_platform_now_ms(), out_progress);
 }
 
 esp_err_t ink_input_set_gesture_config(const ink_gesture_config_t *config) {

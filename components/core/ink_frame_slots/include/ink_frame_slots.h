@@ -129,6 +129,14 @@ int8_t ink_frame_slots_take(ink_frame_slots_state_t *state);
 int8_t ink_frame_slots_shown(const ink_frame_slots_state_t *state);
 
 /**
+ * @brief Pending frame: submitted, not yet taken by the display task.
+ * @par Called from
+ * Any task, under the caller's lock.
+ * @return Frame index, or INK_FRAME_SLOTS_NONE.
+ */
+int8_t ink_frame_slots_pending(const ink_frame_slots_state_t *state);
+
+/**
  * @brief Frames dropped since init (overwritten while pending, or taken back by acquire).
  * @par Called from
  * Any task, under the caller's lock.

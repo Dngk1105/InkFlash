@@ -132,6 +132,10 @@ int8_t ink_frame_slots_shown(const ink_frame_slots_state_t *state) {
     return state == nullptr ? INK_FRAME_SLOTS_NONE : state->priv.shown;
 }
 
+int8_t ink_frame_slots_pending(const ink_frame_slots_state_t *state) {
+    return state == nullptr ? INK_FRAME_SLOTS_NONE : state->priv.pending;
+}
+
 uint32_t ink_frame_slots_dropped(const ink_frame_slots_state_t *state) {
     return state == nullptr ? 0 : state->priv.dropped;
 }

@@ -8,6 +8,7 @@
  */
 #include "esp_err.h"
 #include "ink_keymap.h"
+#include "ink_ui.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -38,6 +39,8 @@ typedef struct {
     const ink_keymap_table_t *app_table;            /**< default gestures of the app's commands; must map BACK */
     const ink_system_scene_t *scenes;               /**< all scenes of the app, indexed by scene id */
     uint8_t                   scene_count;
+    bool                      shows_bar; /**< the app draws the bar with ink_system_draw_bar(); system then keeps it up to date */
+    const char *(*command_label)(ink_keymap_command_t command); /**< short label of a command in the bar; may be nullptr */
 } ink_system_app_t;
 
 /* ---- Called by scenes ---- */
@@ -101,6 +104,22 @@ uint8_t ink_system_app_count(void);
  * @return The app, or NULL if app_index is out of range.
  */
 const ink_system_app_t *ink_system_app_at(uint8_t app_index);
+
+/**
+ * @brief Draw the bar (gesture pictures, labels) into the frame `canvas` is bound to. Call it in every whole-screen draw of
+ *        an app with shows_bar, before submit.
+ * @par Called from
+ * Main task, from a scene function.
+ */
+void ink_system_draw_bar(ink_ui_canvas_t *canvas);
+
+/**
+ * @brief Show a short text in the bar in place of the button labels until the next gesture.
+ * @par Called from
+ * Main task, from a scene function.
+ * @param text Must live until the next gesture (string literal); NULL = none.
+ */
+void ink_system_notice(const char *text);
 
 /**
  * @brief Save and go to deep sleep now (the sleep item of Home); returns at once, sleep follows the display report.

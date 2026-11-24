@@ -152,7 +152,7 @@ Ví dụ: người dùng giữ A+B để tắt nguồn. Màn hiện thanh đếm
 và còn bao lâu; nhả ra trước thì không tắt.
 
 `ink_gesture_progress()` cho biết gesture nào đang giữ dở (`on_release`), có ngưỡng kế tiếp không (`has_next`), type kế tiếp (`next`)
-và lúc tới (`next_ms`); hàm chỉ đọc state, không phát gesture. Có progress thì `input` đặt timer thêm, mỗi 1 s một lần, để báo lại progress.
+và lúc tới (`next_ms`); hàm chỉ đọc state, không phát gesture. Có progress thì `input` đặt timer thêm, mỗi 1 s một lần và ở ngưỡng kế tiếp (`next_ms`), để báo lại progress. `system` đọc progress bằng `ink_input_progress()` để vẽ bar.
 
 Với nút đơn:
 - Dưới `hold_short_ms`: `on_release` là `PRESS`, `next` là `HOLD_SHORT` tại `hold_short_ms`.
@@ -162,7 +162,7 @@ Với nút đơn:
 
 | Thao tác | Màn hiện |
 |---|---|
-| Giữ nút đơn tới `hold_long_ms` (8 s) | Đếm ngược tới lúc phát `HOLD_LONG` |
+| Giữ nút đơn tới `hold_short_ms`, `hold_ms`, `hold_long_ms` | Bar đổi hình nút ở từng mốc, hiện command sẽ chạy nếu thả |
 | Giữ A+B đủ `ab_short_ms` | Báo nhả ra thì về Home (`HOLD_AB_SHORT`) |
 | Giữ A+B tới `ab_long_ms` | Đếm ngược tới lúc tắt nguồn (`HOLD_AB_LONG`) |
 | Nhập macro nhiều bước | Số bước đã nhập |

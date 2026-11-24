@@ -25,6 +25,25 @@ chưa biên dịch vào firmware thì chọn chỉ hiện thông báo. `PRESS` A
 
 Settings là một app. Settings đọc và ghi cấu hình thiết bị qua API của `system`, không đụng thẳng NVS.
 
+### Bar
+
+Bar là vùng 240 × 32 ở đáy màn, dùng chung cho mọi app có `shows_bar`. `system` giữ bar; app không tự vẽ hình nút.
+
+| Việc | Ai làm |
+|---|---|
+| Chọn hình của A, B theo gesture vừa phát và gesture đang giữ | `bar` (core module) |
+| Vẽ bar vào frame của app | App gọi `ink_system_draw_bar()` trong mỗi lần vẽ cả màn, trước khi submit |
+| Vẽ riêng bar khi app không vẽ gì (giữ nút qua mốc, về hình nghỉ, thông báo) | `system`, intent `UI` |
+| Nhãn của A, B và nhãn lúc giữ (`Thả: ...`) | `system` tra keymap table, app cho chữ qua `command_label` |
+| Thông báo ngắn | App gọi `ink_system_notice()`; hết ở gesture kế tiếp |
+
+- Hình của gesture hiện trước khi command chạy, nên frame do command vẽ mang luôn hình đó: một lần vẽ cho cả hai.
+- Hình của gesture vừa phát về hình nghỉ sau 1 s không có gesture mới. Bấm liên tục cùng một nút thì hình giữ nguyên.
+- Khi giữ nút, hình đổi ở từng mốc `hold_short_ms`, `hold_ms`, `hold_long_ms`, `ab_short_ms`.
+- Ô giữa ưu tiên: tay vươn và ôm nhau, rồi nhãn lúc giữ, thông báo, nhãn của A và B.
+- Còn frame pending thì `system` chưa submit frame của bar: submit lúc đó làm drop frame của app cùng intent của nó.
+  Report kế tiếp của display gọi lại việc này.
+
 ### App gồm hàm vòng đời, app table và scene
 
 | Phần | Việc |
