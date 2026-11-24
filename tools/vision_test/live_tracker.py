@@ -85,6 +85,7 @@ class CameraTracker:
         self.flat_field = False
         self.sharpen = True
         self.is_user_dragging = False
+        self.raw_rotate = 0
 
         self.cap: Optional[cv2.VideoCapture] = None
         self.lock = threading.Lock()
@@ -102,6 +103,7 @@ class CameraTracker:
             self.initial_quad = np.array(cfg["screen_quad"], dtype=np.float32)
         if "target_resolution" in cfg and len(cfg["target_resolution"]) == 2:
             self.target_size = (int(cfg["target_resolution"][0]), int(cfg["target_resolution"][1]))
+        self.raw_rotate = int(cfg.get("rotate", 0))
 
         self.current_quad: np.ndarray = self.initial_quad.copy()
 
@@ -134,6 +136,8 @@ class CameraTracker:
                 self.camera_index = idx
                 actual_w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
                 actual_h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+                if self.raw_rotate in (90, 270):
+                    actual_w, actual_h = actual_h, actual_w
                 self.frame_width = actual_w
                 self.frame_height = actual_h
                 break
@@ -169,14 +173,38 @@ class CameraTracker:
             cfg["screen_quad"] = [[float(p[0]), float(p[1])] for p in pts]
             save_config(cfg)
 
+    def rotate_warp_90(self) -> Tuple[int, int]:
+        """Rotate the warped e-ink output 90 degrees clockwise and swap target dimensions."""
+        with self.lock:
+            self.current_quad = np.roll(self.current_quad, 1, axis=0)
+            self.initial_quad = np.roll(self.initial_quad, 1, axis=0)
+            self.target_size = (self.target_size[1], self.target_size[0])
+            self.prev_pts = None
+            quad_list = self.current_quad.tolist()
+            new_size = self.target_size
+
+        cfg = load_config()
+        cfg["screen_quad"] = [[float(p[0]), float(p[1])] for p in quad_list]
+        cfg["target_resolution"] = [int(new_size[0]), int(new_size[1])]
+        save_config(cfg)
+        return new_size
+
     def _capture_loop(self):
         frame_times = []
+        rotate_codes = {
+            90: cv2.ROTATE_90_CLOCKWISE,
+            180: cv2.ROTATE_180,
+            270: cv2.ROTATE_90_COUNTERCLOCKWISE,
+        }
 
         while self.running and self.cap and self.cap.isOpened():
             ret, frame = self.cap.read()
             if not ret or frame is None:
                 time.sleep(0.01)
                 continue
+
+            if self.raw_rotate in rotate_codes:
+                frame = cv2.rotate(frame, rotate_codes[self.raw_rotate])
 
             now = time.time()
             frame_times.append(now)
@@ -334,6 +362,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       <button class="btn" id="btn-flatfield" onclick="toggleFlatField()">Bù sáng (Flat-field): BẬT</button>
       <button class="btn" id="btn-toggle-autotrack" onclick="toggleAutoTrack()">Tắt Auto-Track</button>
       <button class="btn" id="btn-repick" onclick="startRepickMode()">Click lại 4 điểm</button>
+      <button class="btn" onclick="rotateWarp90()">Xoay 90&deg;</button>
       <button class="btn" onclick="resetTracking()">Reset</button>
       <button class="btn btn-primary" onclick="window.open('/snapshot','_blank')">Xem ảnh AI</button>
     </div>
@@ -357,15 +386,15 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 
     <div class="card">
       <div class="card-header">
-        <span>Màn hình E-ink 3x Supersampling (1248 &times; 720)</span>
+        <span id="warped-header">Màn hình E-ink 3x Supersampling</span>
         <span style="color: #388bfd;">Flat-Field Corrected</span>
       </div>
       <div style="padding: 12px; background: #0b0e14; display: flex; justify-content: center;">
-        <img src="/stream/warped" alt="Warped Screen" style="width: 100%; border: 2px solid #388bfd; border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,0.6);">
+        <img src="/stream/warped" alt="Warped Screen" style="max-height: 76vh; width: auto; max-width: 100%; border: 2px solid #388bfd; border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,0.6);">
       </div>
       <div style="padding: 10px 12px; font-size: 11px; border-top: 1px solid #30363d; line-height: 1.6;">
         <div style="display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap;">
-          <span class="metric-chip">Chuẩn: <b>416&times;240 &rarr; 1248&times;720 (3x)</b></span>
+          <span class="metric-chip" id="target-chip">Chuẩn: <b>--</b></span>
           <span class="metric-chip">Chất lượng: <b>2K QHD (1440p)</b></span>
         </div>
         <p>&bull; <b>Bù sáng Flat-field</b>: San phẳng dốc sáng, triệt tiêu bóng lóa đèn trần.</p>
@@ -386,9 +415,13 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     const btnRepick = document.getElementById('btn-repick');
     const toast = document.getElementById('toast-msg');
     const coordReadout = document.getElementById('coord-readout');
+    const warpedHeader = document.getElementById('warped-header');
+    const targetChip = document.getElementById('target-chip');
 
     let nativeW = 2560;
     let nativeH = 1440;
+    let targetW = 720;
+    let targetH = 1248;
     let currentQuad = [[140, 320], [1347, 273], [1353, 1013], [140, 1013]];
     let autoTrack = true;
     let flatField = true;
@@ -417,6 +450,8 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         flatField = data.flat_field;
         nativeW = data.frame_width || 2560;
         nativeH = data.frame_height || 1440;
+        targetW = data.target_width || 720;
+        targetH = data.target_height || 1248;
 
         const sharp = data.sharpness || 0;
         if (sharp > 120) {
@@ -448,6 +483,10 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       btnFlatField.innerText = flatField ? 'Bù sáng (Flat-field): BẬT' : 'Bù sáng: TẮT';
       btnFlatField.className = flatField ? 'btn btn-active' : 'btn';
       coordReadout.innerText = `4 Góc 2K: [${currentQuad.map(p => `(${Math.round(p[0])},${Math.round(p[1])})`).join(' ')}]`;
+      warpedHeader.innerText = `Màn hình E-ink 3x Supersampling (${targetW} × ${targetH})`;
+      const baseW = Math.round(targetW / 3);
+      const baseH = Math.round(targetH / 3);
+      targetChip.innerHTML = `Chuẩn: <b>${baseW}&times;${baseH} &rarr; ${targetW}&times;${targetH} (3x)</b>`;
     }
 
     function draw() {
@@ -610,6 +649,15 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       showToast('Đã reset về mặc định!');
     }
 
+    async function rotateWarp90() {
+      const res = await fetch('/api/rotate_warp');
+      const data = await res.json();
+      targetW = data.target_width;
+      targetH = data.target_height;
+      updateUIState();
+      showToast(`Đã xoay ${targetW}×${targetH}!`);
+    }
+
     function showToast(msg) {
       toast.innerText = msg;
       setTimeout(() => { toast.innerText = ''; }, 3000);
@@ -720,6 +768,13 @@ class LiveTrackerHandler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(json.dumps({"status": "ok"}).encode("utf-8"))
 
+        elif path == "/api/rotate_warp":
+            w, h = TRACKER.rotate_warp_90()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(json.dumps({"status": "ok", "target_width": w, "target_height": h}).encode("utf-8"))
+
         elif path == "/api/status":
             with TRACKER.lock:
                 status = {
@@ -732,6 +787,8 @@ class LiveTrackerHandler(BaseHTTPRequestHandler):
                     "camera_index": TRACKER.camera_index,
                     "frame_width": TRACKER.frame_width,
                     "frame_height": TRACKER.frame_height,
+                    "target_width": TRACKER.target_size[0],
+                    "target_height": TRACKER.target_size[1],
                     "quad": TRACKER.current_quad.tolist(),
                 }
             self.send_response(200)
