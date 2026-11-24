@@ -1,0 +1,1548 @@
+<!DOCTYPE html>
+<!-- Thiết kế: docs/design/app-framework.md, docs/writing-visualizations.md -->
+<!--
+  Mô phỏng ink_scene trên trình duyệt. Phần "Lõi" chép từng hàm của ink_scene.c sang JS, cùng tên;
+  sửa ink_scene.c thì sửa phần này trong cùng commit. Tab "Host test" chạy lại test_ink_scene.c
+  trên bản JS: qua ở đây và qua ở ctest thì bản JS khớp bản C ở các ca đó.
+-->
+<html lang="vi" data-preset="editorial" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scene Stack Simulator - InkFlash</title>
+<style>
+    /* ---- Theme: preset Editorial của Archify, sáng và tối (docs/writing-visualizations.md) ---- */
+    :root, [data-preset="editorial"][data-theme="light"] {
+        --bg: #f2eee5;
+        --grid: #d8d0c2;
+        --panel: #fbf8f1;
+        --panel-strong: #ede6d8;
+        --panel-border: #c4b9a6;
+        --panel-border-soft: #dcd4c5;
+        --text: #242018;
+        --text-muted: #6f6658;
+        --text-dim: #948a79;
+        --accent: #9f403d;
+        --accent-strong: #7d2a27;
+        --accent-soft: #f4dcdb;
+        --on-accent: #ffffff;
+        --brand-teal: #287e84;
+        --brand-teal-soft: #e0f0f1;
+        --brand-bronze: #9a671f;
+        --brand-bronze-soft: #f5ead7;
+        --brand-green: #397b53;
+        --brand-purple: #765d86;
+        --brand-purple-soft: #f0eaf5;
+        --error: #b42318;
+        --font-serif: "Newsreader", "Charter", "Cambria", "Georgia", serif;
+        --font-sans: "Segoe UI", system-ui, sans-serif;
+        --font-mono: "Cascadia Code", Consolas, monospace;
+    }
+
+    [data-preset="editorial"][data-theme="dark"] {
+        --bg: #181611;
+        --grid: #39342a;
+        --panel: #231f18;
+        --panel-strong: #2e2921;
+        --panel-border: #625a4a;
+        --panel-border-soft: #443e33;
+        --text: #f4eddf;
+        --text-muted: #b9ae9b;
+        --text-dim: #776e60;
+        --accent: #cf6662;
+        --accent-strong: #f4eddf;
+        --accent-soft: #382424;
+        --on-accent: #181611;
+        --brand-teal: #7fc6c7;
+        --brand-teal-soft: #193234;
+        --brand-bronze: #d8ad68;
+        --brand-bronze-soft: #33291a;
+        --brand-green: #8fc29e;
+        --brand-purple: #c0a4d0;
+        --brand-purple-soft: #281f2f;
+        --error: #f0857d;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+        margin: 0;
+        min-height: 100vh;
+        background-color: var(--bg);
+        background-image:
+            linear-gradient(90deg, transparent 0, transparent 4.6rem, color-mix(in srgb, var(--accent) 14%, transparent) 4.6rem,
+                color-mix(in srgb, var(--accent) 14%, transparent) calc(4.6rem + 1px), transparent calc(4.6rem + 1px)),
+            repeating-linear-gradient(0deg, transparent 0, transparent 31px, color-mix(in srgb, var(--grid) 38%, transparent) 31px,
+                color-mix(in srgb, var(--grid) 38%, transparent) 32px);
+        background-attachment: fixed;
+        color: var(--text);
+        font: 14px/1.45 var(--font-sans);
+    }
+
+    header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px 20px;
+        padding: 12px 16px;
+        background: var(--panel);
+        border-bottom: 2px solid var(--panel-border);
+    }
+
+    header h1 {
+        margin: 0;
+        font: 600 21px var(--font-serif);
+        letter-spacing: -0.01em;
+        color: var(--accent-strong);
+    }
+
+    .tabs {
+        display: flex;
+        gap: 4px;
+        padding: 3px;
+        background: var(--panel-strong);
+        border: 1px solid var(--panel-border);
+        border-radius: 3px;
+    }
+
+    .tab {
+        padding: 5px 14px;
+        border: none;
+        border-radius: 3px;
+        background: transparent;
+        color: var(--text-muted);
+        cursor: pointer;
+        font: inherit;
+    }
+
+    .tab:hover { color: var(--text); }
+    .tab.active { background: var(--panel); color: var(--accent); font-weight: 600; }
+
+    .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-left: auto;
+    }
+
+    button.btn, select, input[type="text"], input[type="number"] {
+        padding: 5px 10px;
+        border: 1px solid var(--panel-border);
+        border-radius: 3px;
+        background: var(--panel);
+        color: var(--text);
+        font: inherit;
+    }
+
+    button.btn, select {
+        cursor: pointer;
+    }
+
+    button.btn:hover {
+        background: var(--panel-strong);
+        border-color: var(--text-muted);
+    }
+
+    button.primary {
+        background: var(--accent);
+        color: var(--on-accent);
+        border-color: var(--accent-strong);
+    }
+
+    button.primary:hover {
+        background: var(--accent-strong);
+    }
+
+    button.btn-danger {
+        color: var(--error);
+        border-color: var(--error);
+    }
+
+    button.btn-danger:hover {
+        background: color-mix(in srgb, var(--error) 15%, transparent);
+    }
+
+    main { padding: 14px 16px; }
+
+    .page { display: none; }
+    .page.active { display: grid; gap: 14px; }
+
+    #pageSim.active { grid-template-columns: 340px minmax(0, 1fr) 300px; }
+    #pageTests.active { grid-template-columns: 320px minmax(0, 1fr); }
+
+    @media (max-width: 1100px) {
+        #pageSim.active, #pageTests.active { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    .card {
+        background: var(--panel);
+        border: 1px solid var(--panel-border);
+        border-radius: 3px;
+        padding: 12px 14px;
+        min-width: 0;
+    }
+
+    .card h2 {
+        margin: 0 0 10px;
+        padding-bottom: 6px;
+        border-bottom: 1px solid var(--panel-border-soft);
+        font: 600 14px var(--font-serif);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--accent);
+    }
+
+    .column { display: grid; gap: 14px; align-content: start; min-width: 0; }
+
+    code, .mono { font-family: var(--font-mono); }
+    code { background: var(--panel-strong); color: var(--accent-strong); padding: 0 4px; border-radius: 2px; }
+
+    /* Control forms */
+    .form-group {
+        margin-bottom: 10px;
+    }
+
+    .form-group label {
+        display: block;
+        font-size: 12px;
+        color: var(--text-muted);
+        margin-bottom: 4px;
+    }
+
+    .form-row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+    }
+
+    .form-row input, .form-row select {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .preset-buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        margin-top: 5px;
+    }
+
+    .preset-btn {
+        padding: 2px 6px;
+        font-size: 11px;
+        font-family: var(--font-mono);
+        background: var(--panel-strong);
+        border: 1px solid var(--panel-border-soft);
+        border-radius: 2px;
+        cursor: pointer;
+        color: var(--text-muted);
+    }
+
+    .preset-btn:hover {
+        color: var(--text);
+        border-color: var(--panel-border);
+    }
+
+    .button-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-bottom: 8px;
+    }
+
+    .button-grid button {
+        text-align: left;
+        padding: 8px 10px;
+        font-size: 13px;
+        line-height: 1.3;
+    }
+
+    .button-grid button span {
+        display: block;
+        font-size: 11px;
+        color: var(--text-muted);
+        font-weight: normal;
+    }
+
+    /* Stack visualization */
+    .stack-container {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-bottom: 14px;
+    }
+
+    .stack-slot {
+        background: var(--panel-strong);
+        border: 1px solid var(--panel-border-soft);
+        border-radius: 3px;
+        padding: 10px 12px;
+        transition: all 0.2s ease;
+        position: relative;
+    }
+
+    .stack-slot.empty {
+        opacity: 0.55;
+        border-style: dashed;
+        background: transparent;
+    }
+
+    .stack-slot.active {
+        background: var(--panel);
+        border: 1px solid var(--panel-border);
+    }
+
+    .stack-slot.top {
+        background: var(--accent-soft);
+        border: 2px solid var(--accent);
+    }
+
+    .slot-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 6px;
+    }
+
+    .slot-level {
+        font-weight: 700;
+        font-size: 12px;
+        font-family: var(--font-mono);
+        color: var(--text-muted);
+    }
+
+    .stack-slot.top .slot-level {
+        color: var(--accent-strong);
+    }
+
+    .slot-badges {
+        display: flex;
+        gap: 6px;
+    }
+
+    .badge {
+        font: 700 10px var(--font-mono);
+        padding: 2px 6px;
+        border-radius: 2px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
+
+    .badge-top { background: var(--accent); color: var(--on-accent); }
+    .badge-root { background: var(--brand-teal); color: #ffffff; }
+    .badge-empty { background: var(--panel-border-soft); color: var(--text-muted); }
+    .badge-active { background: var(--brand-green); color: #ffffff; }
+
+    .slot-body {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .slot-scene {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        font-size: 14px;
+    }
+
+    .slot-scene .scene-id {
+        font-family: var(--font-mono);
+        font-weight: 700;
+        color: var(--accent-strong);
+    }
+
+    .slot-scene .scene-name {
+        color: var(--text);
+        font-weight: 500;
+    }
+
+    .bytes-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        align-items: center;
+    }
+
+    .bytes-label {
+        font-size: 11px;
+        color: var(--text-muted);
+        width: 44px;
+    }
+
+    .byte-box {
+        font: 11px var(--font-mono);
+        background: var(--panel-strong);
+        border: 1px solid var(--panel-border-soft);
+        padding: 2px 5px;
+        border-radius: 2px;
+        min-width: 24px;
+        text-align: center;
+        color: var(--text);
+    }
+
+    .byte-box.non-zero {
+        background: var(--brand-bronze-soft);
+        border-color: var(--brand-bronze);
+        color: var(--brand-bronze);
+        font-weight: 700;
+    }
+
+    .stack-base-plate {
+        border-top: 3px solid var(--panel-border);
+        text-align: center;
+        padding-top: 4px;
+        font: 700 11px var(--font-mono);
+        color: var(--text-muted);
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+    }
+
+    /* Capacity bar */
+    .capacity-track {
+        height: 12px;
+        background: var(--panel-strong);
+        border: 1px solid var(--panel-border);
+        border-radius: 3px;
+        overflow: hidden;
+        margin: 6px 0 10px;
+    }
+
+    .capacity-fill {
+        height: 100%;
+        background: var(--brand-teal);
+        transition: width 0.2s ease, background-color 0.2s;
+    }
+
+    .capacity-fill.full {
+        background: var(--accent);
+    }
+
+    /* Snapshot preview */
+    .snapshot-display {
+        background: var(--panel-strong);
+        border: 1px solid var(--panel-border);
+        border-radius: 3px;
+        padding: 8px 10px;
+        font-size: 12px;
+        font-family: var(--font-mono);
+    }
+
+    .snapshot-row {
+        display: flex;
+        justify-content: space-between;
+        padding: 3px 0;
+        border-bottom: 1px solid var(--panel-border-soft);
+    }
+
+    .snapshot-row:last-child {
+        border-bottom: none;
+    }
+
+    /* State tables */
+    table.data-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+    }
+
+    table.data-table th, table.data-table td {
+        padding: 5px 8px;
+        border-bottom: 1px solid var(--panel-border-soft);
+        text-align: left;
+    }
+
+    table.data-table th {
+        color: var(--text-muted);
+        font-weight: normal;
+        width: 45%;
+    }
+
+    table.data-table td {
+        font-family: var(--font-mono);
+    }
+
+    /* Log box */
+    .log-box {
+        height: 220px;
+        overflow-y: auto;
+        background: var(--panel-strong);
+        border: 1px solid var(--panel-border);
+        border-radius: 3px;
+        padding: 8px;
+        font: 12px/1.4 var(--font-mono);
+        color: var(--text);
+    }
+
+    .log-entry {
+        margin-bottom: 4px;
+        word-break: break-all;
+    }
+
+    .log-step { color: var(--brand-purple); }
+    .log-fn { color: var(--accent); font-weight: 600; }
+    .log-ok { color: var(--brand-green); font-weight: 600; }
+    .log-err { color: var(--error); font-weight: 600; }
+
+    /* Host test tab */
+    .test-summary {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 10px 14px;
+        background: var(--panel-strong);
+        border: 1px solid var(--panel-border);
+        border-radius: 3px;
+        margin-bottom: 12px;
+    }
+
+    .test-badge {
+        font: 700 13px var(--font-mono);
+        padding: 4px 10px;
+        border-radius: 3px;
+    }
+
+    .test-badge.pass { background: var(--brand-green); color: #ffffff; }
+    .test-badge.fail { background: var(--error); color: #ffffff; }
+
+    .test-list {
+        display: grid;
+        gap: 6px;
+    }
+
+    .test-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 8px 12px;
+        background: var(--panel);
+        border: 1px solid var(--panel-border-soft);
+        border-radius: 3px;
+        font: 13px var(--font-mono);
+    }
+
+    .test-name { color: var(--text); }
+    .test-status { font-weight: 700; padding: 2px 8px; border-radius: 3px; font-size: 11px; }
+    .test-status.pass { background: color-mix(in srgb, var(--brand-green) 18%, transparent); color: var(--brand-green); }
+    .test-status.fail { background: color-mix(in srgb, var(--error) 20%, transparent); color: var(--error); }
+</style>
+</head>
+<body>
+
+<header>
+    <h1>Scene Stack Simulator</h1>
+    <div class="tabs">
+        <button class="tab active" data-tab="sim">Mô phỏng</button>
+        <button class="tab" data-tab="tests">Host test</button>
+    </div>
+    <div class="header-actions">
+        <button class="btn" id="btnTheme">Tối</button>
+    </div>
+</header>
+
+<main>
+    <!-- TAB 1: MÔ PHỎNG TƯƠNG TÁC -->
+    <div class="page active" id="pageSim">
+        <!-- Cột trái: Điều khiển stack & Snapshot -->
+        <div class="column">
+            <div class="card">
+                <h2>1. Thao tác Stack</h2>
+                <div class="form-group">
+                    <label for="selectSceneId">Scene ID:</label>
+                    <div class="form-row">
+                        <select id="selectSceneId">
+                            <option value="0">0: Home (Gốc)</option>
+                            <option value="1">1: Flashcard (Học thẻ)</option>
+                            <option value="2">2: Review (Ôn tập)</option>
+                            <option value="3">3: Settings (Cài đặt)</option>
+                            <option value="4">4: Stats (Thống kê)</option>
+                            <option value="5">5: Custom (ID 5)</option>
+                        </select>
+                        <input type="number" id="inputCustomSceneId" min="0" max="255" value="1" style="width: 70px;">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="inputStateHex">Scene State (8 bytes hex):</label>
+                    <input type="text" id="inputStateHex" value="07 00 00 00 00 00 00 00" class="mono">
+                    <div class="preset-buttons">
+                        <button class="preset-btn" id="btnPresetZero">Zero [00...]</button>
+                        <button class="preset-btn" id="btnPresetSeven">State [07...]</button>
+                        <button class="preset-btn" id="btnPresetSample">Seq [11 22...]</button>
+                        <button class="preset-btn" id="btnPresetNull">NULL state</button>
+                    </div>
+                </div>
+
+                <div class="button-grid">
+                    <button class="btn primary" id="btnPush">
+                        Push
+                        <span>ink_scene_push()</span>
+                    </button>
+                    <button class="btn" id="btnPop">
+                        Pop
+                        <span>ink_scene_pop()</span>
+                    </button>
+                    <button class="btn" id="btnReplace">
+                        Replace
+                        <span>ink_scene_replace()</span>
+                    </button>
+                    <button class="btn" id="btnReset">
+                        Reset
+                        <span>ink_scene_reset()</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>2. Snapshot & RTC Memory</h2>
+                <div class="form-group">
+                    <label for="inputSceneCount">scene_count app:</label>
+                    <input type="number" id="inputSceneCount" min="1" max="255" value="5" class="mono">
+                </div>
+
+                <div class="button-grid">
+                    <button class="btn" id="btnSaveSnapshot">
+                        Save Snapshot
+                        <span>ink_scene_save()</span>
+                    </button>
+                    <button class="btn" id="btnRestoreSnapshot">
+                        Restore
+                        <span>ink_scene_restore()</span>
+                    </button>
+                </div>
+
+                <div class="button-grid">
+                    <button class="btn btn-danger" id="btnCorruptDepth">
+                        Phá hỏng Depth
+                        <span>depth = 5 (lỗi)</span>
+                    </button>
+                    <button class="btn btn-danger" id="btnCorruptSceneId">
+                        Phá Scene ID
+                        <span>scene_id = 99 (lỗi)</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>3. Khởi tạo lại Stack</h2>
+                <div class="form-row">
+                    <label for="initRootId" style="font-size:12px; color:var(--text-muted); width: 60px;">Root ID:</label>
+                    <input type="number" id="initRootId" min="0" max="255" value="0" class="mono">
+                    <button class="btn" id="btnInitStack">Init</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Cột giữa: Visual 4-level Scene Stack -->
+        <div class="column">
+            <div class="card">
+                <h2>Hiển thị 4-Level Scene Stack</h2>
+                <div class="stack-container" id="stackDisplay">
+                    <!-- Sẽ render động các slot Level 3 down to Level 0 -->
+                </div>
+                <div class="stack-base-plate">ROOT BASE LAYER (depth &ge; 1)</div>
+            </div>
+
+            <div class="card">
+                <h2>RTC Snapshot Slot Memory (<= 40 Bytes)</h2>
+                <div id="snapshotDisplay" class="snapshot-display">
+                    Chưa lưu snapshot.
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Nhật ký Thao tác (Execution Log)</h2>
+                <div class="log-box" id="logBox">
+                    <div class="log-entry log-step">[Khởi động] Đã khởi tạo ink_scene_stack với root_id = 0.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Cột phải: Inspector & Giải thích -->
+        <div class="column">
+            <div class="card">
+                <h2>Trạng thái Nội bộ (stack.priv)</h2>
+                <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--text-muted);">
+                    <span>Stack Depth</span>
+                    <span id="depthText">1 / 4</span>
+                </div>
+                <div class="capacity-track">
+                    <div class="capacity-fill" id="capacityFill" style="width: 25%;"></div>
+                </div>
+
+                <table class="data-table">
+                    <tr><th>priv.depth:</th><td id="privDepth">1</td></tr>
+                    <tr><th>Top Scene ID:</th><td id="topSceneId">0</td></tr>
+                    <tr><th>Top Scene State:</th><td id="topSceneState">00 00 00...</td></tr>
+                    <tr><th>Mã lỗi gần nhất:</th><td id="lastError" style="color:var(--brand-green); font-weight:700;">INK_SCENE_OK (0)</td></tr>
+                </table>
+            </div>
+
+            <div class="card">
+                <h2>Đặc tả Khối ink_scene</h2>
+                <div style="font-size:12px; line-height:1.55; color:var(--text-muted)">
+                    <p style="margin:0 0 6px"><strong style="color:var(--text)">Stack độ sâu tối đa 4</strong> (<code>INK_SCENE_STACK_MAX = 4</code>): Đủ cho flow lồng nhau của app.</p>
+                    <p style="margin:0 0 6px"><strong style="color:var(--text)">State 8 bytes</strong> (<code>INK_SCENE_STATE_BYTES = 8</code>): Số nguyên thuần (plain numbers, không con trỏ).</p>
+                    <p style="margin:0 0 6px"><strong style="color:var(--text)">Root scene không bị pop</strong>: Khi chỉ còn root (depth = 1), <code>ink_scene_pop()</code> trả về <code>INK_SCENE_ERROR_EMPTY</code>. Thoát app thực hiện qua phím Home ở shell hệ thống.</p>
+                    <p style="margin:0 0 6px"><strong style="color:var(--text)">Snapshot trong RTC slot</strong>: Cấu trúc snapshot gói gọn trong 37 bytes (&le; 40 bytes quy định của RTC slot), lưu qua deep sleep.</p>
+                    <p style="margin:0"><strong style="color:var(--text)">Bảo vệ nguyên vẹn</strong>: Khi <code>restore</code> thất bại do snapshot hỏng, stack hiện tại được giữ nguyên vẹn 100%.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 2: HOST TEST -->
+    <div class="page" id="pageTests">
+        <div class="column">
+            <div class="card">
+                <h2>Điều khiển Kiểm thử</h2>
+                <button class="btn primary" id="btnRunTests" style="width:100%; margin-bottom:12px;">Chạy lại toàn bộ kiểm thử</button>
+                <div style="font-size:12px; line-height:1.5; color:var(--text-muted)">
+                    Chạy lại 11 ca kiểm thử từ <code>test/test_ink_scene.c</code> được chuyển thể 1:1 sang JavaScript.
+                </div>
+            </div>
+        </div>
+
+        <div class="column">
+            <div class="card">
+                <div class="test-summary">
+                    <span class="test-badge pass" id="testBadge">PASS</span>
+                    <span id="testSummaryText" style="font-weight:600;">11 / 11 tests passed</span>
+                </div>
+                <div class="test-list" id="testList"></div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script>
+/* =========================================================================================
+ * PHẦN 1: LÕI ink_scene CHÉP 1:1 TỪ C SANG JS (components/core/ink_scene/ink_scene.c)
+ * Sửa ink_scene.c thì sửa phần này trong cùng commit.
+ * ========================================================================================= */
+
+const INK_SCENE_STACK_MAX = 4;
+const INK_SCENE_STATE_BYTES = 8;
+
+const INK_SCENE_OK = 0;
+const INK_SCENE_ERROR_ARGUMENT = 1;
+const INK_SCENE_ERROR_FULL = 2;
+const INK_SCENE_ERROR_EMPTY = 3;
+const INK_SCENE_ERROR_SNAPSHOT = 4;
+
+const ERROR_NAMES = [
+    "INK_SCENE_OK",
+    "INK_SCENE_ERROR_ARGUMENT",
+    "INK_SCENE_ERROR_FULL",
+    "INK_SCENE_ERROR_EMPTY",
+    "INK_SCENE_ERROR_SNAPSHOT"
+];
+
+function u32(v) { return v >>> 0; }
+function i32(v) { return v | 0; }
+
+function entry_copy(dst, src) {
+    dst.scene_id = src.scene_id;
+    dst.state.set(src.state);
+}
+
+/* ---- Leaf functions ---- */
+
+/* Set one entry to `scene_id` and a copy of `state`; a NULL `state` zeroes the state bytes. */
+function entry_write(entry, scene_id, state) {
+    if (entry == null) { return; }
+    entry.scene_id = scene_id & 0xFF;
+    if (state != null) {
+        for (let i = 0; i < INK_SCENE_STATE_BYTES; i++) {
+            entry.state[i] = state[i] !== undefined ? (state[i] & 0xFF) : 0;
+        }
+    } else {
+        entry.state.fill(0);
+    }
+}
+
+/* True when the snapshot depth is 1..INK_SCENE_STACK_MAX and every scene id of the used entries is below scene_count. */
+function snapshot_valid(snapshot, scene_count) {
+    if (snapshot == null) { return false; }
+    if (snapshot.depth < 1 || snapshot.depth > INK_SCENE_STACK_MAX) { return false; }
+    for (let i = 0; i < snapshot.depth; i++) {
+        if (snapshot.entries[i].scene_id >= scene_count) { return false; }
+    }
+    return true;
+}
+
+/* ---- Public leaves ---- */
+
+function ink_scene_init(stack, root_id) {
+    if (stack == null) { return; }
+    /* memset(stack, 0, sizeof(*stack)); unused entries are zero, so a saved snapshot has no stale bytes */
+    stack.priv = {
+        depth: 0,
+        entries: Array.from({ length: INK_SCENE_STACK_MAX }, () => ({
+            scene_id: 0,
+            state: new Uint8Array(INK_SCENE_STATE_BYTES)
+        }))
+    };
+    stack.priv.depth = 1;
+    entry_write(stack.priv.entries[0], root_id, null);
+}
+
+function ink_scene_pop(stack) {
+    if (stack == null || stack.priv == null) { return INK_SCENE_ERROR_ARGUMENT; }
+    if (stack.priv.depth <= 1) { return INK_SCENE_ERROR_EMPTY; }
+    stack.priv.depth--;
+    return INK_SCENE_OK;
+}
+
+function ink_scene_reset(stack) {
+    if (stack == null || stack.priv == null) { return; }
+    stack.priv.depth = 1;
+}
+
+function ink_scene_top(stack) {
+    if (stack == null || stack.priv == null || stack.priv.depth === 0) { return null; }
+    return stack.priv.entries[stack.priv.depth - 1];
+}
+
+function ink_scene_depth(stack) {
+    if (stack == null || stack.priv == null) { return 0; }
+    return stack.priv.depth;
+}
+
+function ink_scene_entry_at(stack, index) {
+    if (stack == null || stack.priv == null || index >= stack.priv.depth) { return null; }
+    return stack.priv.entries[index];
+}
+
+function ink_scene_save(stack, out) {
+    if (stack == null || stack.priv == null || out == null) { return; }
+    /* memset(out, 0, sizeof(*out)); unused entries are zero, so the bytes depend only on the used entries */
+    out.depth = 0;
+    if (!out.entries) {
+        out.entries = Array.from({ length: INK_SCENE_STACK_MAX }, () => ({
+            scene_id: 0,
+            state: new Uint8Array(INK_SCENE_STATE_BYTES)
+        }));
+    } else {
+        for (let i = 0; i < INK_SCENE_STACK_MAX; i++) {
+            if (!out.entries[i]) {
+                out.entries[i] = { scene_id: 0, state: new Uint8Array(INK_SCENE_STATE_BYTES) };
+            } else {
+                out.entries[i].scene_id = 0;
+                out.entries[i].state.fill(0);
+            }
+        }
+    }
+    out.depth = stack.priv.depth;
+    for (let i = 0; i < stack.priv.depth && i < INK_SCENE_STACK_MAX; i++) {
+        entry_copy(out.entries[i], stack.priv.entries[i]);
+    }
+}
+
+/* ---- Step lists ---- */
+
+function ink_scene_push(stack, scene_id, state) {
+    if (stack == null || stack.priv == null) { return INK_SCENE_ERROR_ARGUMENT; }
+    if (stack.priv.depth >= INK_SCENE_STACK_MAX) { return INK_SCENE_ERROR_FULL; }
+    entry_write(stack.priv.entries[stack.priv.depth], scene_id, state);
+    stack.priv.depth++;
+    return INK_SCENE_OK;
+}
+
+function ink_scene_replace(stack, scene_id, state) {
+    const top = ink_scene_top(stack);
+    if (top == null) { return INK_SCENE_ERROR_ARGUMENT; }
+    entry_write(top, scene_id, state);
+    return INK_SCENE_OK;
+}
+
+function ink_scene_restore(stack, in_snapshot, scene_count) {
+    if (stack == null || stack.priv == null || in_snapshot == null) { return INK_SCENE_ERROR_ARGUMENT; }
+    if (!snapshot_valid(in_snapshot, scene_count)) { return INK_SCENE_ERROR_SNAPSHOT; }
+    stack.priv.depth = in_snapshot.depth;
+    for (let i = 0; i < in_snapshot.depth; i++) {
+        entry_copy(stack.priv.entries[i], in_snapshot.entries[i]);
+    }
+    return INK_SCENE_OK;
+}
+
+/* Helper tạo snapshot rỗng */
+function make_snapshot() {
+    return {
+        depth: 0,
+        entries: Array.from({ length: INK_SCENE_STACK_MAX }, () => ({
+            scene_id: 0,
+            state: new Uint8Array(INK_SCENE_STATE_BYTES)
+        }))
+    };
+}
+
+/* =========================================================================================
+ * PHẦN 2: ĐIỀU KHIỂN GIAO DIỆN VÀ MÔ PHỎNG TƯƠNG TÁC
+ * ========================================================================================= */
+
+const SCENE_NAMES = {
+    0: "Home",
+    1: "Flashcard",
+    2: "Review",
+    3: "Settings",
+    4: "Stats"
+};
+
+let liveStack = {};
+let liveSnapshot = null;
+let lastResultCode = INK_SCENE_OK;
+let stepCounter = 1;
+
+function getSceneName(id) {
+    return SCENE_NAMES[id] || `Scene_${id}`;
+}
+
+function parseStateInput() {
+    const val = document.getElementById("inputStateHex").value.trim();
+    if (val.toUpperCase() === "NULL" || val === "") {
+        return null;
+    }
+    const parts = val.split(/[\s,]+/).filter(Boolean);
+    const arr = new Uint8Array(INK_SCENE_STATE_BYTES);
+    for (let i = 0; i < INK_SCENE_STATE_BYTES && i < parts.length; i++) {
+        arr[i] = parseInt(parts[i], 16) || 0;
+    }
+    return arr;
+}
+
+function formatBytesHex(bytes) {
+    if (!bytes) return "00 00 00 00 00 00 00 00";
+    return Array.from(bytes).map(b => b.toString(16).padStart(2, "0").toUpperCase()).join(" ");
+}
+
+function logAction(fnName, detail, result) {
+    const box = document.getElementById("logBox");
+    const div = document.createElement("div");
+    div.className = "log-entry";
+    const ok = result === INK_SCENE_OK;
+    const resText = ERROR_NAMES[result] || `CODE_${result}`;
+    div.innerHTML = `
+        <span class="log-step">[#${stepCounter++}]</span>
+        <span class="log-fn">${fnName}</span>(${detail}) &rarr;
+        <span class="${ok ? 'log-ok' : 'log-err'}">${resText}</span>
+    `;
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+}
+
+function updateUI() {
+    const depth = ink_scene_depth(liveStack);
+    const top = ink_scene_top(liveStack);
+
+    // Inspector
+    document.getElementById("privDepth").textContent = depth;
+    document.getElementById("depthText").textContent = `${depth} / ${INK_SCENE_STACK_MAX}`;
+    document.getElementById("capacityFill").style.width = `${(depth / INK_SCENE_STACK_MAX) * 100}%`;
+    if (depth >= INK_SCENE_STACK_MAX) {
+        document.getElementById("capacityFill").classList.add("full");
+    } else {
+        document.getElementById("capacityFill").classList.remove("full");
+    }
+
+    if (top) {
+        document.getElementById("topSceneId").textContent = `${top.scene_id} (${getSceneName(top.scene_id)})`;
+        document.getElementById("topSceneState").textContent = formatBytesHex(top.state);
+    } else {
+        document.getElementById("topSceneId").textContent = "NULL";
+        document.getElementById("topSceneState").textContent = "--";
+    }
+
+    const errSpan = document.getElementById("lastError");
+    errSpan.textContent = `${ERROR_NAMES[lastResultCode]} (${lastResultCode})`;
+    errSpan.style.color = lastResultCode === INK_SCENE_OK ? "var(--brand-green)" : "var(--error)";
+
+    // Render 4-level visual stack (Level 3 xuống Level 0)
+    const container = document.getElementById("stackDisplay");
+    container.innerHTML = "";
+
+    for (let lvl = INK_SCENE_STACK_MAX - 1; lvl >= 0; lvl--) {
+        const isActive = lvl < depth;
+        const isTop = isActive && (lvl === depth - 1);
+        const isRoot = lvl === 0;
+        const entry = isActive ? liveStack.priv.entries[lvl] : null;
+
+        const slot = document.createElement("div");
+        slot.className = `stack-slot ${isActive ? 'active' : 'empty'} ${isTop ? 'top' : ''}`;
+
+        let badgesHtml = "";
+        if (isTop) badgesHtml += '<span class="badge badge-top">TOP (ACTIVE)</span>';
+        if (isRoot) badgesHtml += '<span class="badge badge-root">ROOT</span>';
+        if (!isActive) badgesHtml += '<span class="badge badge-empty">TRỐNG</span>';
+
+        let bodyHtml = "";
+        if (isActive && entry) {
+            let bytesBoxes = "";
+            for (let b = 0; b < INK_SCENE_STATE_BYTES; b++) {
+                const byteVal = entry.state[b];
+                const hexStr = byteVal.toString(16).padStart(2, "0").toUpperCase();
+                bytesBoxes += `<span class="byte-box ${byteVal > 0 ? 'non-zero' : ''}">${hexStr}</span>`;
+            }
+
+            bodyHtml = `
+                <div class="slot-body">
+                    <div class="slot-scene">
+                        <span class="scene-id">Scene ID: ${entry.scene_id}</span>
+                        <span class="scene-name">(${getSceneName(entry.scene_id)})</span>
+                    </div>
+                    <div class="bytes-row">
+                        <span class="bytes-label">state:</span>
+                        ${bytesBoxes}
+                    </div>
+                </div>
+            `;
+        } else {
+            bodyHtml = `
+                <div class="slot-body" style="color:var(--text-dim); font-size:12px; font-style:italic;">
+                    Khe tầng ${lvl} chưa được sử dụng
+                </div>
+            `;
+        }
+
+        slot.innerHTML = `
+            <div class="slot-header">
+                <span class="slot-level">LEVEL ${lvl} ${isRoot ? '(GỐC)' : ''}</span>
+                <div class="slot-badges">${badgesHtml}</div>
+            </div>
+            ${bodyHtml}
+        `;
+        container.appendChild(slot);
+    }
+
+    // Render snapshot
+    const snapBox = document.getElementById("snapshotDisplay");
+    if (!liveSnapshot) {
+        snapBox.innerHTML = '<span style="color:var(--text-dim);">Chưa có snapshot nào được lưu trong RTC memory.</span>';
+    } else {
+        const scCount = parseInt(document.getElementById("inputSceneCount").value, 10) || 5;
+        const valid = snapshot_valid(liveSnapshot, scCount);
+        let entriesHtml = "";
+        const maxDisplay = Math.min(liveSnapshot.depth, INK_SCENE_STACK_MAX);
+        for (let i = 0; i < maxDisplay; i++) {
+            const e = liveSnapshot.entries[i];
+            if (!e) continue;
+            entriesHtml += `
+                <div class="snapshot-row">
+                    <span>Slot [${i}] &rarr; Scene ${e.scene_id} (${getSceneName(e.scene_id)})</span>
+                    <span style="color:var(--text-muted);">${formatBytesHex(e.state)}</span>
+                </div>
+            `;
+        }
+        if (liveSnapshot.depth > INK_SCENE_STACK_MAX) {
+            entriesHtml += `
+                <div class="snapshot-row" style="color:var(--error); font-weight:600;">
+                    <span>[Lỗi] depth (${liveSnapshot.depth}) vượt quá STACK_MAX (${INK_SCENE_STACK_MAX})</span>
+                    <span>KHÔNG HỢP LỆ</span>
+                </div>
+            `;
+        }
+        snapBox.innerHTML = `
+            <div style="display:flex; justify-content:space-between; margin-bottom:6px; font-weight:700;">
+                <span>Snapshot Depth: ${liveSnapshot.depth}</span>
+                <span style="color:${valid ? 'var(--brand-green)' : 'var(--error)'};">
+                    ${valid ? 'HỢP LỆ' : 'KHÔNG HỢP LỆ'} (ngưỡng: ${scCount})
+                </span>
+            </div>
+            ${entriesHtml}
+        `;
+    }
+}
+
+/* Event handlers */
+function getSelectedSceneId() {
+    const sel = document.getElementById("selectSceneId").value;
+    if (sel === "5") {
+        return parseInt(document.getElementById("inputCustomSceneId").value, 10) || 0;
+    }
+    return parseInt(sel, 10);
+}
+
+document.getElementById("selectSceneId").onchange = function() {
+    if (this.value !== "5") {
+        document.getElementById("inputCustomSceneId").value = this.value;
+    }
+};
+
+document.getElementById("inputCustomSceneId").oninput = function() {
+    const v = this.value;
+    const sel = document.getElementById("selectSceneId");
+    if (["0","1","2","3","4"].includes(v)) {
+        sel.value = v;
+    } else {
+        sel.value = "5";
+    }
+};
+
+// Preset state buttons
+document.getElementById("btnPresetZero").onclick = () => {
+    document.getElementById("inputStateHex").value = "00 00 00 00 00 00 00 00";
+};
+document.getElementById("btnPresetSeven").onclick = () => {
+    document.getElementById("inputStateHex").value = "07 00 00 00 00 00 00 00";
+};
+document.getElementById("btnPresetSample").onclick = () => {
+    document.getElementById("inputStateHex").value = "11 22 33 44 55 66 77 88";
+};
+document.getElementById("btnPresetNull").onclick = () => {
+    document.getElementById("inputStateHex").value = "NULL";
+};
+
+// Push
+document.getElementById("btnPush").onclick = () => {
+    const id = getSelectedSceneId();
+    const st = parseStateInput();
+    const res = ink_scene_push(liveStack, id, st);
+    lastResultCode = res;
+    logAction("ink_scene_push", `id=${id}, state=${st ? formatBytesHex(st) : 'NULL'}`, res);
+    updateUI();
+};
+
+// Pop
+document.getElementById("btnPop").onclick = () => {
+    const res = ink_scene_pop(liveStack);
+    lastResultCode = res;
+    logAction("ink_scene_pop", "", res);
+    updateUI();
+};
+
+// Replace
+document.getElementById("btnReplace").onclick = () => {
+    const id = getSelectedSceneId();
+    const st = parseStateInput();
+    const res = ink_scene_replace(liveStack, id, st);
+    lastResultCode = res;
+    logAction("ink_scene_replace", `id=${id}, state=${st ? formatBytesHex(st) : 'NULL'}`, res);
+    updateUI();
+};
+
+// Reset
+document.getElementById("btnReset").onclick = () => {
+    ink_scene_reset(liveStack);
+    lastResultCode = INK_SCENE_OK;
+    logAction("ink_scene_reset", "", INK_SCENE_OK);
+    updateUI();
+};
+
+// Init
+document.getElementById("btnInitStack").onclick = () => {
+    const rootId = parseInt(document.getElementById("initRootId").value, 10) || 0;
+    ink_scene_init(liveStack, rootId);
+    lastResultCode = INK_SCENE_OK;
+    logAction("ink_scene_init", `root_id=${rootId}`, INK_SCENE_OK);
+    updateUI();
+};
+
+// Save Snapshot
+document.getElementById("btnSaveSnapshot").onclick = () => {
+    if (!liveSnapshot) {
+        liveSnapshot = make_snapshot();
+    }
+    ink_scene_save(liveStack, liveSnapshot);
+    lastResultCode = INK_SCENE_OK;
+    logAction("ink_scene_save", `saved depth=${liveSnapshot.depth}`, INK_SCENE_OK);
+    updateUI();
+};
+
+// Restore Snapshot
+document.getElementById("btnRestoreSnapshot").onclick = () => {
+    if (!liveSnapshot) {
+        logAction("ink_scene_restore", "chưa có snapshot", INK_SCENE_ERROR_SNAPSHOT);
+        lastResultCode = INK_SCENE_ERROR_SNAPSHOT;
+        updateUI();
+        return;
+    }
+    const scCount = parseInt(document.getElementById("inputSceneCount").value, 10) || 5;
+    const res = ink_scene_restore(liveStack, liveSnapshot, scCount);
+    lastResultCode = res;
+    logAction("ink_scene_restore", `scene_count=${scCount}`, res);
+    updateUI();
+};
+
+// Corrupt depth
+document.getElementById("btnCorruptDepth").onclick = () => {
+    if (!liveSnapshot) liveSnapshot = make_snapshot();
+    liveSnapshot.depth = 5;
+    lastResultCode = INK_SCENE_ERROR_SNAPSHOT;
+    logAction("corrupt_depth", "set snapshot.depth = 5", INK_SCENE_ERROR_SNAPSHOT);
+    updateUI();
+};
+
+// Corrupt scene id
+document.getElementById("btnCorruptSceneId").onclick = () => {
+    if (!liveSnapshot) liveSnapshot = make_snapshot();
+    if (liveSnapshot.depth === 0) liveSnapshot.depth = 1;
+    liveSnapshot.entries[0].scene_id = 99;
+    lastResultCode = INK_SCENE_ERROR_SNAPSHOT;
+    logAction("corrupt_scene_id", "set entries[0].scene_id = 99", INK_SCENE_ERROR_SNAPSHOT);
+    updateUI();
+};
+
+/* Tabs switching */
+document.querySelectorAll(".tab").forEach(tab => {
+    tab.onclick = () => {
+        document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+        document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+        tab.classList.add("active");
+        if (tab.dataset.tab === "sim") {
+            document.getElementById("pageSim").classList.add("active");
+        } else {
+            document.getElementById("pageTests").classList.add("active");
+            runAllHostTests();
+        }
+    };
+});
+
+/* Theme toggle */
+const themeBtn = document.getElementById("btnTheme");
+themeBtn.onclick = () => {
+    const cur = document.documentElement.getAttribute("data-theme");
+    const next = cur === "dark" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    themeBtn.textContent = next === "dark" ? "Sáng" : "Tối";
+    try { localStorage.setItem("ink_theme", next); } catch(e) {}
+};
+try {
+    const saved = localStorage.getItem("ink_theme");
+    if (saved) {
+        document.documentElement.setAttribute("data-theme", saved);
+        themeBtn.textContent = saved === "dark" ? "Sáng" : "Tối";
+    }
+} catch(e) {}
+
+/* =========================================================================================
+ * PHẦN 3: BỘ HOST TEST (Chép y nguyên 11 ca test từ test/test_ink_scene.c)
+ * ========================================================================================= */
+
+function memcmp_bytes(a, b, len) {
+    for (let i = 0; i < len; i++) {
+        if (a[i] !== b[i]) return a[i] - b[i];
+    }
+    return 0;
+}
+
+function clone_stack(stack) {
+    if (stack == null || stack.priv == null) return null;
+    return {
+        priv: {
+            depth: stack.priv.depth,
+            entries: stack.priv.entries.map(e => ({
+                scene_id: e.scene_id,
+                state: new Uint8Array(e.state)
+            }))
+        }
+    };
+}
+
+function compare_stacks(s1, s2) {
+    if (!s1 || !s2 || !s1.priv || !s2.priv) return false;
+    if (s1.priv.depth !== s2.priv.depth) return false;
+    for (let i = 0; i < INK_SCENE_STACK_MAX; i++) {
+        if (s1.priv.entries[i].scene_id !== s2.priv.entries[i].scene_id) return false;
+        if (memcmp_bytes(s1.priv.entries[i].state, s2.priv.entries[i].state, INK_SCENE_STATE_BYTES) !== 0) return false;
+    }
+    return true;
+}
+
+const hostTests = [
+    {
+        name: "test_snapshot_fits_rtc_slot",
+        fn: () => {
+            // sizeof(ink_scene_snapshot_t) <= 40
+            // depth: 1 byte, entries: 4 * (1 byte scene_id + 8 bytes state) = 36 bytes. Total = 37 bytes.
+            const sizeof_snapshot = 1 + INK_SCENE_STACK_MAX * (1 + INK_SCENE_STATE_BYTES);
+            return sizeof_snapshot <= 40;
+        }
+    },
+    {
+        name: "test_push_up_to_max_depth_and_full",
+        fn: () => {
+            const stack = {};
+            ink_scene_init(stack, 0);
+
+            const state1 = new Uint8Array([7, 0, 0, 0, 0, 0, 0, 0]);
+            if (ink_scene_push(stack, 1, state1) !== INK_SCENE_OK) return false;
+            if (ink_scene_push(stack, 2, null) !== INK_SCENE_OK) return false;
+            if (ink_scene_push(stack, 3, null) !== INK_SCENE_OK) return false;
+            if (ink_scene_depth(stack) !== 4) return false;
+
+            if (ink_scene_push(stack, 4, null) !== INK_SCENE_ERROR_FULL) return false;
+            if (ink_scene_depth(stack) !== 4) return false;
+
+            const top = ink_scene_top(stack);
+            if (top == null) return false;
+            if (top.scene_id !== 3) return false;
+            return true;
+        }
+    },
+    {
+        name: "test_pop_stops_at_root",
+        fn: () => {
+            const stack = {};
+            ink_scene_init(stack, 0);
+            if (ink_scene_push(stack, 1, null) !== INK_SCENE_OK) return false;
+            if (ink_scene_depth(stack) !== 2) return false;
+
+            if (ink_scene_pop(stack) !== INK_SCENE_OK) return false;
+            if (ink_scene_depth(stack) !== 1) return false;
+
+            if (ink_scene_pop(stack) !== INK_SCENE_ERROR_EMPTY) return false;
+            if (ink_scene_depth(stack) !== 1) return false;
+
+            const top = ink_scene_top(stack);
+            if (top == null) return false;
+            if (top.scene_id !== 0) return false;
+            return true;
+        }
+    },
+    {
+        name: "test_replace_overwrites_top_state_and_scene",
+        fn: () => {
+            const stack = {};
+            ink_scene_init(stack, 0);
+            const state1 = new Uint8Array([7, 0, 0, 0, 0, 0, 0, 0]);
+            if (ink_scene_push(stack, 1, state1) !== INK_SCENE_OK) return false;
+            if (ink_scene_depth(stack) !== 2) return false;
+
+            if (ink_scene_replace(stack, 2, null) !== INK_SCENE_OK) return false;
+            if (ink_scene_depth(stack) !== 2) return false;
+
+            const top = ink_scene_top(stack);
+            if (top == null) return false;
+            if (top.scene_id !== 2) return false;
+            const zeroes = new Uint8Array(INK_SCENE_STATE_BYTES);
+            if (memcmp_bytes(zeroes, top.state, INK_SCENE_STATE_BYTES) !== 0) return false;
+            return true;
+        }
+    },
+    {
+        name: "test_reset_drops_above_root_and_keeps_root_state",
+        fn: () => {
+            const stack = {};
+            ink_scene_init(stack, 0);
+            const state0 = new Uint8Array([5, 0, 0, 0, 0, 0, 0, 0]);
+            if (ink_scene_replace(stack, 0, state0) !== INK_SCENE_OK) return false;
+            if (ink_scene_push(stack, 1, null) !== INK_SCENE_OK) return false;
+            if (ink_scene_push(stack, 2, null) !== INK_SCENE_OK) return false;
+            if (ink_scene_depth(stack) !== 3) return false;
+
+            ink_scene_reset(stack);
+            if (ink_scene_depth(stack) !== 1) return false;
+
+            const top = ink_scene_top(stack);
+            if (top == null) return false;
+            if (top.scene_id !== 0) return false;
+            if (memcmp_bytes(state0, top.state, INK_SCENE_STATE_BYTES) !== 0) return false;
+            return true;
+        }
+    },
+    {
+        name: "test_save_and_restore_round_trip",
+        fn: () => {
+            const stack = {};
+            ink_scene_init(stack, 0);
+            const state1 = new Uint8Array([7, 0, 0, 0, 0, 0, 0, 0]);
+            if (ink_scene_push(stack, 1, state1) !== INK_SCENE_OK) return false;
+
+            const snapshot = make_snapshot();
+            ink_scene_save(stack, snapshot);
+            if (snapshot.depth !== 2) return false;
+            if (snapshot.entries[0].scene_id !== 0) return false;
+            if (snapshot.entries[1].scene_id !== 1) return false;
+            if (memcmp_bytes(state1, snapshot.entries[1].state, INK_SCENE_STATE_BYTES) !== 0) return false;
+
+            const restored = {};
+            ink_scene_init(restored, 99);
+            if (ink_scene_restore(restored, snapshot, 2) !== INK_SCENE_OK) return false;
+            if (ink_scene_depth(restored) !== 2) return false;
+
+            const entry0 = ink_scene_entry_at(restored, 0);
+            if (entry0 == null) return false;
+            if (entry0.scene_id !== 0) return false;
+
+            const entry1 = ink_scene_entry_at(restored, 1);
+            if (entry1 == null) return false;
+            if (entry1.scene_id !== 1) return false;
+            if (memcmp_bytes(state1, entry1.state, INK_SCENE_STATE_BYTES) !== 0) return false;
+
+            const backup = clone_stack(restored);
+            if (ink_scene_restore(restored, snapshot, 1) !== INK_SCENE_ERROR_SNAPSHOT) return false;
+            if (!compare_stacks(backup, restored)) return false;
+            return true;
+        }
+    },
+    {
+        name: "test_null_arguments_handled_safely",
+        fn: () => {
+            ink_scene_init(null, 0);
+
+            if (ink_scene_push(null, 1, null) !== INK_SCENE_ERROR_ARGUMENT) return false;
+            if (ink_scene_pop(null) !== INK_SCENE_ERROR_ARGUMENT) return false;
+            if (ink_scene_replace(null, 1, null) !== INK_SCENE_ERROR_ARGUMENT) return false;
+
+            ink_scene_reset(null);
+
+            if (ink_scene_top(null) !== null) return false;
+            if (ink_scene_depth(null) !== 0) return false;
+            if (ink_scene_entry_at(null, 0) !== null) return false;
+
+            const snapshot = {
+                depth: 0xAA,
+                entries: Array.from({ length: INK_SCENE_STACK_MAX }, () => ({
+                    scene_id: 0xAA,
+                    state: new Uint8Array(INK_SCENE_STATE_BYTES).fill(0xAA)
+                }))
+            };
+            const snapshot_copy = {
+                depth: snapshot.depth,
+                entries: snapshot.entries.map(e => ({
+                    scene_id: e.scene_id,
+                    state: new Uint8Array(e.state)
+                }))
+            };
+
+            ink_scene_save(null, snapshot);
+            if (snapshot.depth !== snapshot_copy.depth) return false;
+            for (let i = 0; i < INK_SCENE_STACK_MAX; i++) {
+                if (snapshot.entries[i].scene_id !== snapshot_copy.entries[i].scene_id) return false;
+                if (memcmp_bytes(snapshot.entries[i].state, snapshot_copy.entries[i].state, INK_SCENE_STATE_BYTES) !== 0) return false;
+            }
+
+            const stack = {};
+            ink_scene_init(stack, 0);
+            ink_scene_save(stack, null);
+
+            if (ink_scene_restore(null, snapshot, 2) !== INK_SCENE_ERROR_ARGUMENT) return false;
+            if (ink_scene_restore(stack, null, 2) !== INK_SCENE_ERROR_ARGUMENT) return false;
+            return true;
+        }
+    },
+    {
+        name: "test_push_state_copy",
+        fn: () => {
+            const stack = {};
+            ink_scene_init(stack, 0);
+
+            if (ink_scene_push(stack, 1, null) !== INK_SCENE_OK) return false;
+            const entry1 = ink_scene_entry_at(stack, 1);
+            if (entry1 == null) return false;
+            if (entry1.scene_id !== 1) return false;
+            const zeroes = new Uint8Array(INK_SCENE_STATE_BYTES);
+            if (memcmp_bytes(zeroes, entry1.state, INK_SCENE_STATE_BYTES) !== 0) return false;
+
+            const sample_state = new Uint8Array([0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88]);
+            if (ink_scene_push(stack, 2, sample_state) !== INK_SCENE_OK) return false;
+            const entry2 = ink_scene_entry_at(stack, 2);
+            if (entry2 == null) return false;
+            if (entry2.scene_id !== 2) return false;
+            if (memcmp_bytes(sample_state, entry2.state, INK_SCENE_STATE_BYTES) !== 0) return false;
+            return true;
+        }
+    },
+    {
+        name: "test_entry_at_beyond_depth_returns_null",
+        fn: () => {
+            const stack = {};
+            ink_scene_init(stack, 0);
+            if (ink_scene_depth(stack) !== 1) return false;
+
+            if (ink_scene_entry_at(stack, 0) == null) return false;
+            if (ink_scene_entry_at(stack, 1) !== null) return false;
+            if (ink_scene_entry_at(stack, 2) !== null) return false;
+            if (ink_scene_entry_at(stack, INK_SCENE_STACK_MAX) !== null) return false;
+            if (ink_scene_entry_at(stack, 255) !== null) return false;
+            return true;
+        }
+    },
+    {
+        name: "test_restore_rejects_out_of_range_depth",
+        fn: () => {
+            const stack = {};
+            ink_scene_init(stack, 0);
+
+            const snapshot = {
+                depth: 0,
+                entries: [{ scene_id: 0, state: new Uint8Array(INK_SCENE_STATE_BYTES) }]
+            };
+            if (ink_scene_restore(stack, snapshot, 10) !== INK_SCENE_ERROR_SNAPSHOT) return false;
+
+            snapshot.depth = 5;
+            if (ink_scene_restore(stack, snapshot, 10) !== INK_SCENE_ERROR_SNAPSHOT) return false;
+
+            snapshot.depth = 255;
+            if (ink_scene_restore(stack, snapshot, 10) !== INK_SCENE_ERROR_SNAPSHOT) return false;
+            return true;
+        }
+    },
+    {
+        name: "test_restore_failure_leaves_stack_unchanged",
+        fn: () => {
+            const stack = {};
+            ink_scene_init(stack, 0);
+            const sample_state = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
+            if (ink_scene_push(stack, 1, sample_state) !== INK_SCENE_OK) return false;
+
+            const expected = clone_stack(stack);
+
+            const bad_snap = {
+                depth: 0,
+                entries: [{ scene_id: 0, state: new Uint8Array(INK_SCENE_STATE_BYTES) }]
+            };
+            if (ink_scene_restore(stack, bad_snap, 5) !== INK_SCENE_ERROR_SNAPSHOT) return false;
+            if (!compare_stacks(expected, stack)) return false;
+
+            bad_snap.depth = 5;
+            if (ink_scene_restore(stack, bad_snap, 5) !== INK_SCENE_ERROR_SNAPSHOT) return false;
+            if (!compare_stacks(expected, stack)) return false;
+
+            bad_snap.depth = 1;
+            bad_snap.entries[0].scene_id = 5;
+            if (ink_scene_restore(stack, bad_snap, 5) !== INK_SCENE_ERROR_SNAPSHOT) return false;
+            if (!compare_stacks(expected, stack)) return false;
+
+            if (ink_scene_restore(stack, null, 5) !== INK_SCENE_ERROR_ARGUMENT) return false;
+            if (!compare_stacks(expected, stack)) return false;
+            return true;
+        }
+    }
+];
+
+function runAllHostTests() {
+    const list = document.getElementById("testList");
+    list.innerHTML = "";
+    let passCount = 0;
+
+    hostTests.forEach(tc => {
+        let ok = false;
+        try { ok = tc.fn(); } catch(e) { ok = false; console.error(e); }
+        if (ok) passCount++;
+
+        const div = document.createElement("div");
+        div.className = "test-item";
+        div.innerHTML = `
+            <span class="test-name">${tc.name}</span>
+            <span class="test-status ${ok ? 'pass' : 'fail'}">${ok ? 'PASS' : 'FAIL'}</span>
+        `;
+        list.appendChild(div);
+    });
+
+    const badge = document.getElementById("testBadge");
+    const summary = document.getElementById("testSummaryText");
+    const allOk = passCount === hostTests.length;
+    badge.className = `test-badge ${allOk ? 'pass' : 'fail'}`;
+    badge.textContent = allOk ? "PASS" : "FAIL";
+    summary.textContent = `${passCount} / ${hostTests.length} tests passed`;
+}
+
+document.getElementById("btnRunTests").onclick = runAllHostTests;
+
+// Khởi tạo ban đầu
+ink_scene_init(liveStack, 0);
+updateUI();
+</script>
+</body>
+</html>

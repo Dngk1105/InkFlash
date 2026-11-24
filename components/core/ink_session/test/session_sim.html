@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<!-- Thiết kế: docs/design/wake-session.md, docs/writing-visualizations.md -->
+<!--
+  Mô phỏng ink_session trên trình duyệt. Phần "Lõi" chép từng hàm của ink_session.c sang JS, cùng tên;
+  sửa ink_session.c thì sửa phần này trong cùng commit. Tab "Host test" chạy lại test_ink_session.c
+  trên bản JS: qua ở đây và qua ở ctest thì bản JS khớp bản C ở các ca đó.
+-->
+<html lang="vi" data-preset="editorial" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Session Simulator - InkFlash</title>
+<style>
+    /* ---- Theme: preset Editorial của Archify, sáng và tối (docs/writing-visualizations.md) ---- */
+    :root, [data-preset="editorial"][data-theme="light"] {
+        --bg: #f2eee5;
+        --grid: #d8d0c2;
+        --panel: #fbf8f1;
+        --panel-strong: #ede6d8;
+        --panel-border: #c4b9a6;
+        --panel-border-soft: #dcd4c5;
+        --text: #242018;
+        --text-muted: #6f6658;
+        --text-dim: #948a79;
+        --accent: #9f403d;
+        --accent-strong: #7d2a27;
+        --accent-soft: #f4dcdb;
+        --on-accent: #ffffff;
+        --brand-teal: #287e84;
+        --brand-teal-soft: #e0f0f1;
+        --brand-bronze: #9a671f;
+        --brand-bronze-soft: #f5ead7;
+        --brand-green: #397b53;
+        --brand-purple: #765d86;
+        --brand-purple-soft: #f0eaf5;
+        --error: #b42318;
+        --font-serif: "Newsreader", "Charter", "Cambria", "Georgia", serif;
+        --font-sans: "Segoe UI", system-ui, sans-serif;
+        --font-mono: "Cascadia Code", Consolas, monospace;
+    }
+
+    [data-preset="editorial"][data-theme="dark"] {
+        --bg: #181611;
+        --grid: #39342a;
+        --panel: #231f18;
+        --panel-strong: #2e2921;
+        --panel-border: #625a4a;
+        --panel-border-soft: #443e33;
+        --text: #f4eddf;
+        --text-muted: #b9ae9b;
+        --text-dim: #776e60;
+        --accent: #cf6662;
+        --accent-strong: #f4eddf;
+        --accent-soft: #382424;
+        --on-accent: #181611;
+        --brand-teal: #7fc6c7;
+        --brand-teal-soft: #193234;
+        --brand-bronze: #d8ad68;
+        --brand-bronze-soft: #33291a;
+        --brand-green: #8fc29e;
+        --brand-purple: #c0a4d0;
+        --brand-purple-soft: #281f2f;
+        --error: #f0857d;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+        margin: 0;
+        min-height: 100vh;
+        background-color: var(--bg);
+        background-image:
+            linear-gradient(90deg, transparent 0, transparent 4.6rem, color-mix(in srgb, var(--accent) 14%, transparent) 4.6rem,
+                color-mix(in srgb, var(--accent) 14%, transparent) calc(4.6rem + 1px), transparent calc(4.6rem + 1px)),
+            repeating-linear-gradient(0deg, transparent 0, transparent 31px, color-mix(in srgb, var(--grid) 38%, transparent) 31px,
+                color-mix(in srgb, var(--grid) 38%, transparent) 32px);
+        background-attachment: fixed;
+        color: var(--text);
+        font: 14px/1.45 var(--font-sans);
+    }
+
+    header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px 20px;
+        padding: 12px 16px;
+        background: var(--panel);
+        border-bottom: 2px solid var(--panel-border);
+    }
+
+    header h1 { margin: 0; font: 600 21px var(--font-serif); letter-spacing: -0.01em; color: var(--accent-strong); }
+
+    .tabs {
+        display: flex;
+        gap: 4px;
+        padding: 3px;
+        background: var(--panel-strong);
+        border: 1px solid var(--panel-border);
+        border-radius: 4px;
+    }
+
+    .tab {
+        padding: 5px 14px;
+        border: none;
+        border-radius: 3px;
+        background: transparent;
+        color: var(--text-muted);
+        cursor: pointer;
+        font: inherit;
+    }
+
+    .tab:hover { color: var(--text); }
+    .tab.active { background: var(--panel); color: var(--accent); font-weight: 600; }
+
+    .clock-bar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-left: auto;
+    }
+
+    .clock-display {
+        font: 600 15px var(--font-mono);
+        color: var(--brand-purple);
+        background: var(--brand-purple-soft);
+        padding: 3px 8px;
+        border-radius: 3px;
+        border: 1px solid var(--panel-border-soft);
+    }
+
+    button.btn, select {
+        padding: 4px 10px;
+        border: 1px solid var(--panel-border);
+        border-radius: 3px;
+        background: var(--panel);
+        color: var(--text);
+        font: inherit;
+        cursor: pointer;
+    }
+
+    button.btn:hover { background: var(--panel-strong); border-color: var(--text-muted); }
+    button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent-strong); }
+    button.primary:hover { background: var(--accent-strong); }
+
+    main { padding: 14px 16px; }
+
+    .page { display: none; }
+    .page.active { display: grid; gap: 14px; }
+
+    #pageSim.active { grid-template-columns: 320px minmax(0, 1fr) 300px; }
+    #pageTests.active { grid-template-columns: 320px minmax(0, 1fr); }
+
+    @media (max-width: 1100px) {
+        #pageSim.active, #pageTests.active { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    .card {
+        background: var(--panel);
+        border: 1px solid var(--panel-border);
+        border-radius: 3px;
+        padding: 12px 14px;
+        min-width: 0;
+    }
+
+    .card h2 {
+        margin: 0 0 10px;
+        padding-bottom: 6px;
+        border-bottom: 1px solid var(--panel-border-soft);
+        font: 600 14px var(--font-serif);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--accent);
+    }
+
+    .column { display: grid; gap: 14px; align-content: start; min-width: 0; }
+
+    code, .mono { font-family: var(--font-mono); }
+    code { background: var(--panel-strong); color: var(--accent-strong); padding: 0 4px; border-radius: 2px; }
+
+    /* Button grids */
+    .button-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    .button-grid button { text-align: left; padding: 8px 10px; font-size: 13px; line-height: 1.3; }
+    .button-grid button span { display: block; font-size: 11px; color: var(--text-muted); font-weight: normal; }
+
+    /* Progress bar */
+    .timer-box { margin-bottom: 12px; }
+    .progress-track {
+        height: 16px;
+        background: var(--panel-strong);
+        border: 1px solid var(--panel-border);
+        border-radius: 3px;
+        overflow: hidden;
+        position: relative;
+    }
+    .progress-fill {
+        height: 100%;
+        width: 100%;
+        background: var(--brand-teal);
+        transition: width 0.1s linear, background-color 0.2s;
+    }
+    .progress-fill.warning { background: var(--brand-bronze); }
+    .progress-fill.expired { background: var(--error); width: 0 !important; }
+    .timer-labels { display: flex; justify-content: space-between; font-size: 12px; margin-top: 4px; color: var(--text-muted); }
+
+    /* State tables */
+    table.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    table.data-table th, table.data-table td {
+        padding: 5px 8px;
+        border-bottom: 1px solid var(--panel-border-soft);
+        text-align: left;
+    }
+    table.data-table th { color: var(--text-muted); font-weight: normal; width: 45%; }
+    table.data-table td { font-family: var(--font-mono); }
+
+    /* Log box */
+    .log-box {
+        height: 240px;
+        overflow-y: auto;
+        background: var(--panel-strong);
+        border: 1px solid var(--panel-border);
+        border-radius: 3px;
+        padding: 8px;
+        font: 12px/1.4 var(--font-mono);
+        color: var(--text);
+    }
+    .log-entry { margin-bottom: 4px; word-break: break-all; }
+    .log-time { color: var(--brand-purple); }
+    .log-action { color: var(--accent); font-weight: 600; }
+    .log-event { color: var(--brand-teal); font-weight: 600; }
+    .log-none { color: var(--text-dim); }
+
+    /* State Machine SVG */
+    .sm-container { width: 100%; overflow-x: auto; background: var(--bg); border: 1px solid var(--panel-border-soft); border-radius: 3px; padding: 10px; }
+    svg.sm-svg { width: 100%; height: auto; min-height: 220px; display: block; }
+    .sm-node rect { rx: 6px; ry: 6px; fill: var(--panel); stroke: var(--panel-border); stroke-width: 2; transition: all 0.2s; }
+    .sm-node text.title { font: 600 13px var(--font-sans); fill: var(--text); text-anchor: middle; dominant-baseline: middle; }
+    .sm-node text.sub { font: 10px var(--font-mono); fill: var(--text-muted); text-anchor: middle; dominant-baseline: middle; }
+    .sm-node.active rect { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 3; }
+    .sm-node.active text.title { fill: var(--accent-strong); font-weight: 700; }
+    .sm-edge { stroke: var(--panel-border); stroke-width: 1.5; fill: none; marker-end: url(#arrow); }
+    .sm-edge.active { stroke: var(--accent); stroke-width: 2.5; marker-end: url(#arrow-active); }
+    .sm-edge-label { font: 10px var(--font-sans); fill: var(--text-muted); text-anchor: middle; }
+
+    /* Host test tab */
+    .test-summary {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 10px;
+        background: var(--panel-strong);
+        border: 1px solid var(--panel-border);
+        border-radius: 3px;
+        margin-bottom: 12px;
+    }
+    .test-badge {
+        padding: 4px 8px;
+        border-radius: 3px;
+        font: 700 14px var(--font-mono);
+        color: #ffffff;
+    }
+    .test-badge.pass { background: var(--brand-green); }
+    .test-badge.fail { background: var(--error); }
+    .test-item {
+        padding: 8px 10px;
+        border-bottom: 1px solid var(--panel-border-soft);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 13px;
+    }
+    .test-item:last-child { border-bottom: none; }
+    .test-name { font-family: var(--font-mono); font-size: 12.5px; }
+    .test-status { font-weight: 700; font-family: var(--font-mono); }
+    .test-status.pass { color: var(--brand-green); }
+    .test-status.fail { color: var(--error); }
+</style>
+</head>
+<body>
+
+<header>
+    <h1>Session Simulator</h1>
+    <div class="tabs">
+        <button class="tab active" data-tab="sim">Mô phỏng tương tác</button>
+        <button class="tab" data-tab="tests">Host test (Unity)</button>
+    </div>
+    <div class="clock-bar">
+        <div class="clock-display" id="clockText">0 ms</div>
+        <button class="btn" id="btnClockStep1s">+1 s</button>
+        <button class="btn" id="btnClockStep10s">+10 s</button>
+        <button class="btn" id="btnClockToggle">Tạm dừng</button>
+        <button class="btn" id="btnTheme">Tối</button>
+    </div>
+</header>
+
+<main>
+    <!-- TAB 1: MÔ PHỎNG TƯƠNG TÁC -->
+    <div class="page active" id="pageSim">
+        <!-- Cột trái: Điều khiển phát sinh sự kiện -->
+        <div class="column">
+            <div class="card">
+                <h2>1. Kích hoạt Event</h2>
+                <div class="hint" style="margin-bottom:8px">Mô phỏng tín hiệu đưa vào <code>ink_session_handle()</code>:</div>
+
+                <div style="font-weight:600; font-size:12px; color:var(--text-muted); margin-bottom:4px">BOOT & RESTORE</div>
+                <div class="button-grid">
+                    <button class="btn" id="btnBootCold">Boot Cold<span>Reset reason != sleep</span></button>
+                    <button class="btn primary" id="btnBootWake">Boot Wake<span>Reset reason = sleep</span></button>
+                    <button class="btn" id="btnRestored" style="grid-column: span 2">RESTORED<span>Khôi phục app xong</span></button>
+                </div>
+
+                <div style="font-weight:600; font-size:12px; color:var(--text-muted); margin: 8px 0 4px">KHI ĐANG ACTIVE</div>
+                <div class="button-grid">
+                    <button class="btn" id="btnActivity">Bấm nút (Activity)<span>Dời hạn idle_ms</span></button>
+                    <button class="btn" id="btnKeepAwake">Keep Awake<span>Giữ thức (+15s)</span></button>
+                    <button class="btn" id="btnTimer">Timer hết hạn<span>Bắn EVENT_TIMER</span></button>
+                    <button class="btn" id="btnSleep">Lệnh ngủ<span>HOLD_AB_LONG</span></button>
+                </div>
+
+                <div style="font-weight:600; font-size:12px; color:var(--text-muted); margin: 8px 0 4px">KHI ĐANG SAVE</div>
+                <div class="button-grid">
+                    <button class="btn primary" id="btnPowerOff" style="grid-column: span 2">Display Power Off<span>Màn hình ngắt analog</span></button>
+                </div>
+
+                <div style="margin-top:10px">
+                    <button class="btn" id="btnReset" style="width:100%">Khởi tạo lại session (Reset)</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Thử nghiệm RTC Slot Header</h2>
+                <div class="hint" style="margin-bottom:6px">Thử đóng gói (seal) và kiểm tra (check) CRC32:</div>
+                <div style="display:flex; gap:6px; margin-bottom:6px">
+                    <input type="text" id="slotPayload" value="Hello InkFlash" style="flex:1; padding:4px 8px; border:1px solid var(--panel-border); font-family:var(--font-mono); font-size:12px; border-radius:3px">
+                    <button class="btn" id="btnSlotSeal">Seal</button>
+                </div>
+                <div style="display:flex; gap:6px">
+                    <button class="btn" id="btnSlotCheck">Check</button>
+                    <button class="btn" id="btnSlotCorrupt">Làm hỏng CRC</button>
+                </div>
+                <div id="slotStatus" style="margin-top:6px; font-family:var(--font-mono); font-size:12px; color:var(--brand-teal)">Sẵn sàng</div>
+            </div>
+        </div>
+
+        <!-- Cột giữa: State Machine & Tiến trình -->
+        <div class="column">
+            <div class="card">
+                <h2>2. State Machine 5 Phase (Thời gian thực)</h2>
+                <div class="sm-container">
+                    <svg class="sm-svg" viewBox="0 0 650 180" id="smSvg">
+                        <defs>
+                            <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--panel-border)" />
+                            </marker>
+                            <marker id="arrow-active" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)" />
+                            </marker>
+                        </defs>
+                        <!-- Edges -->
+                        <path id="edge-boot-restore" class="sm-edge" d="M 90 90 L 150 90" />
+                        <text class="sm-edge-label" x="120" y="80">BOOT</text>
+
+                        <path id="edge-restore-active" class="sm-edge" d="M 230 90 L 290 90" />
+                        <text class="sm-edge-label" x="260" y="80">RESTORED</text>
+
+                        <path id="edge-active-save" class="sm-edge" d="M 370 90 L 430 90" />
+                        <text class="sm-edge-label" x="400" y="80">TIMER / SLEEP</text>
+
+                        <path id="edge-save-sleep" class="sm-edge" d="M 510 90 L 570 90" />
+                        <text class="sm-edge-label" x="540" y="80">POWER_OFF</text>
+
+                        <!-- Nodes -->
+                        <g class="sm-node active" id="node-0" transform="translate(10, 60)">
+                            <rect width="80" height="60" />
+                            <text class="title" x="40" y="26">BOOT</text>
+                            <text class="sub" x="40" y="44">chờ boot</text>
+                        </g>
+                        <g class="sm-node" id="node-1" transform="translate(150, 60)">
+                            <rect width="80" height="60" />
+                            <text class="title" x="40" y="26">RESTORE</text>
+                            <text class="sub" x="40" y="44">đọc snapshot</text>
+                        </g>
+                        <g class="sm-node" id="node-2" transform="translate(290, 60)">
+                            <rect width="80" height="60" />
+                            <text class="title" x="40" y="26">ACTIVE</text>
+                            <text class="sub" x="40" y="44">chạy idle timer</text>
+                        </g>
+                        <g class="sm-node" id="node-3" transform="translate(430, 60)">
+                            <rect width="80" height="60" />
+                            <text class="title" x="40" y="26">SAVE</text>
+                            <text class="sub" x="40" y="44">vẽ background</text>
+                        </g>
+                        <g class="sm-node" id="node-4" transform="translate(570, 60)">
+                            <rect width="80" height="60" />
+                            <text class="title" x="40" y="26">SLEEP</text>
+                            <text class="sub" x="40" y="44">deep sleep</text>
+                        </g>
+                    </svg>
+                </div>
+            </div>
+
+            <div class="card timer-box">
+                <h2>3. Tiến trình Idle Timer & Deadline</h2>
+                <div class="progress-track">
+                    <div class="progress-fill" id="timerFill"></div>
+                </div>
+                <div class="timer-labels">
+                    <span id="timerLeftText">Thời gian còn lại: --</span>
+                    <span id="timerDeadlineText">Deadline: --</span>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Nhật ký Thực thi (Console Log)</h2>
+                <div class="log-box" id="logBox">
+                    <div class="log-entry log-time">[00:00.000] Session initialized. Phase = BOOT, idle_ms = 60000 ms</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Cột phải: Giá trị nội bộ & Action Output -->
+        <div class="column">
+            <div class="card">
+                <h2>4. Output Action Gần Nhất</h2>
+                <table class="data-table">
+                    <tr><th>Action:</th><td id="outAction" style="color:var(--accent); font-weight:700">NONE</td></tr>
+                    <tr><th>delay_ms:</th><td id="outDelay">0 ms</td></tr>
+                </table>
+            </div>
+
+            <div class="card">
+                <h2>5. Trạng thái Nội bộ (state.priv)</h2>
+                <table class="data-table">
+                    <tr><th>phase:</th><td id="privPhase">INK_SESSION_PHASE_BOOT</td></tr>
+                    <tr><th>idle_ms:</th><td id="privIdle">60000</td></tr>
+                    <tr><th>activity_ms:</th><td id="privActivity">0</td></tr>
+                    <tr><th>has_keep:</th><td id="privHasKeep">false</td></tr>
+                    <tr><th>keep_until:</th><td id="privKeepUntil">0</td></tr>
+                </table>
+            </div>
+
+            <div class="card">
+                <h2>Ý nghĩa các Action</h2>
+                <div style="font-size:12px; line-height:1.5; color:var(--text-muted)">
+                    <p style="margin:0 0 6px"><strong style="color:var(--text)">ARM_TIMER</strong>: (Re)arm timer cho <code>delay_ms</code>.</p>
+                    <p style="margin:0 0 6px"><strong style="color:var(--text)">SAVE</strong>: Ghi RTC slot, vẽ background frame có cờ BEFORE_SLEEP.</p>
+                    <p style="margin:0 0 6px"><strong style="color:var(--text)">DEEP_SLEEP</strong>: Display đã tắt analog power, an toàn vào deep sleep.</p>
+                    <p style="margin:0"><strong style="color:var(--text)">RESTORE / COLD_BOOT</strong>: Quyết định có đọc snapshot sau khi boot.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 2: HOST TESTS (UNITY) -->
+    <div class="page" id="pageTests">
+        <div class="column">
+            <div class="card">
+                <h2>Chạy Host Test</h2>
+                <div class="test-summary">
+                    <div class="test-badge pass" id="testBadge">PASS</div>
+                    <div>
+                        <div style="font-weight:600" id="testSummaryText">16 / 16 tests passed</div>
+                        <div style="font-size:12px; color:var(--text-muted)">Khớp hoàn toàn với test_ink_session.c</div>
+                    </div>
+                </div>
+                <button class="btn primary" id="btnRunTests" style="width:100%">Chạy lại tất cả tests</button>
+            </div>
+        </div>
+
+        <div class="column">
+            <div class="card">
+                <h2>Danh sách Test Cases</h2>
+                <div id="testList"></div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script>
+/* =========================================================================================
+ * PHẦN 1: BẢN SAO JS CỦA LÕI C (ink_session.c)
+ * Luật từ docs/writing-visualizations.md: cùng tên hàm, cùng tên biến, cùng thứ tự lệnh.
+ * ========================================================================================= */
+
+const INK_SESSION_OK = 0;
+const INK_SESSION_ERROR_ARGUMENT = 1;
+
+const INK_SESSION_PHASE_BOOT = 0;
+const INK_SESSION_PHASE_RESTORE = 1;
+const INK_SESSION_PHASE_ACTIVE = 2;
+const INK_SESSION_PHASE_SAVE = 3;
+const INK_SESSION_PHASE_SLEEP = 4;
+
+const INK_SESSION_EVENT_BOOT = 0;
+const INK_SESSION_EVENT_RESTORED = 1;
+const INK_SESSION_EVENT_ACTIVITY = 2;
+const INK_SESSION_EVENT_KEEP_AWAKE = 3;
+const INK_SESSION_EVENT_TIMER = 4;
+const INK_SESSION_EVENT_SLEEP = 5;
+const INK_SESSION_EVENT_POWER_OFF = 6;
+const INK_SESSION_EVENT_COUNT = 7;
+
+const INK_SESSION_ACTION_NONE = 0;
+const INK_SESSION_ACTION_RESTORE = 1;
+const INK_SESSION_ACTION_COLD_BOOT = 2;
+const INK_SESSION_ACTION_ARM_TIMER = 3;
+const INK_SESSION_ACTION_SAVE = 4;
+const INK_SESSION_ACTION_DEEP_SLEEP = 5;
+
+const INK_SESSION_KEEP_AWAKE_MAX_MS = 30000;
+const INK_SESSION_SLOT_MAGIC = 0x534B4E49; // "INKS" little-endian
+
+function u32(v) { return v >>> 0; }
+function i32(v) { return v | 0; }
+
+function ink_session_init(state, idle_ms) {
+    if (state == null || idle_ms === 0) { return INK_SESSION_ERROR_ARGUMENT; }
+    state.priv = {
+        phase: INK_SESSION_PHASE_BOOT,
+        idle_ms: u32(idle_ms),
+        activity_ms: 0,
+        keep_until: 0,
+        has_keep: false
+    };
+    return INK_SESSION_OK;
+}
+
+function ink_session_phase(state) {
+    return state != null ? state.priv.phase : INK_SESSION_PHASE_BOOT;
+}
+
+function is_after(a, b) {
+    return i32(u32(a) - u32(b)) > 0;
+}
+
+function sleep_deadline(state) {
+    const idle_end = u32(state.priv.activity_ms + state.priv.idle_ms);
+    if (state.priv.has_keep && is_after(state.priv.keep_until, idle_end)) {
+        return state.priv.keep_until;
+    }
+    return idle_end;
+}
+
+function arm_or_save(state, now_ms, out) {
+    const deadline = sleep_deadline(state);
+    if (!is_after(deadline, now_ms)) {
+        state.priv.phase = INK_SESSION_PHASE_SAVE;
+        out.action = INK_SESSION_ACTION_SAVE;
+        return;
+    }
+    out.action = INK_SESSION_ACTION_ARM_TIMER;
+    out.delay_ms = u32(deadline - now_ms);
+}
+
+function ink_session_handle(state, event, out) {
+    if (state == null || event == null || out == null) { return INK_SESSION_ERROR_ARGUMENT; }
+    if (event.type >= INK_SESSION_EVENT_COUNT) { return INK_SESSION_ERROR_ARGUMENT; }
+    out.action = INK_SESSION_ACTION_NONE;
+    out.delay_ms = 0;
+    const phase = state.priv.phase;
+    const now = u32(event.time_ms);
+
+    switch (event.type) {
+        case INK_SESSION_EVENT_BOOT:
+            if (phase !== INK_SESSION_PHASE_BOOT) { break; }
+            state.priv.phase = INK_SESSION_PHASE_RESTORE;
+            out.action = event.value !== 0 ? INK_SESSION_ACTION_RESTORE : INK_SESSION_ACTION_COLD_BOOT;
+            break;
+        case INK_SESSION_EVENT_RESTORED:
+            if (phase !== INK_SESSION_PHASE_RESTORE) { break; }
+            state.priv.phase = INK_SESSION_PHASE_ACTIVE;
+            state.priv.activity_ms = now;
+            arm_or_save(state, now, out);
+            break;
+        case INK_SESSION_EVENT_ACTIVITY:
+            if (phase !== INK_SESSION_PHASE_ACTIVE) { break; }
+            state.priv.activity_ms = now;
+            arm_or_save(state, now, out);
+            break;
+        case INK_SESSION_EVENT_KEEP_AWAKE: {
+            if (phase !== INK_SESSION_PHASE_ACTIVE) { break; }
+            const ms = event.value < INK_SESSION_KEEP_AWAKE_MAX_MS ? event.value : INK_SESSION_KEEP_AWAKE_MAX_MS;
+            const end = u32(now + ms);
+            if (!state.priv.has_keep || is_after(end, state.priv.keep_until)) {
+                state.priv.keep_until = end;
+                state.priv.has_keep = true;
+            }
+            arm_or_save(state, now, out);
+            break;
+        }
+        case INK_SESSION_EVENT_TIMER:
+            if (phase !== INK_SESSION_PHASE_ACTIVE) { break; }
+            arm_or_save(state, now, out);
+            break;
+        case INK_SESSION_EVENT_SLEEP:
+            if (phase !== INK_SESSION_PHASE_ACTIVE) { break; }
+            state.priv.phase = INK_SESSION_PHASE_SAVE;
+            out.action = INK_SESSION_ACTION_SAVE;
+            break;
+        case INK_SESSION_EVENT_POWER_OFF:
+            if (phase !== INK_SESSION_PHASE_SAVE) { break; }
+            state.priv.phase = INK_SESSION_PHASE_SLEEP;
+            out.action = INK_SESSION_ACTION_DEEP_SLEEP;
+            break;
+        case INK_SESSION_EVENT_COUNT:
+            return INK_SESSION_ERROR_ARGUMENT;
+    }
+    return INK_SESSION_OK;
+}
+
+/* RTC slot header */
+const SLOT_HEADER_SIZE = 12; // 4 magic + 2 version + 2 length + 4 crc
+
+function ink_session_slot_payload(slot, slot_size) {
+    if (slot == null || slot_size <= SLOT_HEADER_SIZE) { return null; }
+    return slot.subarray(SLOT_HEADER_SIZE);
+}
+
+function ink_session_slot_seal(slot, slot_size, version, length, crc) {
+    const payload = ink_session_slot_payload(slot, slot_size);
+    if (payload == null || crc == null) { return INK_SESSION_ERROR_ARGUMENT; }
+    if (length > slot_size - SLOT_HEADER_SIZE || length > 0xFFFF) { return INK_SESSION_ERROR_ARGUMENT; }
+    const view = new DataView(slot.buffer, slot.byteOffset, slot.byteLength);
+    view.setUint32(0, INK_SESSION_SLOT_MAGIC, true);
+    view.setUint16(4, version, true);
+    view.setUint16(6, length, true);
+    view.setUint32(8, crc(payload, length), true);
+    return INK_SESSION_OK;
+}
+
+function ink_session_slot_check(slot, slot_size, version, crc, out_obj) {
+    if (out_obj) { out_obj.length = 0; }
+    if (slot == null || crc == null || slot_size <= SLOT_HEADER_SIZE) { return false; }
+    const view = new DataView(slot.buffer, slot.byteOffset, slot.byteLength);
+    const magic = view.getUint32(0, true);
+    const ver = view.getUint16(4, true);
+    const len = view.getUint16(6, true);
+    const c = view.getUint32(8, true);
+    if (magic !== INK_SESSION_SLOT_MAGIC || ver !== version) { return false; }
+    if (len > slot_size - SLOT_HEADER_SIZE) { return false; }
+    const payload = slot.subarray(SLOT_HEADER_SIZE, SLOT_HEADER_SIZE + len);
+    if (crc(payload, len) !== c) { return false; }
+    if (out_obj) { out_obj.length = len; }
+    return true;
+}
+
+/* =========================================================================================
+ * PHẦN 2: ĐIỀU KHIỂN GIAO DIỆN VÀ MÔ PHỎNG THỜI GIAN THỰC
+ * ========================================================================================= */
+
+const PHASE_NAMES = ["BOOT", "RESTORE", "ACTIVE", "SAVE", "SLEEP"];
+const ACTION_NAMES = ["NONE", "RESTORE", "COLD_BOOT", "ARM_TIMER", "SAVE", "DEEP_SLEEP"];
+const EVENT_NAMES = ["BOOT", "RESTORED", "ACTIVITY", "KEEP_AWAKE", "TIMER", "SLEEP", "POWER_OFF"];
+
+let simState = {};
+let simClockMs = 0;
+let clockRunning = true;
+let lastRafTime = performance.now();
+let lastOutput = { action: INK_SESSION_ACTION_NONE, delay_ms: 0 };
+
+function initSession() {
+    ink_session_init(simState, 60000);
+    lastOutput = { action: INK_SESSION_ACTION_NONE, delay_ms: 0 };
+    updateUI();
+}
+
+function logMessage(evtName, val, actionName, delay) {
+    const box = document.getElementById("logBox");
+    const m = Math.floor(simClockMs / 60000);
+    const s = ((simClockMs % 60000) / 1000).toFixed(1).padStart(4, "0");
+    const timeStr = `[${String(m).padStart(2, "0")}:${s}]`;
+
+    const div = document.createElement("div");
+    div.className = "log-entry";
+    div.innerHTML = `<span class="log-time">${timeStr}</span> Event <span class="log-event">${evtName}</span>(val=${val}) &rarr; Action <span class="log-action">${actionName}</span>${delay ? ` (delay: ${delay}ms)` : ""}`;
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+}
+
+function sendEvent(type, value = 0) {
+    const event = { type, time_ms: simClockMs, value };
+    const out = { action: INK_SESSION_ACTION_NONE, delay_ms: 0 };
+    ink_session_handle(simState, event, out);
+    lastOutput = out;
+    logMessage(EVENT_NAMES[type], value, ACTION_NAMES[out.action], out.delay_ms);
+    updateUI();
+}
+
+function updateUI() {
+    const p = simState.priv.phase;
+    // Nodes in SM
+    for (let i = 0; i <= 4; i++) {
+        const node = document.getElementById(`node-${i}`);
+        if (node) {
+            if (i === p) {
+                node.classList.add("active");
+            } else {
+                node.classList.remove("active");
+            }
+        }
+    }
+
+    // Table priv
+    document.getElementById("privPhase").textContent = `INK_SESSION_PHASE_${PHASE_NAMES[p]} (${p})`;
+    document.getElementById("privIdle").textContent = simState.priv.idle_ms;
+    document.getElementById("privActivity").textContent = simState.priv.activity_ms;
+    document.getElementById("privHasKeep").textContent = String(simState.priv.has_keep);
+    document.getElementById("privKeepUntil").textContent = simState.priv.keep_until;
+
+    // Output
+    document.getElementById("outAction").textContent = ACTION_NAMES[lastOutput.action];
+    document.getElementById("outDelay").textContent = `${lastOutput.delay_ms} ms`;
+
+    // Timer bar
+    const fill = document.getElementById("timerFill");
+    const leftText = document.getElementById("timerLeftText");
+    const deadlineText = document.getElementById("timerDeadlineText");
+
+    if (p === INK_SESSION_PHASE_ACTIVE) {
+        const dl = sleep_deadline(simState);
+        const total = dl - simState.priv.activity_ms;
+        const left = Math.max(0, i32(dl - simClockMs));
+        const pct = Math.min(100, Math.max(0, (left / (total || 1)) * 100));
+
+        fill.style.width = `${pct}%`;
+        fill.className = "progress-fill";
+        if (pct < 25) { fill.classList.add("warning"); }
+        if (left <= 0) { fill.classList.add("expired"); }
+
+        leftText.textContent = `Thời gian còn lại: ${(left / 1000).toFixed(1)} s`;
+        deadlineText.textContent = `Deadline: ${dl} ms ${simState.priv.has_keep ? "(keep-awake)" : ""}`;
+    } else {
+        fill.style.width = p === INK_SESSION_PHASE_BOOT || p === INK_SESSION_PHASE_RESTORE ? "100%" : "0%";
+        fill.className = "progress-fill";
+        leftText.textContent = `Pha ${PHASE_NAMES[p]}: Timer không chạy`;
+        deadlineText.textContent = `Deadline: --`;
+    }
+}
+
+// Clock loop
+function tickClock(timestamp) {
+    if (clockRunning) {
+        const dt = timestamp - lastRafTime;
+        simClockMs = u32(simClockMs + Math.round(dt));
+        document.getElementById("clockText").textContent = `${simClockMs} ms`;
+
+        // Check if idle timer expired during ACTIVE
+        if (simState.priv.phase === INK_SESSION_PHASE_ACTIVE) {
+            const dl = sleep_deadline(simState);
+            if (!is_after(dl, simClockMs)) {
+                // Auto trigger timer
+                sendEvent(INK_SESSION_EVENT_TIMER, 0);
+            } else {
+                updateUI();
+            }
+        }
+    }
+    lastRafTime = timestamp;
+    requestAnimationFrame(tickClock);
+}
+
+/* Event listeners */
+document.getElementById("btnBootCold").onclick = () => sendEvent(INK_SESSION_EVENT_BOOT, 0);
+document.getElementById("btnBootWake").onclick = () => sendEvent(INK_SESSION_EVENT_BOOT, 1);
+document.getElementById("btnRestored").onclick = () => sendEvent(INK_SESSION_EVENT_RESTORED, 0);
+document.getElementById("btnActivity").onclick = () => sendEvent(INK_SESSION_EVENT_ACTIVITY, 0);
+document.getElementById("btnKeepAwake").onclick = () => sendEvent(INK_SESSION_EVENT_KEEP_AWAKE, 15000);
+document.getElementById("btnTimer").onclick = () => sendEvent(INK_SESSION_EVENT_TIMER, 0);
+document.getElementById("btnSleep").onclick = () => sendEvent(INK_SESSION_EVENT_SLEEP, 0);
+document.getElementById("btnPowerOff").onclick = () => sendEvent(INK_SESSION_EVENT_POWER_OFF, 0);
+
+document.getElementById("btnReset").onclick = () => {
+    initSession();
+    document.getElementById("logBox").innerHTML = `<div class="log-entry log-time">[${simClockMs} ms] Reset session.</div>`;
+};
+
+document.getElementById("btnClockToggle").onclick = function() {
+    clockRunning = !clockRunning;
+    this.textContent = clockRunning ? "Tạm dừng" : "Tiếp tục";
+};
+document.getElementById("btnClockStep1s").onclick = () => { simClockMs = u32(simClockMs + 1000); updateUI(); };
+document.getElementById("btnClockStep10s").onclick = () => { simClockMs = u32(simClockMs + 10000); updateUI(); };
+
+/* RTC slot testing */
+const testSlotBuffer = new Uint8Array(64);
+function sampleCrc(data, len) {
+    let sum = 0x1234;
+    for (let i = 0; i < len; i++) { sum = (sum * 31 + data[i]) >>> 0; }
+    return sum >>> 0;
+}
+
+document.getElementById("btnSlotSeal").onclick = () => {
+    const text = document.getElementById("slotPayload").value;
+    const encoder = new TextEncoder();
+    const bytes = encoder.encode(text);
+    const payload = ink_session_slot_payload(testSlotBuffer, 64);
+    payload.set(bytes);
+    const err = ink_session_slot_seal(testSlotBuffer, 64, 1, bytes.length, sampleCrc);
+    const st = document.getElementById("slotStatus");
+    if (err === INK_SESSION_OK) {
+        st.textContent = `Đã seal thành công: version=1, len=${bytes.length}`;
+        st.style.color = "var(--brand-green)";
+    } else {
+        st.textContent = `Lỗi seal: ${err}`;
+        st.style.color = "var(--error)";
+    }
+};
+
+document.getElementById("btnSlotCheck").onclick = () => {
+    const out = { length: 0 };
+    const ok = ink_session_slot_check(testSlotBuffer, 64, 1, sampleCrc, out);
+    const st = document.getElementById("slotStatus");
+    if (ok) {
+        const payload = ink_session_slot_payload(testSlotBuffer, 64).subarray(0, out.length);
+        const text = new TextDecoder().decode(payload);
+        st.textContent = `Check HỢP LỆ! CRC32 khớp, len=${out.length}, nội dung: "${text}"`;
+        st.style.color = "var(--brand-green)";
+    } else {
+        st.textContent = "Check THẤT BẠI: Magic sai, version khác hoặc CRC32 không khớp!";
+        st.style.color = "var(--error)";
+    }
+};
+
+document.getElementById("btnSlotCorrupt").onclick = () => {
+    testSlotBuffer[SLOT_HEADER_SIZE + 1] ^= 0x01; // flip 1 bit in payload
+    const st = document.getElementById("slotStatus");
+    st.textContent = "Đã đảo 1 bit trong payload để giả lập hỏng dữ liệu.";
+    st.style.color = "var(--brand-bronze)";
+};
+
+/* Tabs */
+document.querySelectorAll(".tab").forEach(tab => {
+    tab.onclick = () => {
+        document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+        document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+        tab.classList.add("active");
+        if (tab.dataset.tab === "sim") {
+            document.getElementById("pageSim").classList.add("active");
+        } else {
+            document.getElementById("pageTests").classList.add("active");
+            runAllHostTests();
+        }
+    };
+});
+
+/* Theme toggle */
+const themeBtn = document.getElementById("btnTheme");
+themeBtn.onclick = () => {
+    const cur = document.documentElement.getAttribute("data-theme");
+    const next = cur === "dark" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    themeBtn.textContent = next === "dark" ? "Sáng" : "Tối";
+    try { localStorage.setItem("ink_theme", next); } catch(e) {}
+};
+try {
+    const saved = localStorage.getItem("ink_theme");
+    if (saved) {
+        document.documentElement.setAttribute("data-theme", saved);
+        themeBtn.textContent = saved === "dark" ? "Sáng" : "Tối";
+    }
+} catch(e) {}
+
+/* =========================================================================================
+ * PHẦN 3: BỘ HOST TEST (Chép y nguyên 16 ca test từ test_ink_session.c)
+ * ========================================================================================= */
+
+const testCases = [
+    { name: "test_init_rejects_bad_arguments", fn: () => {
+        const s = {};
+        if (ink_session_init(s, 0) !== INK_SESSION_ERROR_ARGUMENT) return false;
+        if (ink_session_init(null, 60000) !== INK_SESSION_ERROR_ARGUMENT) return false;
+        return true;
+    }},
+    { name: "test_handle_rejects_bad_arguments", fn: () => {
+        const s = {}; ink_session_init(s, 60000);
+        const out = {};
+        if (ink_session_handle(s, null, out) !== INK_SESSION_ERROR_ARGUMENT) return false;
+        if (ink_session_handle(s, { type: INK_SESSION_EVENT_COUNT }, out) !== INK_SESSION_ERROR_ARGUMENT) return false;
+        return true;
+    }},
+    { name: "test_deep_sleep_wake_restores", fn: () => {
+        const s = {}; ink_session_init(s, 60000);
+        const out = {};
+        ink_session_handle(s, { type: INK_SESSION_EVENT_BOOT, time_ms: 0, value: 1 }, out);
+        return out.action === INK_SESSION_ACTION_RESTORE && ink_session_phase(s) === INK_SESSION_PHASE_RESTORE;
+    }},
+    { name: "test_events_before_restored_are_ignored", fn: () => {
+        const s = {}; ink_session_init(s, 60000);
+        const out = {};
+        ink_session_handle(s, { type: INK_SESSION_EVENT_ACTIVITY, time_ms: 0, value: 0 }, out);
+        if (out.action !== INK_SESSION_ACTION_NONE) return false;
+        ink_session_handle(s, { type: INK_SESSION_EVENT_BOOT, time_ms: 0, value: 0 }, out);
+        if (out.action !== INK_SESSION_ACTION_COLD_BOOT) return false;
+        ink_session_handle(s, { type: INK_SESSION_EVENT_BOOT, time_ms: 0, value: 0 }, out);
+        if (out.action !== INK_SESSION_ACTION_NONE) return false;
+        return true;
+    }},
+    { name: "test_activity_pushes_deadline", fn: () => {
+        const s = {}; ink_session_init(s, 60000);
+        const out = {};
+        ink_session_handle(s, { type: INK_SESSION_EVENT_BOOT, time_ms: 1000, value: 0 }, out);
+        ink_session_handle(s, { type: INK_SESSION_EVENT_RESTORED, time_ms: 1000, value: 0 }, out);
+        ink_session_handle(s, { type: INK_SESSION_EVENT_ACTIVITY, time_ms: 21000, value: 0 }, out);
+        if (out.action !== INK_SESSION_ACTION_ARM_TIMER || out.delay_ms !== 60000) return false;
+        ink_session_handle(s, { type: INK_SESSION_EVENT_TIMER, time_ms: 61000, value: 0 }, out);
+        return out.action === INK_SESSION_ACTION_ARM_TIMER && out.delay_ms === 20000;
+    }},
+    { name: "test_timer_at_deadline_saves_then_sleeps", fn: () => {
+        const s = {}; ink_session_init(s, 60000);
+        const out = {};
+        ink_session_handle(s, { type: INK_SESSION_EVENT_BOOT, time_ms: 0, value: 0 }, out);
+        ink_session_handle(s, { type: INK_SESSION_EVENT_RESTORED, time_ms: 0, value: 0 }, out);
+        ink_session_handle(s, { type: INK_SESSION_EVENT_TIMER, time_ms: 60000, value: 0 }, out);
+        if (out.action !== INK_SESSION_ACTION_SAVE || ink_session_phase(s) !== INK_SESSION_PHASE_SAVE) return false;
+        ink_session_handle(s, { type: INK_SESSION_EVENT_POWER_OFF, time_ms: 60500, value: 0 }, out);
+        return out.action === INK_SESSION_ACTION_DEEP_SLEEP && ink_session_phase(s) === INK_SESSION_PHASE_SLEEP;
+    }},
+    { name: "test_events_while_saving_are_ignored", fn: () => {
+        const s = {}; ink_session_init(s, 60000);
+        const out = {};
+        ink_session_handle(s, { type: INK_SESSION_EVENT_BOOT, time_ms: 0, value: 0 }, out);
+        ink_session_handle(s, { type: INK_SESSION_EVENT_RESTORED, time_ms: 0, value: 0 }, out);
+        ink_session_handle(s, { type: INK_SESSION_EVENT_SLEEP, time_ms: 100, value: 0 }, out);
+        if (out.action !== INK_SESSION_ACTION_SAVE) return false;
+        ink_session_handle(s, { type: INK_SESSION_EVENT_ACTIVITY, time_ms: 200, value: 0 }, out);
+        if (out.action !== INK_SESSION_ACTION_NONE) return false;
+        ink_session_handle(s, { type: INK_SESSION_EVENT_TIMER, time_ms: 300, value: 0 }, out);
+        return out.action === INK_SESSION_ACTION_NONE;
+    }},
+    { name: "test_power_off_while_active_is_ignored", fn: () => {
+        const s = {}; ink_session_init(s, 60000);
+        const out = {};
+        ink_session_handle(s, { type: INK_SESSION_EVENT_BOOT, time_ms: 0, value: 0 }, out);
+        ink_session_handle(s, { type: INK_SESSION_EVENT_RESTORED, time_ms: 0, value: 0 }, out);
+        ink_session_handle(s, { type: INK_SESSION_EVENT_POWER_OFF, time_ms: 100, value: 0 }, out);
+        return out.action === INK_SESSION_ACTION_NONE && ink_session_phase(s) === INK_SESSION_PHASE_ACTIVE;
+    }},
+    { name: "test_keep_awake_is_capped", fn: () => {
+        const s = {}; ink_session_init(s, 60000);
+        const out = {};
+        ink_session_handle(s, { type: INK_SESSION_EVENT_BOOT, time_ms: 0, value: 0 }, out);
+        ink_session_handle(s, { type: INK_SESSION_EVENT_RESTORED, time_ms: 0, value: 0 }, out);
+        ink_session_handle(s, { type: INK_SESSION_EVENT_KEEP_AWAKE, time_ms: 50000, value: 100000 }, out);
+        if (out.action !== INK_SESSION_ACTION_ARM_TIMER || out.delay_ms !== INK_SESSION_KEEP_AWAKE_MAX_MS) return false;
+        ink_session_handle(s, { type: INK_SESSION_EVENT_TIMER, time_ms: 60000, value: 0 }, out);
+        if (out.action !== INK_SESSION_ACTION_ARM_TIMER) return false;
+        ink_session_handle(s, { type: INK_SESSION_EVENT_TIMER, time_ms: 80000, value: 0 }, out);
+        return out.action === INK_SESSION_ACTION_SAVE;
+    }},
+    { name: "test_short_keep_awake_does_not_shorten", fn: () => {
+        const s = {}; ink_session_init(s, 60000);
+        const out = {};
+        ink_session_handle(s, { type: INK_SESSION_EVENT_BOOT, time_ms: 0, value: 0 }, out);
+        ink_session_handle(s, { type: INK_SESSION_EVENT_RESTORED, time_ms: 0, value: 0 }, out);
+        ink_session_handle(s, { type: INK_SESSION_EVENT_KEEP_AWAKE, time_ms: 1000, value: 1000 }, out);
+        return out.delay_ms === 59000;
+    }},
+    { name: "test_deadline_across_clock_wrap", fn: () => {
+        const s = {}; ink_session_init(s, 60000);
+        const out = {};
+        ink_session_handle(s, { type: INK_SESSION_EVENT_BOOT, time_ms: 0xFFFFFFFF - 1000, value: 0 }, out);
+        ink_session_handle(s, { type: INK_SESSION_EVENT_RESTORED, time_ms: 0xFFFFFFFF - 1000, value: 0 }, out);
+        ink_session_handle(s, { type: INK_SESSION_EVENT_TIMER, time_ms: 5000, value: 0 }, out);
+        if (out.action !== INK_SESSION_ACTION_ARM_TIMER) return false;
+        ink_session_handle(s, { type: INK_SESSION_EVENT_TIMER, time_ms: 60000 - 1001, value: 0 }, out);
+        return out.action === INK_SESSION_ACTION_SAVE;
+    }},
+    { name: "test_slot_round_trip", fn: () => {
+        const slot = new Uint8Array(32);
+        const payload = ink_session_slot_payload(slot, 32);
+        payload.set([97, 98, 99, 100]); // "abcd"
+        if (ink_session_slot_seal(slot, 32, 3, 4, sampleCrc) !== INK_SESSION_OK) return false;
+        const out = { length: 99 };
+        if (!ink_session_slot_check(slot, 32, 3, sampleCrc, out) || out.length !== 4) return false;
+        return true;
+    }},
+    { name: "test_slot_rejects_wrong_version", fn: () => {
+        const slot = new Uint8Array(32);
+        const payload = ink_session_slot_payload(slot, 32);
+        payload.set([97, 98, 99, 100]);
+        ink_session_slot_seal(slot, 32, 3, 4, sampleCrc);
+        const out = { length: 99 };
+        return !ink_session_slot_check(slot, 32, 4, sampleCrc, out) && out.length === 0;
+    }},
+    { name: "test_slot_rejects_corrupt_payload", fn: () => {
+        const slot = new Uint8Array(32);
+        const payload = ink_session_slot_payload(slot, 32);
+        payload.set([97, 98, 99, 100]);
+        ink_session_slot_seal(slot, 32, 3, 4, sampleCrc);
+        payload[1] ^= 0x01;
+        return !ink_session_slot_check(slot, 32, 3, sampleCrc, null);
+    }},
+    { name: "test_slot_rejects_bad_magic_and_length", fn: () => {
+        const slot = new Uint8Array(32);
+        const payload = ink_session_slot_payload(slot, 32);
+        payload.set([97, 98, 99, 100]);
+        ink_session_slot_seal(slot, 32, 3, 4, sampleCrc);
+        slot[0] ^= 0xFF;
+        if (ink_session_slot_check(slot, 32, 3, sampleCrc, null)) return false;
+        // restore and set length too large
+        ink_session_slot_seal(slot, 32, 3, 4, sampleCrc);
+        new DataView(slot.buffer).setUint16(6, 32, true); // length = 32 > 32 - 12
+        return !ink_session_slot_check(slot, 32, 3, sampleCrc, null);
+    }},
+    { name: "test_slot_seal_rejects_oversize", fn: () => {
+        const slot = new Uint8Array(32);
+        if (ink_session_slot_seal(slot, 32, 1, 32, sampleCrc) !== INK_SESSION_ERROR_ARGUMENT) return false;
+        if (ink_session_slot_seal(slot, 32, 1, 4, null) !== INK_SESSION_ERROR_ARGUMENT) return false;
+        return ink_session_slot_payload(slot, 12) === null;
+    }}
+];
+
+function runAllHostTests() {
+    const list = document.getElementById("testList");
+    list.innerHTML = "";
+    let passCount = 0;
+
+    testCases.forEach(tc => {
+        let ok = false;
+        try { ok = tc.fn(); } catch(e) { ok = false; }
+        if (ok) passCount++;
+
+        const div = document.createElement("div");
+        div.className = "test-item";
+        div.innerHTML = `
+            <span class="test-name">${tc.name}</span>
+            <span class="test-status ${ok ? "pass" : "fail"}">${ok ? "PASS" : "FAIL"}</span>
+        `;
+        list.appendChild(div);
+    });
+
+    const badge = document.getElementById("testBadge");
+    const summary = document.getElementById("testSummaryText");
+    const allOk = passCount === testCases.length;
+    badge.className = `test-badge ${allOk ? "pass" : "fail"}`;
+    badge.textContent = allOk ? "PASS" : "FAIL";
+    summary.textContent = `${passCount} / ${testCases.length} tests passed`;
+}
+
+document.getElementById("btnRunTests").onclick = runAllHostTests;
+
+// Khởi tạo
+initSession();
+requestAnimationFrame(tickClock);
+</script>
+</body>
+</html>

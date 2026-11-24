@@ -1,0 +1,1447 @@
+<!DOCTYPE html>
+<!-- Thiết kế: docs/design/display/display.md, docs/writing-visualizations.md -->
+<!--
+  Mô phỏng ink_frame_slots trên trình duyệt. Phần "Lõi" chép từng hàm của ink_frame_slots.c sang JS, cùng tên;
+  sửa ink_frame_slots.c thì sửa phần này trong cùng commit. Tab "Host test" chạy lại test_ink_frame_slots.c
+  trên bản JS: qua ở đây và qua ở ctest thì bản JS khớp bản C ở các ca đó.
+-->
+<html lang="vi" data-preset="editorial" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frame Slots Simulator - InkFlash</title>
+<style>
+    /* ---- Theme: preset Editorial của Archify, sáng và tối (docs/writing-visualizations.md) ---- */
+    :root, [data-preset="editorial"][data-theme="light"] {
+        --bg: #f2eee5;
+        --grid: #d8d0c2;
+        --panel: #fbf8f1;
+        --panel-strong: #ede6d8;
+        --panel-border: #c4b9a6;
+        --panel-border-soft: #dcd4c5;
+        --text: #242018;
+        --text-muted: #6f6658;
+        --text-dim: #948a79;
+        --accent: #9f403d;
+        --accent-strong: #7d2a27;
+        --accent-soft: #f4dcdb;
+        --on-accent: #ffffff;
+        --brand-teal: #287e84;
+        --brand-teal-soft: #e0f0f1;
+        --brand-bronze: #9a671f;
+        --brand-bronze-soft: #f5ead7;
+        --brand-green: #397b53;
+        --brand-green-soft: #e5f2e9;
+        --brand-purple: #765d86;
+        --brand-purple-soft: #f0eaf5;
+        --error: #b42318;
+        --error-soft: #fae8e7;
+        --pixel-white: #ffffff;
+        --pixel-black: #1f1d1a;
+        --font-serif: "Newsreader", "Charter", "Cambria", "Georgia", serif;
+        --font-sans: "Segoe UI", system-ui, sans-serif;
+        --font-mono: "Cascadia Code", Consolas, monospace;
+    }
+
+    [data-preset="editorial"][data-theme="dark"] {
+        --bg: #181611;
+        --grid: #39342a;
+        --panel: #231f18;
+        --panel-strong: #2e2921;
+        --panel-border: #625a4a;
+        --panel-border-soft: #443e33;
+        --text: #f4eddf;
+        --text-muted: #b9ae9b;
+        --text-dim: #776e60;
+        --accent: #cf6662;
+        --accent-strong: #f4eddf;
+        --accent-soft: #382424;
+        --on-accent: #181611;
+        --brand-teal: #7fc6c7;
+        --brand-teal-soft: #193234;
+        --brand-bronze: #d8ad68;
+        --brand-bronze-soft: #33291a;
+        --brand-green: #8fc29e;
+        --brand-green-soft: #1a3022;
+        --brand-purple: #c0a4d0;
+        --brand-purple-soft: #281f2f;
+        --error: #f0857d;
+        --error-soft: #3b1e1d;
+        --pixel-white: #e9e3d5;
+        --pixel-black: #0c0b09;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+        margin: 0;
+        min-height: 100vh;
+        background-color: var(--bg);
+        background-image:
+            linear-gradient(90deg, transparent 0, transparent 4.6rem, color-mix(in srgb, var(--accent) 14%, transparent) 4.6rem,
+                color-mix(in srgb, var(--accent) 14%, transparent) calc(4.6rem + 1px), transparent calc(4.6rem + 1px)),
+            repeating-linear-gradient(0deg, transparent 0, transparent 31px, color-mix(in srgb, var(--grid) 38%, transparent) 31px,
+                color-mix(in srgb, var(--grid) 38%, transparent) 32px);
+        background-attachment: fixed;
+        color: var(--text);
+        font: 14px/1.45 var(--font-sans);
+    }
+
+    header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px 20px;
+        padding: 12px 16px;
+        background: var(--panel);
+        border-bottom: 2px solid var(--panel-border);
+    }
+
+    header h1 {
+        margin: 0;
+        font: 600 20px var(--font-serif);
+        letter-spacing: -0.01em;
+        color: var(--accent-strong);
+    }
+
+    .tabs {
+        display: flex;
+        gap: 4px;
+        padding: 3px;
+        background: var(--panel-strong);
+        border: 1px solid var(--panel-border);
+        border-radius: 4px;
+    }
+
+    .tab {
+        padding: 5px 14px;
+        border: none;
+        border-radius: 3px;
+        background: transparent;
+        color: var(--text-muted);
+        cursor: pointer;
+        font: inherit;
+    }
+
+    .tab:hover { color: var(--text); }
+    .tab.active { background: var(--panel); color: var(--accent); font-weight: 600; }
+
+    .header-controls {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-left: auto;
+    }
+
+    .step-display {
+        font: 600 13px var(--font-mono);
+        color: var(--brand-purple);
+        background: var(--brand-purple-soft);
+        padding: 4px 8px;
+        border-radius: 3px;
+        border: 1px solid var(--panel-border-soft);
+    }
+
+    button.btn, select {
+        padding: 5px 10px;
+        border: 1px solid var(--panel-border);
+        border-radius: 3px;
+        background: var(--panel);
+        color: var(--text);
+        font: inherit;
+        font-size: 13px;
+        cursor: pointer;
+        transition: background-color 0.15s, border-color 0.15s;
+    }
+
+    button.btn:hover { background: var(--panel-strong); border-color: var(--text-muted); }
+    button.btn:active { transform: translateY(1px); }
+
+    button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent-strong); font-weight: 600; }
+    button.primary:hover { background: var(--accent-strong); }
+
+    button.teal { background: var(--brand-teal); color: var(--on-accent); border-color: var(--brand-teal); font-weight: 600; }
+    button.teal:hover { opacity: 0.9; }
+
+    button.purple { background: var(--brand-purple); color: var(--on-accent); border-color: var(--brand-purple); font-weight: 600; }
+    button.purple:hover { opacity: 0.9; }
+
+    button.bronze { background: var(--brand-bronze); color: var(--on-accent); border-color: var(--brand-bronze); font-weight: 600; }
+    button.bronze:hover { opacity: 0.9; }
+
+    main { padding: 14px 16px; }
+
+    .page { display: none; }
+    .page.active { display: grid; gap: 14px; }
+
+    #pageSim.active { grid-template-columns: 290px minmax(0, 1fr) 290px; }
+    #pageTests.active { grid-template-columns: 320px minmax(0, 1fr); }
+
+    @media (max-width: 1100px) {
+        #pageSim.active, #pageTests.active { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    .card {
+        background: var(--panel);
+        border: 1px solid var(--panel-border);
+        border-radius: 3px;
+        padding: 12px 14px;
+        min-width: 0;
+    }
+
+    .card h2 {
+        margin: 0 0 10px;
+        padding-bottom: 6px;
+        border-bottom: 1px solid var(--panel-border-soft);
+        font: 600 13px var(--font-serif);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--accent);
+    }
+
+    .column { display: grid; gap: 14px; align-content: start; min-width: 0; }
+
+    code, .mono { font-family: var(--font-mono); }
+    code { background: var(--panel-strong); color: var(--accent-strong); padding: 1px 4px; border-radius: 2px; }
+
+    /* Button grids */
+    .button-grid { display: grid; grid-template-columns: 1fr; gap: 6px; margin-bottom: 8px; }
+    .button-grid.two-col { grid-template-columns: 1fr 1fr; }
+    .button-grid button { text-align: left; padding: 7px 10px; font-size: 12.5px; line-height: 1.3; }
+    .button-grid button span { display: block; font-size: 11px; color: var(--text-muted); font-weight: normal; }
+
+    /* Badges */
+    .badge {
+        display: inline-block;
+        padding: 2px 6px;
+        border-radius: 3px;
+        font: 600 11px var(--font-mono);
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+    }
+    .badge-free { background: var(--panel-strong); color: var(--text-muted); border: 1px solid var(--panel-border-soft); }
+    .badge-main { background: var(--brand-teal-soft); color: var(--brand-teal); border: 1px solid var(--brand-teal); }
+    .badge-pending { background: var(--brand-bronze-soft); color: var(--brand-bronze); border: 1px solid var(--brand-bronze); }
+    .badge-display { background: var(--brand-purple-soft); color: var(--brand-purple); border: 1px solid var(--brand-purple); }
+    .badge-shown { background: var(--brand-green-soft); color: var(--brand-green); border: 1px solid var(--brand-green); }
+    .badge-dropped { background: var(--error-soft); color: var(--error); border: 1px solid var(--error); }
+
+    /* Slots visual layout */
+    .slots-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        margin-bottom: 12px;
+    }
+
+    @media (max-width: 650px) {
+        .slots-grid { grid-template-columns: 1fr; }
+    }
+
+    .slot-card {
+        background: var(--panel);
+        border: 2px solid var(--panel-border);
+        border-radius: 4px;
+        padding: 10px;
+        position: relative;
+        transition: border-color 0.2s, background-color 0.2s;
+    }
+
+    .slot-card.is-shown { border-color: var(--brand-green); background: var(--brand-green-soft); }
+    .slot-card.is-acquired { border-color: var(--brand-teal); background: var(--brand-teal-soft); }
+    .slot-card.is-pending { border-color: var(--brand-bronze); background: var(--brand-bronze-soft); }
+    .slot-card.is-drawing { border-color: var(--brand-purple); background: var(--brand-purple-soft); }
+
+    .slot-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 6px;
+    }
+
+    .slot-title {
+        font: 700 14px var(--font-mono);
+        color: var(--text);
+    }
+
+    .slot-badges {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        min-height: 22px;
+        margin-bottom: 8px;
+    }
+
+    .slot-preview {
+        background: var(--pixel-white);
+        color: var(--pixel-black);
+        border: 1px solid var(--panel-border);
+        border-radius: 2px;
+        padding: 8px;
+        font: 11px/1.3 var(--font-sans);
+        min-height: 70px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+    }
+
+    .slot-preview-desc { font-weight: 600; font-size: 11.5px; }
+    .slot-preview-sub { font-size: 10px; color: var(--text-muted); font-family: var(--font-mono); }
+
+    /* State tables */
+    table.data-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    table.data-table th, table.data-table td {
+        padding: 4px 6px;
+        border-bottom: 1px solid var(--panel-border-soft);
+        text-align: left;
+    }
+    table.data-table th { color: var(--text-muted); font-weight: normal; width: 44%; }
+    table.data-table td { font-family: var(--font-mono); }
+
+    /* Log box */
+    .log-box {
+        height: 220px;
+        overflow-y: auto;
+        background: var(--panel-strong);
+        border: 1px solid var(--panel-border);
+        border-radius: 3px;
+        padding: 8px;
+        font: 12px/1.4 var(--font-mono);
+        color: var(--text);
+    }
+    .log-entry { margin-bottom: 4px; word-break: break-all; }
+    .log-step { color: var(--brand-purple); font-weight: 600; }
+    .log-main { color: var(--brand-teal); font-weight: 600; }
+    .log-disp { color: var(--brand-purple); font-weight: 600; }
+    .log-boot { color: var(--brand-bronze); font-weight: 600; }
+    .log-err { color: var(--error); font-weight: 700; }
+    .log-ok { color: var(--brand-green); }
+
+    /* State Machine SVG */
+    .sm-container {
+        width: 100%;
+        overflow-x: auto;
+        background: var(--panel);
+        border: 1px solid var(--panel-border-soft);
+        border-radius: 3px;
+        padding: 8px;
+    }
+    svg.sm-svg { width: 100%; height: auto; min-height: 230px; display: block; }
+    .sm-node rect {
+        rx: 5px; ry: 5px;
+        fill: var(--panel-strong);
+        stroke: var(--panel-border);
+        stroke-width: 1.5;
+        transition: fill 0.2s, stroke 0.2s;
+    }
+    .sm-node text.title { font: 700 12px var(--font-sans); fill: var(--text); text-anchor: middle; dominant-baseline: middle; }
+    .sm-node text.sub { font: 10px var(--font-mono); fill: var(--text-muted); text-anchor: middle; dominant-baseline: middle; }
+    .sm-node text.slots { font: 700 11px var(--font-mono); fill: var(--accent); text-anchor: middle; dominant-baseline: middle; }
+    .sm-node.active rect { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2.5; }
+    .sm-node.active text.title { fill: var(--accent-strong); }
+    .sm-edge { stroke: var(--panel-border); stroke-width: 1.5; fill: none; marker-end: url(#arrow); }
+    .sm-edge.active { stroke: var(--accent); stroke-width: 2; marker-end: url(#arrow-active); }
+    .sm-edge-label { font: 10px var(--font-mono); fill: var(--text-muted); text-anchor: middle; }
+
+    /* Host test tab */
+    .test-summary {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 10px;
+        background: var(--panel-strong);
+        border: 1px solid var(--panel-border);
+        border-radius: 3px;
+        margin-bottom: 12px;
+    }
+    .test-badge {
+        padding: 4px 8px;
+        border-radius: 3px;
+        font: 700 14px var(--font-mono);
+        color: #ffffff;
+    }
+    .test-badge.pass { background: var(--brand-green); }
+    .test-badge.fail { background: var(--error); }
+    .test-item {
+        padding: 8px 10px;
+        border-bottom: 1px solid var(--panel-border-soft);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 13px;
+    }
+    .test-item:last-child { border-bottom: none; }
+    .test-name { font-family: var(--font-mono); font-size: 12.5px; }
+    .test-desc { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+    .test-status { font-weight: 700; font-family: var(--font-mono); }
+    .test-status.pass { color: var(--brand-green); }
+    .test-status.fail { color: var(--error); }
+</style>
+</head>
+<body>
+
+<header>
+    <h1>Frame Slots Simulator</h1>
+    <div class="tabs">
+        <button class="tab active" data-tab="sim">Mô phỏng tương tác</button>
+        <button class="tab" data-tab="tests">Host test (Unity)</button>
+    </div>
+    <div class="header-controls">
+        <div class="step-display" id="stepCounter">Bước: 0</div>
+        <button class="btn" id="btnResetAll">Khởi tạo lại (Reset)</button>
+        <button class="btn" id="btnTheme">Tối</button>
+    </div>
+</header>
+
+<main>
+    <!-- TAB 1: MÔ PHỎNG TƯƠNG TÁC -->
+    <div class="page active" id="pageSim">
+        <!-- Cột trái: Điều khiển (Main task, Display task, Boot, Scenarios) -->
+        <div class="column">
+            <div class="card">
+                <h2>1. Tác vụ chính (Main Task)</h2>
+                <div style="font-size:11.5px; color:var(--text-muted); margin-bottom:8px">Quản lý vòng đời vẽ khung hình:</div>
+                <div class="button-grid">
+                    <button class="btn teal" id="btnAcquire">
+                        Acquire Frame
+                        <span>ink_frame_slots_acquire()</span>
+                    </button>
+                    <button class="btn" id="btnSubmit">
+                        Submit Frame
+                        <span>ink_frame_slots_submit()</span>
+                    </button>
+                </div>
+                <div style="font-size:12px; margin-top:4px">
+                    Đang acquire: <code id="txtAcquiredStatus">NONE</code>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>2. Tác vụ hiển thị (Display Task)</h2>
+                <div style="font-size:11.5px; color:var(--text-muted); margin-bottom:8px">Lấy frame pending và đẩy ra màn hình e-ink:</div>
+                <div class="button-grid">
+                    <button class="btn purple" id="btnTake">
+                        Take Pending Frame
+                        <span>ink_frame_slots_take()</span>
+                    </button>
+                    <button class="btn" id="btnShow">
+                        Show Frame (Xong vẽ)
+                        <span>ink_frame_slots_show(frame)</span>
+                    </button>
+                    <button class="btn" id="btnRelease">
+                        Release Frame (Policy Error)
+                        <span>ink_frame_slots_release(frame)</span>
+                    </button>
+                </div>
+                <div style="font-size:12px; margin-top:4px">
+                    Đang giữ vẽ (taken): <code id="txtTakenStatus">NONE</code>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>3. Khởi động (Boot / Deep Sleep Wake)</h2>
+                <div style="font-size:11.5px; color:var(--text-muted); margin-bottom:6px">Khôi phục frame hiển thị sau khi thức dậy:</div>
+                <div class="button-grid two-col">
+                    <button class="btn bronze" id="btnAssume0">Assume #0<span>assume_shown(0)</span></button>
+                    <button class="btn bronze" id="btnAssume1">Assume #1<span>assume_shown(1)</span></button>
+                    <button class="btn bronze" id="btnAssume2" style="grid-column: span 2">Assume #2<span>assume_shown(2)</span></button>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>4. Kịch bản mẫu (Scenarios)</h2>
+                <div class="button-grid">
+                    <button class="btn" id="btnScenNormal">
+                        1. Chu trình chuẩn
+                        <span>Acquire &rarr; Submit &rarr; Take &rarr; Show</span>
+                    </button>
+                    <button class="btn" id="btnScenDrop">
+                        2. Ghi đè rơi frame
+                        <span>Submit 2 lần khi chưa Take &rarr; drop old</span>
+                    </button>
+                    <button class="btn" id="btnScenReclaim">
+                        3. Display bận & Thu hồi
+                        <span>Display giữ 2 frame &rarr; acquire lấy lại pending</span>
+                    </button>
+                    <button class="btn" id="btnScenRelease">
+                        4. Lỗi policy & Giữ ảnh
+                        <span>Take &rarr; Release &rarr; acquire kế giữ nguyên ảnh</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Cột giữa: Visual Slots & SVG State Machine & Log -->
+        <div class="column">
+            <div class="card">
+                <h2>Trạng thái 3 Frame Slot (INK_FRAME_SLOTS_COUNT = 3)</h2>
+                <div class="slots-grid">
+                    <!-- Slot 0 -->
+                    <div class="slot-card" id="slotCard0">
+                        <div class="slot-header">
+                            <span class="slot-title">SLOT 0</span>
+                            <span class="badge badge-free" id="slotOwner0">FREE</span>
+                        </div>
+                        <div class="slot-badges" id="slotBadges0"></div>
+                        <div class="slot-preview" id="slotPreview0">
+                            <div class="slot-preview-desc" id="slotDesc0">Vùng nhớ tự do</div>
+                            <div class="slot-preview-sub" id="slotSub0">Chưa ghi</div>
+                        </div>
+                    </div>
+                    <!-- Slot 1 -->
+                    <div class="slot-card" id="slotCard1">
+                        <div class="slot-header">
+                            <span class="slot-title">SLOT 1</span>
+                            <span class="badge badge-free" id="slotOwner1">FREE</span>
+                        </div>
+                        <div class="slot-badges" id="slotBadges1"></div>
+                        <div class="slot-preview" id="slotPreview1">
+                            <div class="slot-preview-desc" id="slotDesc1">Vùng nhớ tự do</div>
+                            <div class="slot-preview-sub" id="slotSub1">Chưa ghi</div>
+                        </div>
+                    </div>
+                    <!-- Slot 2 -->
+                    <div class="slot-card" id="slotCard2">
+                        <div class="slot-header">
+                            <span class="slot-title">SLOT 2</span>
+                            <span class="badge badge-free" id="slotOwner2">FREE</span>
+                        </div>
+                        <div class="slot-badges" id="slotBadges2"></div>
+                        <div class="slot-preview" id="slotPreview2">
+                            <div class="slot-preview-desc" id="slotDesc2">Vùng nhớ tự do</div>
+                            <div class="slot-preview-sub" id="slotSub2">Chưa ghi</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Sơ đồ Vòng đời Frame & Trạng thái Hiện tại</h2>
+                <div class="sm-container">
+                    <svg class="sm-svg" viewBox="0 0 680 250" id="smSvg">
+                        <defs>
+                            <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--panel-border)" />
+                            </marker>
+                            <marker id="arrow-active" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)" />
+                            </marker>
+                        </defs>
+
+                        <!-- Edges -->
+                        <!-- FREE -> ACQUIRED -->
+                        <path id="edge-acquire" class="sm-edge" d="M 130 55 L 260 55" />
+                        <text class="sm-edge-label" x="195" y="45">acquire</text>
+
+                        <!-- ACQUIRED -> PENDING -->
+                        <path id="edge-submit" class="sm-edge" d="M 370 55 L 500 55" />
+                        <text class="sm-edge-label" x="435" y="45">submit</text>
+
+                        <!-- PENDING -> DRAWING -->
+                        <path id="edge-take" class="sm-edge" d="M 555 85 L 555 160" />
+                        <text class="sm-edge-label" x="575" y="125">take</text>
+
+                        <!-- DRAWING -> SHOWN -->
+                        <path id="edge-show" class="sm-edge" d="M 500 190 L 370 190" />
+                        <text class="sm-edge-label" x="435" y="180">show</text>
+
+                        <!-- SHOWN -> FREE (Freed by next show) -->
+                        <path id="edge-free-shown" class="sm-edge" d="M 260 190 L 75 190 L 75 85" />
+                        <text class="sm-edge-label" x="160" y="180">freed by next show</text>
+
+                        <!-- DRAWING -> FREE (Release on policy error) -->
+                        <path id="edge-release" class="sm-edge" d="M 555 215 C 555 240, 75 240, 75 85" />
+                        <text class="sm-edge-label" x="315" y="240">release (policy error)</text>
+
+                        <!-- PENDING -> ACQUIRED (Reclaim when display holds two) -->
+                        <path id="edge-reclaim" class="sm-edge" d="M 530 30 C 470 10, 340 10, 315 30" />
+                        <text class="sm-edge-label" x="420" y="15">reclaim (display busy)</text>
+
+                        <!-- PENDING -> FREE (Overwrite drop) -->
+                        <path id="edge-drop" class="sm-edge" d="M 555 30 C 555 2, 75 2, 75 30" />
+                        <text class="sm-edge-label" x="290" y="10">overwrite (dropped)</text>
+
+                        <!-- FREE -> SHOWN (Assume shown on boot) -->
+                        <path id="edge-assume" class="sm-edge" d="M 110 85 C 130 140, 210 170, 260 185" />
+                        <text class="sm-edge-label" x="180" y="130">assume_shown</text>
+
+                        <!-- Nodes -->
+                        <!-- FREE Node -->
+                        <g class="sm-node active" id="node-free" transform="translate(20, 30)">
+                            <rect width="110" height="55" />
+                            <text class="title" x="55" y="20">FREE</text>
+                            <text class="sub" x="55" y="34">Chưa sở hữu</text>
+                            <text class="slots" id="slotsInFree" x="55" y="47">Slot 0, 1, 2</text>
+                        </g>
+
+                        <!-- ACQUIRED Node -->
+                        <g class="sm-node" id="node-acquired" transform="translate(260, 30)">
+                            <rect width="110" height="55" />
+                            <text class="title" x="55" y="20">ACQUIRED</text>
+                            <text class="sub" x="55" y="34">Main task vẽ</text>
+                            <text class="slots" id="slotsInAcquired" x="55" y="47">-</text>
+                        </g>
+
+                        <!-- PENDING Node -->
+                        <g class="sm-node" id="node-pending" transform="translate(500, 30)">
+                            <rect width="110" height="55" />
+                            <text class="title" x="55" y="20">PENDING</text>
+                            <text class="sub" x="55" y="34">Chờ Display</text>
+                            <text class="slots" id="slotsInPending" x="55" y="47">-</text>
+                        </g>
+
+                        <!-- DRAWING Node -->
+                        <g class="sm-node" id="node-drawing" transform="translate(500, 160)">
+                            <rect width="110" height="55" />
+                            <text class="title" x="55" y="20">DRAWING</text>
+                            <text class="sub" x="55" y="34">Display task</text>
+                            <text class="slots" id="slotsInDrawing" x="55" y="47">-</text>
+                        </g>
+
+                        <!-- SHOWN Node -->
+                        <g class="sm-node" id="node-shown" transform="translate(260, 160)">
+                            <rect width="110" height="55" />
+                            <text class="title" x="55" y="20">SHOWN</text>
+                            <text class="sub" x="55" y="34">Trên màn hình</text>
+                            <text class="slots" id="slotsInShown" x="55" y="47">-</text>
+                        </g>
+                    </svg>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Nhật ký Thao tác (Execution Log)</h2>
+                <div class="log-box" id="logBox">
+                    <div class="log-entry"><span class="log-step">[Khởi động]</span> ink_frame_slots_init() &rarr; <span class="log-ok">OK</span> (Cả 3 frame đều FREE).</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Cột phải: Thông tin chi tiết & Cấu trúc state.priv -->
+        <div class="column">
+            <div class="card">
+                <h2>Lease Gần Nhất (ink_frame_slots_lease_t)</h2>
+                <table class="data-table">
+                    <tr><th>frame:</th><td id="txtLeaseFrame">NONE</td></tr>
+                    <tr><th>fill:</th><td id="txtLeaseFill">--</td></tr>
+                    <tr><th>copy_from:</th><td id="txtLeaseCopyFrom">NONE</td></tr>
+                </table>
+                <div id="txtLeaseMeaning" style="font-size:11.5px; color:var(--text-muted); margin-top:8px; line-height:1.4">
+                    Chưa thực hiện lệnh acquire nào.
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Trạng thái Lõi (state.priv)</h2>
+                <table class="data-table">
+                    <tr><th>owner[0]:</th><td id="txtOwner0">OWNER_FREE (0)</td></tr>
+                    <tr><th>owner[1]:</th><td id="txtOwner1">OWNER_FREE (0)</td></tr>
+                    <tr><th>owner[2]:</th><td id="txtOwner2">OWNER_FREE (0)</td></tr>
+                    <tr><th>acquired:</th><td id="txtAcquired">NONE (-1)</td></tr>
+                    <tr><th>pending:</th><td id="txtPending">NONE (-1)</td></tr>
+                    <tr><th>latest:</th><td id="txtLatest">NONE (-1)</td></tr>
+                    <tr><th>shown:</th><td id="txtShown">NONE (-1)</td></tr>
+                    <tr><th>dropped:</th><td id="txtDropped">0</td></tr>
+                </table>
+            </div>
+
+            <div class="card">
+                <h2>Đặc tả Quy tắc Fill</h2>
+                <div style="font-size:12px; line-height:1.5; color:var(--text-muted)">
+                    <p style="margin:0 0 6px"><strong style="color:var(--text)">FILL_WHITE (0)</strong>: Chưa có frame nào submit trước đó; khởi tạo nền trắng.</p>
+                    <p style="margin:0 0 6px"><strong style="color:var(--text)">FILL_COPY (1)</strong>: Sao chép ảnh từ frame <code>copy_from</code> (frame submit gần nhất).</p>
+                    <p style="margin:0"><strong style="color:var(--text)">FILL_KEEP (2)</strong>: Tái sử dụng frame thu hồi từ pending hoặc sau lỗi policy; ảnh đã có sẵn.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 2: HOST TESTS (UNITY) -->
+    <div class="page" id="pageTests">
+        <div class="column">
+            <div class="card">
+                <h2>Chạy Host Test</h2>
+                <div class="test-summary">
+                    <div class="test-badge pass" id="testBadge">PASS</div>
+                    <div>
+                        <div style="font-weight:600" id="testSummaryText">10 / 10 tests passed</div>
+                        <div style="font-size:12px; color:var(--text-muted)">Khớp hoàn toàn với test_ink_frame_slots.c</div>
+                    </div>
+                </div>
+                <button class="btn primary" id="btnRunTests" style="width:100%">Chạy lại tất cả tests</button>
+            </div>
+        </div>
+
+        <div class="column">
+            <div class="card">
+                <h2>Danh sách Test Cases (100% test_ink_frame_slots.c)</h2>
+                <div id="testList"></div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script>
+/* =========================================================================================
+ * PHẦN 1: BẢN SAO JS CỦA LÕI C (ink_frame_slots.c)
+ * Luật từ docs/writing-visualizations.md: cùng tên hàm, cùng tên biến, cùng thứ tự lệnh.
+ * ========================================================================================= */
+
+const INK_FRAME_SLOTS_COUNT = 3;
+const INK_FRAME_SLOTS_NONE = -1;
+
+/* ---- Errors ---- */
+const INK_FRAME_SLOTS_OK = 0;
+const INK_FRAME_SLOTS_ERROR_ARGUMENT = 1;
+const INK_FRAME_SLOTS_ERROR_STATE = 2;
+
+/* ---- Types ---- */
+const INK_FRAME_SLOTS_FILL_WHITE = 0;
+const INK_FRAME_SLOTS_FILL_COPY = 1;
+const INK_FRAME_SLOTS_FILL_KEEP = 2;
+
+const OWNER_FREE = 0;
+const OWNER_MAIN = 1;
+const OWNER_PENDING = 2;
+const OWNER_DISPLAY = 3;
+
+function valid_frame(frame) {
+    return frame >= 0 && frame < INK_FRAME_SLOTS_COUNT;
+}
+
+function find_free(state) {
+    for (let frame = 0; frame < INK_FRAME_SLOTS_COUNT; frame++) {
+        if (state.priv.owner[frame] === OWNER_FREE) { return frame; }
+    }
+    return INK_FRAME_SLOTS_NONE;
+}
+
+/* ---- Boot ---- */
+
+function ink_frame_slots_init(state) {
+    if (state == null) { return INK_FRAME_SLOTS_ERROR_ARGUMENT; }
+    state.priv = {
+        owner: [OWNER_FREE, OWNER_FREE, OWNER_FREE],
+        acquired: INK_FRAME_SLOTS_NONE,
+        pending: INK_FRAME_SLOTS_NONE,
+        latest: INK_FRAME_SLOTS_NONE,
+        shown: INK_FRAME_SLOTS_NONE,
+        dropped: 0
+    };
+    return INK_FRAME_SLOTS_OK;
+}
+
+function ink_frame_slots_assume_shown(state, frame) {
+    if (state == null || !valid_frame(frame)) { return INK_FRAME_SLOTS_ERROR_ARGUMENT; }
+    if (state.priv.owner[frame] !== OWNER_FREE) { return INK_FRAME_SLOTS_ERROR_STATE; }
+    state.priv.owner[frame] = OWNER_DISPLAY;
+    state.priv.shown        = frame;
+    state.priv.latest       = frame;
+    return INK_FRAME_SLOTS_OK;
+}
+
+/* ---- Main task ---- */
+
+function ink_frame_slots_acquire(state, out_lease) {
+    if (state == null || out_lease == null) { return INK_FRAME_SLOTS_ERROR_ARGUMENT; }
+    if (state.priv.acquired !== INK_FRAME_SLOTS_NONE) { return INK_FRAME_SLOTS_ERROR_STATE; }
+
+    let frame = find_free(state);
+    if (frame !== INK_FRAME_SLOTS_NONE) {
+        const latest = state.priv.latest;
+        /* A free frame can still be `latest` after the display task releases it on a policy error: its image is intact. */
+        let fill = INK_FRAME_SLOTS_FILL_COPY;
+        if (latest === INK_FRAME_SLOTS_NONE) {
+            fill = INK_FRAME_SLOTS_FILL_WHITE;
+        } else if (latest === frame) {
+            fill = INK_FRAME_SLOTS_FILL_KEEP;
+        }
+
+        out_lease.frame     = frame;
+        out_lease.fill      = fill;
+        out_lease.copy_from = fill === INK_FRAME_SLOTS_FILL_COPY ? latest : INK_FRAME_SLOTS_NONE;
+    } else {
+        /* A frame is always pending here: the display task holds at most two frames. */
+        frame               = state.priv.pending;
+        state.priv.pending  = INK_FRAME_SLOTS_NONE;
+        state.priv.dropped += 1;
+        out_lease.frame     = frame;
+        out_lease.fill      = INK_FRAME_SLOTS_FILL_KEEP;
+        out_lease.copy_from = INK_FRAME_SLOTS_NONE;
+    }
+    state.priv.owner[frame] = OWNER_MAIN;
+    state.priv.acquired     = frame;
+    return INK_FRAME_SLOTS_OK;
+}
+
+function ink_frame_slots_acquired(state) {
+    return state == null ? INK_FRAME_SLOTS_NONE : state.priv.acquired;
+}
+
+function ink_frame_slots_submit(state) {
+    if (state == null) { return INK_FRAME_SLOTS_ERROR_ARGUMENT; }
+    const frame = state.priv.acquired;
+    if (frame === INK_FRAME_SLOTS_NONE) { return INK_FRAME_SLOTS_ERROR_STATE; }
+
+    if (state.priv.pending !== INK_FRAME_SLOTS_NONE) {
+        state.priv.owner[state.priv.pending] = OWNER_FREE;
+        state.priv.dropped += 1;
+    }
+    state.priv.owner[frame] = OWNER_PENDING;
+    state.priv.pending      = frame;
+    state.priv.latest       = frame;
+    state.priv.acquired     = INK_FRAME_SLOTS_NONE;
+    return INK_FRAME_SLOTS_OK;
+}
+
+/* ---- Display task ---- */
+
+function ink_frame_slots_take(state) {
+    if (state == null) { return INK_FRAME_SLOTS_NONE; }
+    const frame = state.priv.pending;
+    if (frame === INK_FRAME_SLOTS_NONE) { return INK_FRAME_SLOTS_NONE; }
+    state.priv.owner[frame] = OWNER_DISPLAY;
+    state.priv.pending      = INK_FRAME_SLOTS_NONE;
+    return frame;
+}
+
+/* Taken frame: owned by the display task and not the shown frame. */
+function check_taken(state, frame) {
+    if (state == null || !valid_frame(frame)) { return INK_FRAME_SLOTS_ERROR_ARGUMENT; }
+    const taken = state.priv.owner[frame] === OWNER_DISPLAY && frame !== state.priv.shown;
+    return taken ? INK_FRAME_SLOTS_OK : INK_FRAME_SLOTS_ERROR_STATE;
+}
+
+function ink_frame_slots_show(state, frame) {
+    const error = check_taken(state, frame);
+    if (error !== INK_FRAME_SLOTS_OK) { return error; }
+    if (state.priv.shown !== INK_FRAME_SLOTS_NONE) { state.priv.owner[state.priv.shown] = OWNER_FREE; }
+    state.priv.shown = frame;
+    return INK_FRAME_SLOTS_OK;
+}
+
+function ink_frame_slots_release(state, frame) {
+    const error = check_taken(state, frame);
+    if (error !== INK_FRAME_SLOTS_OK) { return error; }
+    state.priv.owner[frame] = OWNER_FREE;
+    return INK_FRAME_SLOTS_OK;
+}
+
+function ink_frame_slots_shown(state) {
+    return state == null ? INK_FRAME_SLOTS_NONE : state.priv.shown;
+}
+
+function ink_frame_slots_dropped(state) {
+    return state == null ? 0 : state.priv.dropped;
+}
+
+/* =========================================================================================
+ * PHẦN 2: ĐIỀU KHIỂN GIAO DIỆN VÀ MÔ PHỎNG TƯƠNG TÁC
+ * ========================================================================================= */
+
+const OWNER_NAMES = ["OWNER_FREE", "OWNER_MAIN", "OWNER_PENDING", "OWNER_DISPLAY"];
+const FILL_NAMES = ["FILL_WHITE", "FILL_COPY", "FILL_KEEP"];
+const ERROR_NAMES = ["OK", "ERROR_ARGUMENT", "ERROR_STATE"];
+
+let simState = {};
+let simStep = 0;
+let simTakenFrame = INK_FRAME_SLOTS_NONE;
+let simLastLease = { frame: INK_FRAME_SLOTS_NONE, fill: INK_FRAME_SLOTS_FILL_WHITE, copy_from: INK_FRAME_SLOTS_NONE };
+
+/* Trạng thái nội dung minh họa ảnh cho từng slot */
+let slotImageDesc = ["Vùng nhớ tự do", "Vùng nhớ tự do", "Vùng nhớ tự do"];
+let slotImageSub = ["Chưa ghi", "Chưa ghi", "Chưa ghi"];
+let frameSerial = 0;
+
+function logAction(callerClass, text, error = INK_FRAME_SLOTS_OK) {
+    const box = document.getElementById("logBox");
+    const div = document.createElement("div");
+    div.className = "log-entry";
+    const statusText = error === INK_FRAME_SLOTS_OK
+        ? `<span class="log-ok">OK</span>`
+        : `<span class="log-err">${ERROR_NAMES[error] || "ERROR"}</span>`;
+
+    div.innerHTML = `<span class="log-step">[#${simStep}]</span> <span class="${callerClass}">${text}</span> &rarr; ${statusText}`;
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+}
+
+function resetSimulation() {
+    simStep = 0;
+    simTakenFrame = INK_FRAME_SLOTS_NONE;
+    simLastLease = { frame: INK_FRAME_SLOTS_NONE, fill: INK_FRAME_SLOTS_FILL_WHITE, copy_from: INK_FRAME_SLOTS_NONE };
+    slotImageDesc = ["Vùng nhớ tự do", "Vùng nhớ tự do", "Vùng nhớ tự do"];
+    slotImageSub = ["Chưa ghi", "Chưa ghi", "Chưa ghi"];
+    frameSerial = 0;
+    ink_frame_slots_init(simState);
+
+    const box = document.getElementById("logBox");
+    box.innerHTML = `<div class="log-entry"><span class="log-step">[Khởi động]</span> ink_frame_slots_init() &rarr; <span class="log-ok">OK</span> (Cả 3 frame đều FREE).</div>`;
+    updateUI();
+}
+
+function updateUI() {
+    document.getElementById("stepCounter").textContent = `Bước: ${simStep}`;
+
+    // Table state.priv
+    for (let i = 0; i < INK_FRAME_SLOTS_COUNT; i++) {
+        const ownerVal = simState.priv.owner[i];
+        document.getElementById(`txtOwner${i}`).textContent = `${OWNER_NAMES[ownerVal]} (${ownerVal})`;
+    }
+    document.getElementById("txtAcquired").textContent = simState.priv.acquired === INK_FRAME_SLOTS_NONE ? "NONE (-1)" : `Slot ${simState.priv.acquired}`;
+    document.getElementById("txtPending").textContent = simState.priv.pending === INK_FRAME_SLOTS_NONE ? "NONE (-1)" : `Slot ${simState.priv.pending}`;
+    document.getElementById("txtLatest").textContent = simState.priv.latest === INK_FRAME_SLOTS_NONE ? "NONE (-1)" : `Slot ${simState.priv.latest}`;
+    document.getElementById("txtShown").textContent = simState.priv.shown === INK_FRAME_SLOTS_NONE ? "NONE (-1)" : `Slot ${simState.priv.shown}`;
+    const droppedCount = simState.priv.dropped;
+    const txtDropped = document.getElementById("txtDropped");
+    txtDropped.textContent = droppedCount;
+    txtDropped.style.color = droppedCount > 0 ? "var(--error)" : "inherit";
+    txtDropped.style.fontWeight = droppedCount > 0 ? "700" : "normal";
+
+    // Controls Status
+    document.getElementById("txtAcquiredStatus").textContent = simState.priv.acquired === INK_FRAME_SLOTS_NONE ? "NONE" : `Slot ${simState.priv.acquired}`;
+    document.getElementById("txtTakenStatus").textContent = simTakenFrame === INK_FRAME_SLOTS_NONE ? "NONE" : `Slot ${simTakenFrame}`;
+
+    // Table Lease
+    document.getElementById("txtLeaseFrame").textContent = simLastLease.frame === INK_FRAME_SLOTS_NONE ? "NONE" : `Slot ${simLastLease.frame}`;
+    document.getElementById("txtLeaseFill").textContent = simLastLease.frame === INK_FRAME_SLOTS_NONE ? "--" : `${FILL_NAMES[simLastLease.fill]} (${simLastLease.fill})`;
+    document.getElementById("txtLeaseCopyFrom").textContent = simLastLease.copy_from === INK_FRAME_SLOTS_NONE ? "NONE" : `Slot ${simLastLease.copy_from}`;
+
+    const txtLeaseMeaning = document.getElementById("txtLeaseMeaning");
+    if (simLastLease.frame === INK_FRAME_SLOTS_NONE) {
+        txtLeaseMeaning.textContent = "Chưa thực hiện lệnh acquire nào.";
+    } else if (simLastLease.fill === INK_FRAME_SLOTS_FILL_WHITE) {
+        txtLeaseMeaning.textContent = `Acquire Slot ${simLastLease.frame}: Fill trắng toàn bộ vì chưa có frame submit trước đó.`;
+    } else if (simLastLease.fill === INK_FRAME_SLOTS_FILL_COPY) {
+        txtLeaseMeaning.textContent = `Acquire Slot ${simLastLease.frame}: Sao chép ảnh từ Slot ${simLastLease.copy_from} để vẽ đè tiếp.`;
+    } else if (simLastLease.fill === INK_FRAME_SLOTS_FILL_KEEP) {
+        txtLeaseMeaning.textContent = `Acquire Slot ${simLastLease.frame}: Tái sử dụng frame (từ pending bị thu hồi hoặc sau release); ảnh đã có sẵn không cần sao chép.`;
+    }
+
+    // Slots Cards & Previews
+    const freeSlots = [];
+    let acquiredSlot = null;
+    let pendingSlot = null;
+    let drawingSlot = null;
+    let shownSlot = null;
+
+    for (let i = 0; i < INK_FRAME_SLOTS_COUNT; i++) {
+        const card = document.getElementById(`slotCard${i}`);
+        const ownerEl = document.getElementById(`slotOwner${i}`);
+        const badgesEl = document.getElementById(`slotBadges${i}`);
+        const descEl = document.getElementById(`slotDesc${i}`);
+        const subEl = document.getElementById(`slotSub${i}`);
+
+        card.className = "slot-card";
+        badgesEl.innerHTML = "";
+
+        const owner = simState.priv.owner[i];
+        if (owner === OWNER_FREE) {
+            ownerEl.className = "badge badge-free";
+            ownerEl.textContent = "FREE";
+            freeSlots.push(`Slot ${i}`);
+        } else if (owner === OWNER_MAIN) {
+            card.classList.add("is-acquired");
+            ownerEl.className = "badge badge-main";
+            ownerEl.textContent = "MAIN TASK";
+            acquiredSlot = `Slot ${i}`;
+        } else if (owner === OWNER_PENDING) {
+            card.classList.add("is-pending");
+            ownerEl.className = "badge badge-pending";
+            ownerEl.textContent = "PENDING";
+            pendingSlot = `Slot ${i}`;
+        } else if (owner === OWNER_DISPLAY) {
+            if (simState.priv.shown === i) {
+                card.classList.add("is-shown");
+                ownerEl.className = "badge badge-shown";
+                ownerEl.textContent = "SHOWN (DISPLAY)";
+                shownSlot = `Slot ${i}`;
+            } else {
+                card.classList.add("is-drawing");
+                ownerEl.className = "badge badge-display";
+                ownerEl.textContent = "DRAWING (DISPLAY)";
+                drawingSlot = `Slot ${i}`;
+            }
+        }
+
+        // Badges
+        if (simState.priv.acquired === i) {
+            badgesEl.innerHTML += `<span class="badge badge-main">ACQUIRED</span>`;
+        }
+        if (simState.priv.pending === i) {
+            badgesEl.innerHTML += `<span class="badge badge-pending">PENDING</span>`;
+        }
+        if (simState.priv.shown === i) {
+            badgesEl.innerHTML += `<span class="badge badge-shown">ON PANEL</span>`;
+        }
+        if (simState.priv.latest === i) {
+            badgesEl.innerHTML += `<span class="badge badge-main">LATEST</span>`;
+        }
+        if (simTakenFrame === i) {
+            badgesEl.innerHTML += `<span class="badge badge-display">TAKEN</span>`;
+        }
+
+        descEl.textContent = slotImageDesc[i];
+        subEl.textContent = slotImageSub[i];
+    }
+
+    // State Machine SVG Highlight
+    document.getElementById("slotsInFree").textContent = freeSlots.length > 0 ? freeSlots.join(", ") : "-";
+    document.getElementById("slotsInAcquired").textContent = acquiredSlot ? acquiredSlot : "-";
+    document.getElementById("slotsInPending").textContent = pendingSlot ? pendingSlot : "-";
+    document.getElementById("slotsInDrawing").textContent = drawingSlot ? drawingSlot : "-";
+    document.getElementById("slotsInShown").textContent = shownSlot ? shownSlot : "-";
+
+    const updateNode = (id, active) => {
+        const node = document.getElementById(id);
+        if (node) {
+            if (active) node.classList.add("active");
+            else node.classList.remove("active");
+        }
+    };
+
+    updateNode("node-free", freeSlots.length > 0);
+    updateNode("node-acquired", acquiredSlot !== null);
+    updateNode("node-pending", pendingSlot !== null);
+    updateNode("node-drawing", drawingSlot !== null);
+    updateNode("node-shown", shownSlot !== null);
+}
+
+/* Event Handlers */
+document.getElementById("btnAcquire").onclick = () => {
+    simStep++;
+    const lease = { frame: INK_FRAME_SLOTS_NONE, fill: INK_FRAME_SLOTS_FILL_WHITE, copy_from: INK_FRAME_SLOTS_NONE };
+    const err = ink_frame_slots_acquire(simState, lease);
+    if (err === INK_FRAME_SLOTS_OK) {
+        simLastLease = lease;
+        frameSerial++;
+        if (lease.fill === INK_FRAME_SLOTS_FILL_WHITE) {
+            slotImageDesc[lease.frame] = `Khung hình #${frameSerial} (Nền trắng)`;
+            slotImageSub[lease.frame] = `Acquired fill: WHITE`;
+        } else if (lease.fill === INK_FRAME_SLOTS_FILL_COPY) {
+            slotImageDesc[lease.frame] = `Khung hình #${frameSerial} (Bản sao)`;
+            slotImageSub[lease.frame] = `Acquired copy từ Slot ${lease.copy_from}`;
+        } else if (lease.fill === INK_FRAME_SLOTS_FILL_KEEP) {
+            slotImageDesc[lease.frame] = `Khung hình #${frameSerial} (Giữ ảnh cũ)`;
+            slotImageSub[lease.frame] = `Acquired fill: KEEP`;
+        }
+        logAction("log-main", `ink_frame_slots_acquire() &rarr; frame=${lease.frame}, fill=${FILL_NAMES[lease.fill]}, copy_from=${lease.copy_from}`, err);
+    } else {
+        logAction("log-main", `ink_frame_slots_acquire()`, err);
+    }
+    updateUI();
+};
+
+document.getElementById("btnSubmit").onclick = () => {
+    simStep++;
+    const acq = simState.priv.acquired;
+    const prevPending = simState.priv.pending;
+    const err = ink_frame_slots_submit(simState);
+    if (err === INK_FRAME_SLOTS_OK) {
+        let msg = `ink_frame_slots_submit() &rarr; Slot ${acq} thành PENDING (latest=${acq})`;
+        if (prevPending !== INK_FRAME_SLOTS_NONE) {
+            msg += ` [Cảnh báo: Slot ${prevPending} bị rơi / dropped!]`;
+            slotImageDesc[prevPending] = `Vùng nhớ tự do (vừa bị drop)`;
+            slotImageSub[prevPending] = `Đã rớt khi submit đè`;
+        }
+        slotImageSub[acq] = `Đã submit #${frameSerial}, chờ display`;
+        logAction("log-main", msg, err);
+    } else {
+        logAction("log-main", `ink_frame_slots_submit() (không có frame acquired)`, err);
+    }
+    updateUI();
+};
+
+document.getElementById("btnTake").onclick = () => {
+    simStep++;
+    const frame = ink_frame_slots_take(simState);
+    if (frame !== INK_FRAME_SLOTS_NONE) {
+        simTakenFrame = frame;
+        slotImageSub[frame] = `Display task đang vẽ...`;
+        logAction("log-disp", `ink_frame_slots_take() &rarr; lấy thành công Slot ${frame}`, INK_FRAME_SLOTS_OK);
+    } else {
+        logAction("log-disp", `ink_frame_slots_take() &rarr; trả về NONE (không có frame pending)`, INK_FRAME_SLOTS_OK);
+    }
+    updateUI();
+};
+
+document.getElementById("btnShow").onclick = () => {
+    simStep++;
+    const target = simTakenFrame;
+    const oldShown = simState.priv.shown;
+    const err = ink_frame_slots_show(simState, target);
+    if (err === INK_FRAME_SLOTS_OK) {
+        simTakenFrame = INK_FRAME_SLOTS_NONE;
+        slotImageSub[target] = `Đang hiển thị trên panel`;
+        if (oldShown !== INK_FRAME_SLOTS_NONE && oldShown !== target) {
+            slotImageDesc[oldShown] = `Vùng nhớ tự do (frame cũ)`;
+            slotImageSub[oldShown] = `Đã giải phóng`;
+        }
+        logAction("log-disp", `ink_frame_slots_show(frame=${target}) &rarr; Slot ${target} thành SHOWN (Slot cũ ${oldShown} được giải phóng)`, err);
+    } else {
+        logAction("log-disp", `ink_frame_slots_show(frame=${target})`, err);
+    }
+    updateUI();
+};
+
+document.getElementById("btnRelease").onclick = () => {
+    simStep++;
+    const target = simTakenFrame;
+    const err = ink_frame_slots_release(simState, target);
+    if (err === INK_FRAME_SLOTS_OK) {
+        simTakenFrame = INK_FRAME_SLOTS_NONE;
+        slotImageSub[target] = `Đã release (ảnh vẫn giữ làm latest)`;
+        logAction("log-disp", `ink_frame_slots_release(frame=${target}) &rarr; Giải phóng không hiển thị do lỗi policy`, err);
+    } else {
+        logAction("log-disp", `ink_frame_slots_release(frame=${target})`, err);
+    }
+    updateUI();
+};
+
+const handleAssume = (frame) => {
+    simStep++;
+    const err = ink_frame_slots_assume_shown(simState, frame);
+    if (err === INK_FRAME_SLOTS_OK) {
+        slotImageDesc[frame] = `Ảnh snapshot khôi phục sau sleep`;
+        slotImageSub[frame] = `Assume shown on boot`;
+        logAction("log-boot", `ink_frame_slots_assume_shown(frame=${frame}) &rarr; Slot ${frame} là shown & latest`, err);
+    } else {
+        logAction("log-boot", `ink_frame_slots_assume_shown(frame=${frame})`, err);
+    }
+    updateUI();
+};
+
+document.getElementById("btnAssume0").onclick = () => handleAssume(0);
+document.getElementById("btnAssume1").onclick = () => handleAssume(1);
+document.getElementById("btnAssume2").onclick = () => handleAssume(2);
+
+document.getElementById("btnResetAll").onclick = resetSimulation;
+
+/* Preset Scenarios */
+document.getElementById("btnScenNormal").onclick = () => {
+    resetSimulation();
+    // 1. Acquire
+    document.getElementById("btnAcquire").click();
+    // 2. Submit
+    setTimeout(() => { document.getElementById("btnSubmit").click(); }, 150);
+    // 3. Take
+    setTimeout(() => { document.getElementById("btnTake").click(); }, 300);
+    // 4. Show
+    setTimeout(() => { document.getElementById("btnShow").click(); }, 450);
+};
+
+document.getElementById("btnScenDrop").onclick = () => {
+    resetSimulation();
+    // Acquire 0 & Submit 0
+    document.getElementById("btnAcquire").click();
+    setTimeout(() => { document.getElementById("btnSubmit").click(); }, 150);
+    // Acquire 1 & Submit 1 (without Take!) -> drops 0
+    setTimeout(() => { document.getElementById("btnAcquire").click(); }, 300);
+    setTimeout(() => { document.getElementById("btnSubmit").click(); }, 450);
+};
+
+document.getElementById("btnScenReclaim").onclick = () => {
+    resetSimulation();
+    // Slot 0 shown
+    document.getElementById("btnAcquire").click();
+    setTimeout(() => { document.getElementById("btnSubmit").click(); }, 100);
+    setTimeout(() => { document.getElementById("btnTake").click(); }, 200);
+    setTimeout(() => { document.getElementById("btnShow").click(); }, 300);
+
+    // Slot 1 taken (drawing)
+    setTimeout(() => { document.getElementById("btnAcquire").click(); }, 400);
+    setTimeout(() => { document.getElementById("btnSubmit").click(); }, 500);
+    setTimeout(() => { document.getElementById("btnTake").click(); }, 600);
+
+    // Slot 2 submitted as pending
+    setTimeout(() => { document.getElementById("btnAcquire").click(); }, 700);
+    setTimeout(() => { document.getElementById("btnSubmit").click(); }, 800);
+
+    // Acquire now! Display holds 0 (shown) and 1 (drawing) -> acquire reclaims Slot 2!
+    setTimeout(() => { document.getElementById("btnAcquire").click(); }, 900);
+};
+
+document.getElementById("btnScenRelease").onclick = () => {
+    resetSimulation();
+    // Acquire & Submit
+    document.getElementById("btnAcquire").click();
+    setTimeout(() => { document.getElementById("btnSubmit").click(); }, 100);
+    // Take
+    setTimeout(() => { document.getElementById("btnTake").click(); }, 200);
+    // Policy error release
+    setTimeout(() => { document.getElementById("btnRelease").click(); }, 300);
+    // Next acquire -> gets KEEP!
+    setTimeout(() => { document.getElementById("btnAcquire").click(); }, 400);
+};
+
+/* Tabs */
+document.querySelectorAll(".tab").forEach(tab => {
+    tab.onclick = () => {
+        document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+        document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+        tab.classList.add("active");
+        if (tab.dataset.tab === "sim") {
+            document.getElementById("pageSim").classList.add("active");
+        } else {
+            document.getElementById("pageTests").classList.add("active");
+            runAllHostTests();
+        }
+    };
+});
+
+/* Theme toggle */
+const themeBtn = document.getElementById("btnTheme");
+themeBtn.onclick = () => {
+    const cur = document.documentElement.getAttribute("data-theme");
+    const next = cur === "dark" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    themeBtn.textContent = next === "dark" ? "Sáng" : "Tối";
+    try { localStorage.setItem("ink_theme", next); } catch(e) {}
+};
+try {
+    const saved = localStorage.getItem("ink_theme");
+    if (saved) {
+        document.documentElement.setAttribute("data-theme", saved);
+        themeBtn.textContent = saved === "dark" ? "Sáng" : "Tối";
+    }
+} catch(e) {}
+
+/* =========================================================================================
+ * PHẦN 3: BỘ HOST TEST (Chép y nguyên 10 ca test từ test_ink_frame_slots.c)
+ * ========================================================================================= */
+
+let s_state = {};
+let currentTestPassed = true;
+let currentTestErrors = [];
+
+function TEST_ASSERT_EQUAL(expected, actual) {
+    if (expected !== actual) {
+        currentTestPassed = false;
+        currentTestErrors.push(`Kỳ vọng ${expected}, nhưng nhận được ${actual}`);
+    }
+}
+
+function TEST_ASSERT_NOT_EQUAL(expected, actual) {
+    if (expected === actual) {
+        currentTestPassed = false;
+        currentTestErrors.push(`Kỳ vọng KHÁC ${expected}, nhưng nhận được ${actual}`);
+    }
+}
+
+function acquire() {
+    const lease = { frame: INK_FRAME_SLOTS_NONE, fill: INK_FRAME_SLOTS_FILL_WHITE, copy_from: INK_FRAME_SLOTS_NONE };
+    TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_OK, ink_frame_slots_acquire(s_state, lease));
+    return lease;
+}
+
+function acquire_and_submit() {
+    const frame = acquire().frame;
+    TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_OK, ink_frame_slots_submit(s_state));
+    return frame;
+}
+
+function take_and_show() {
+    const frame = ink_frame_slots_take(s_state);
+    TEST_ASSERT_NOT_EQUAL(INK_FRAME_SLOTS_NONE, frame);
+    TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_OK, ink_frame_slots_show(s_state, frame));
+    return frame;
+}
+
+function setUp() {
+    currentTestPassed = true;
+    currentTestErrors = [];
+    TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_OK, ink_frame_slots_init(s_state));
+}
+
+const testCases = [
+    {
+        name: "test_rejects_null",
+        desc: "Từ chối con trỏ null hoặc index vượt quá giới hạn (COUNT)",
+        fn: () => {
+            setUp();
+            const lease = { frame: INK_FRAME_SLOTS_NONE, fill: INK_FRAME_SLOTS_FILL_WHITE, copy_from: INK_FRAME_SLOTS_NONE };
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_ERROR_ARGUMENT, ink_frame_slots_init(null));
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_ERROR_ARGUMENT, ink_frame_slots_acquire(null, lease));
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_ERROR_ARGUMENT, ink_frame_slots_acquire(s_state, null));
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_ERROR_ARGUMENT, ink_frame_slots_submit(null));
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_NONE, ink_frame_slots_take(null));
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_ERROR_ARGUMENT, ink_frame_slots_show(s_state, INK_FRAME_SLOTS_COUNT));
+            return currentTestPassed;
+        }
+    },
+    {
+        name: "test_first_acquire_is_white",
+        desc: "Lần acquire đầu tiên trả về FILL_WHITE và copy_from = NONE",
+        fn: () => {
+            setUp();
+            const lease = acquire();
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_FILL_WHITE, lease.fill);
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_NONE, lease.copy_from);
+            TEST_ASSERT_EQUAL(lease.frame, ink_frame_slots_acquired(s_state));
+            return currentTestPassed;
+        }
+    },
+    {
+        name: "test_acquire_twice_or_submit_unacquired_is_state_error",
+        desc: "Acquire 2 lần liên tiếp hoặc submit khi chưa acquire báo lỗi ERROR_STATE",
+        fn: () => {
+            setUp();
+            const lease = { frame: INK_FRAME_SLOTS_NONE, fill: INK_FRAME_SLOTS_FILL_WHITE, copy_from: INK_FRAME_SLOTS_NONE };
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_ERROR_STATE, ink_frame_slots_submit(s_state));
+            acquire();
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_ERROR_STATE, ink_frame_slots_acquire(s_state, lease));
+            return currentTestPassed;
+        }
+    },
+    {
+        name: "test_acquire_copies_latest_submitted",
+        desc: "Acquire sau khi đã submit sẽ yêu cầu FILL_COPY từ frame latest đã submit",
+        fn: () => {
+            setUp();
+            const first = acquire_and_submit();
+            const lease = acquire();
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_FILL_COPY, lease.fill);
+            TEST_ASSERT_EQUAL(first, lease.copy_from);
+            TEST_ASSERT_NOT_EQUAL(first, lease.frame);
+            return currentTestPassed;
+        }
+    },
+    {
+        name: "test_take_then_show_frees_previous_shown",
+        desc: "Take rồi show giải phóng frame shown trước đó về trạng thái FREE",
+        fn: () => {
+            setUp();
+            const first = acquire_and_submit();
+            TEST_ASSERT_EQUAL(first, take_and_show());
+            TEST_ASSERT_EQUAL(first, ink_frame_slots_shown(s_state));
+
+            const second = acquire_and_submit();
+            TEST_ASSERT_EQUAL(second, take_and_show());
+            TEST_ASSERT_EQUAL(second, ink_frame_slots_shown(s_state));
+            /* first is free: the next two acquires do not take back the pending frame */
+            acquire_and_submit();
+            TEST_ASSERT_EQUAL(0, ink_frame_slots_dropped(s_state));
+            return currentTestPassed;
+        }
+    },
+    {
+        name: "test_submit_over_pending_drops_old",
+        desc: "Submit đè lên frame đang pending làm rớt frame cũ (dropped += 1)",
+        fn: () => {
+            setUp();
+            const first  = acquire_and_submit();
+            const second = acquire_and_submit();
+            TEST_ASSERT_EQUAL(1, ink_frame_slots_dropped(s_state));
+            TEST_ASSERT_EQUAL(second, ink_frame_slots_take(s_state));
+            TEST_ASSERT_NOT_EQUAL(first, second);
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_NONE, ink_frame_slots_take(s_state));
+            return currentTestPassed;
+        }
+    },
+    {
+        name: "test_acquire_reclaims_pending_when_display_holds_two",
+        desc: "Khi display task giữ 2 frame (shown + drawing), acquire thu hồi lại frame pending (FILL_KEEP, dropped += 1)",
+        fn: () => {
+            setUp();
+            acquire_and_submit();
+            take_and_show();
+            acquire_and_submit();
+            const drawing = ink_frame_slots_take(s_state);
+            const pending = acquire_and_submit();
+
+            const lease = acquire();
+            TEST_ASSERT_EQUAL(pending, lease.frame);
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_FILL_KEEP, lease.fill);
+            TEST_ASSERT_EQUAL(1, ink_frame_slots_dropped(s_state));
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_NONE, ink_frame_slots_take(s_state));
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_OK, ink_frame_slots_show(s_state, drawing));
+            return currentTestPassed;
+        }
+    },
+    {
+        name: "test_show_rejects_frame_not_taken",
+        desc: "Show hoặc release từ chối frame không phải frame vừa được take",
+        fn: () => {
+            setUp();
+            const pending = acquire_and_submit();
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_ERROR_STATE, ink_frame_slots_show(s_state, pending));
+            const shown = take_and_show();
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_ERROR_STATE, ink_frame_slots_show(s_state, shown));
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_ERROR_STATE, ink_frame_slots_release(s_state, shown));
+            return currentTestPassed;
+        }
+    },
+    {
+        name: "test_release_keeps_image_for_next_acquire",
+        desc: "Release do lỗi policy giải phóng frame nhưng giữ latest để acquire kế tiếp lấy lại với FILL_KEEP",
+        fn: () => {
+            setUp();
+            const frame = acquire_and_submit();
+            TEST_ASSERT_EQUAL(frame, ink_frame_slots_take(s_state));
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_OK, ink_frame_slots_release(s_state, frame));
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_NONE, ink_frame_slots_shown(s_state));
+
+            const lease = acquire();
+            TEST_ASSERT_EQUAL(frame, lease.frame);
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_FILL_KEEP, lease.fill);
+            return currentTestPassed;
+        }
+    },
+    {
+        name: "test_assume_shown_is_latest",
+        desc: "assume_shown đặt frame làm shown & latest; acquire tiếp theo sẽ copy từ nó",
+        fn: () => {
+            setUp();
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_OK, ink_frame_slots_assume_shown(s_state, 0));
+            TEST_ASSERT_EQUAL(0, ink_frame_slots_shown(s_state));
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_ERROR_STATE, ink_frame_slots_assume_shown(s_state, 0));
+
+            const lease = acquire();
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_FILL_COPY, lease.fill);
+            TEST_ASSERT_EQUAL(0, lease.copy_from);
+            return currentTestPassed;
+        }
+    }
+];
+
+function runAllHostTests() {
+    const list = document.getElementById("testList");
+    list.innerHTML = "";
+    let passCount = 0;
+
+    testCases.forEach(tc => {
+        let ok = false;
+        try { ok = tc.fn(); } catch(e) {
+            ok = false;
+            currentTestErrors.push(e.message || String(e));
+        }
+        if (ok) passCount++;
+
+        const div = document.createElement("div");
+        div.className = "test-item";
+        div.innerHTML = `
+            <div>
+                <div class="test-name">${tc.name}</div>
+                <div class="test-desc">${tc.desc}</div>
+                ${!ok ? `<div style="color:var(--error); font-size:11px; margin-top:2px">${currentTestErrors.join("; ")}</div>` : ""}
+            </div>
+            <span class="test-status ${ok ? "pass" : "fail"}">${ok ? "PASS" : "FAIL"}</span>
+        `;
+        list.appendChild(div);
+    });
+
+    const badge = document.getElementById("testBadge");
+    const summary = document.getElementById("testSummaryText");
+    const allOk = passCount === testCases.length;
+    badge.className = `test-badge ${allOk ? "pass" : "fail"}`;
+    badge.textContent = allOk ? "PASS" : "FAIL";
+    summary.textContent = `${passCount} / ${testCases.length} tests passed`;
+}
+
+document.getElementById("btnRunTests").onclick = runAllHostTests;
+
+// Khởi tạo ban đầu
+resetSimulation();
+</script>
+</body>
+</html>

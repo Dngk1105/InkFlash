@@ -1,0 +1,1778 @@
+<!DOCTYPE html>
+<!-- Thiết kế: docs/design/input/input.md, docs/writing-visualizations.md -->
+<!--
+  Mô phỏng ink_keymap trên trình duyệt. Phần "Lõi" chép từng hàm của ink_keymap.c sang JS, cùng tên;
+  sửa ink_keymap.c thì sửa phần này trong cùng commit. Tab "Host test" chạy lại test_ink_keymap.c
+  trên bản JS: qua ở đây và qua ở ctest thì bản JS khớp bản C ở các ca đó.
+-->
+<html lang="vi" data-preset="editorial" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keymap Simulator - InkFlash</title>
+<style>
+    /* ---- Theme: preset Editorial của Archify, sáng và tối (docs/writing-visualizations.md) ---- */
+    :root, [data-preset="editorial"][data-theme="light"] {
+        --bg: #f2eee5;
+        --grid: #d8d0c2;
+        --panel: #fbf8f1;
+        --panel-strong: #ede6d8;
+        --panel-border: #c4b9a6;
+        --panel-border-soft: #dcd4c5;
+        --text: #242018;
+        --text-muted: #6f6658;
+        --text-dim: #948a79;
+        --accent: #9f403d;
+        --accent-strong: #7d2a27;
+        --accent-soft: #f4dcdb;
+        --on-accent: #ffffff;
+        --brand-teal: #287e84;
+        --brand-teal-soft: #e0f0f1;
+        --brand-bronze: #9a671f;
+        --brand-bronze-soft: #f5ead7;
+        --brand-green: #397b53;
+        --brand-green-soft: #e6f4ec;
+        --brand-purple: #765d86;
+        --brand-purple-soft: #f0eaf5;
+        --error: #b42318;
+        --error-soft: #fde8e8;
+        --font-serif: "Newsreader", "Charter", "Cambria", "Georgia", serif;
+        --font-sans: "Segoe UI", system-ui, sans-serif;
+        --font-mono: "Cascadia Code", Consolas, monospace;
+    }
+
+    [data-preset="editorial"][data-theme="dark"] {
+        --bg: #181611;
+        --grid: #39342a;
+        --panel: #231f18;
+        --panel-strong: #2e2921;
+        --panel-border: #625a4a;
+        --panel-border-soft: #443e33;
+        --text: #f4eddf;
+        --text-muted: #b9ae9b;
+        --text-dim: #776e60;
+        --accent: #cf6662;
+        --accent-strong: #f4eddf;
+        --accent-soft: #382424;
+        --on-accent: #181611;
+        --brand-teal: #7fc6c7;
+        --brand-teal-soft: #193234;
+        --brand-bronze: #d8ad68;
+        --brand-bronze-soft: #33291a;
+        --brand-green: #8fc29e;
+        --brand-green-soft: #1e3324;
+        --brand-purple: #c0a4d0;
+        --brand-purple-soft: #281f2f;
+        --error: #f0857d;
+        --error-soft: #3b1e1e;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+        margin: 0;
+        min-height: 100vh;
+        background-color: var(--bg);
+        background-image:
+            linear-gradient(90deg, transparent 0, transparent 4.6rem, color-mix(in srgb, var(--accent) 14%, transparent) 4.6rem,
+                color-mix(in srgb, var(--accent) 14%, transparent) calc(4.6rem + 1px), transparent calc(4.6rem + 1px)),
+            repeating-linear-gradient(0deg, transparent 0, transparent 31px, color-mix(in srgb, var(--grid) 38%, transparent) 31px,
+                color-mix(in srgb, var(--grid) 38%, transparent) 32px);
+        background-attachment: fixed;
+        color: var(--text);
+        font: 14px/1.45 var(--font-sans);
+    }
+
+    header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px 20px;
+        padding: 12px 16px;
+        background: var(--panel);
+        border-bottom: 2px solid var(--panel-border);
+    }
+
+    header h1 {
+        margin: 0;
+        font: 600 21px var(--font-serif);
+        letter-spacing: -0.01em;
+        color: var(--accent-strong);
+    }
+
+    .tabs {
+        display: flex;
+        gap: 4px;
+        padding: 3px;
+        background: var(--panel-strong);
+        border: 1px solid var(--panel-border);
+        border-radius: 4px;
+    }
+
+    .tab {
+        padding: 5px 14px;
+        border: none;
+        border-radius: 3px;
+        background: transparent;
+        color: var(--text-muted);
+        cursor: pointer;
+        font: inherit;
+    }
+
+    .tab:hover { color: var(--text); }
+    .tab.active { background: var(--panel); color: var(--accent); font-weight: 600; }
+
+    .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-left: auto;
+    }
+
+    button.btn, select, input[type="text"] {
+        padding: 5px 10px;
+        border: 1px solid var(--panel-border);
+        border-radius: 3px;
+        background: var(--panel);
+        color: var(--text);
+        font: inherit;
+        cursor: pointer;
+    }
+
+    button.btn:hover { background: var(--panel-strong); border-color: var(--text-muted); }
+    button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent-strong); }
+    button.primary:hover { background: var(--accent-strong); }
+    button.small { padding: 3px 7px; font-size: 12px; }
+
+    main { padding: 14px 16px; }
+
+    .page { display: none; }
+    .page.active { display: grid; gap: 14px; }
+
+    #pageSim.active { grid-template-columns: 360px minmax(0, 1fr) 320px; }
+    #pageTests.active { grid-template-columns: 320px minmax(0, 1fr); }
+
+    @media (max-width: 1100px) {
+        #pageSim.active, #pageTests.active { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    .column { display: grid; gap: 14px; align-content: start; min-width: 0; }
+
+    .card {
+        background: var(--panel);
+        border: 1px solid var(--panel-border);
+        border-radius: 3px;
+        padding: 12px 14px;
+        min-width: 0;
+    }
+
+    .card h2 {
+        margin: 0 0 10px;
+        padding-bottom: 6px;
+        border-bottom: 1px solid var(--panel-border-soft);
+        font: 600 14px var(--font-serif);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--accent);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .card h3 {
+        margin: 10px 0 6px;
+        font: 600 13px var(--font-sans);
+        color: var(--text);
+    }
+
+    .hint { font-size: 12px; color: var(--text-muted); margin-bottom: 8px; line-height: 1.4; }
+
+    code, .mono { font-family: var(--font-mono); }
+    code { background: var(--panel-strong); color: var(--accent-strong); padding: 0 4px; border-radius: 2px; }
+
+    /* Button grids */
+    .button-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+    .button-grid.tri { grid-template-columns: 1fr 1fr 1fr; }
+    .button-grid button { text-align: left; padding: 7px 9px; font-size: 12.5px; line-height: 1.3; }
+    .button-grid button span { display: block; font-size: 11px; color: var(--text-muted); font-weight: normal; }
+
+    .btn-teal { border-color: var(--brand-teal) !important; color: var(--brand-teal) !important; font-weight: 600; }
+    .btn-bronze { border-color: var(--brand-bronze) !important; color: var(--brand-bronze) !important; font-weight: 600; }
+
+    /* Keymap entries table */
+    .table-container {
+        max-height: 250px;
+        overflow-y: auto;
+        border: 1px solid var(--panel-border-soft);
+        border-radius: 3px;
+        margin-bottom: 10px;
+        background: var(--panel-strong);
+    }
+
+    table.entry-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+    }
+
+    table.entry-table th {
+        background: var(--panel);
+        color: var(--text-muted);
+        font-weight: 600;
+        text-align: left;
+        padding: 5px 8px;
+        position: sticky;
+        top: 0;
+        border-bottom: 1px solid var(--panel-border);
+    }
+
+    table.entry-table td {
+        padding: 4px 8px;
+        border-bottom: 1px solid var(--panel-border-soft);
+        font-family: var(--font-mono);
+    }
+
+    table.entry-table tr:last-child td { border-bottom: none; }
+    table.entry-table tr:hover td { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+
+    .badge {
+        display: inline-block;
+        padding: 2px 6px;
+        border-radius: 3px;
+        font: 600 11px var(--font-mono);
+        text-transform: uppercase;
+    }
+
+    .badge-teal { background: var(--brand-teal-soft); color: var(--brand-teal); border: 1px solid var(--brand-teal); }
+    .badge-bronze { background: var(--brand-bronze-soft); color: var(--brand-bronze); border: 1px solid var(--brand-bronze); }
+    .badge-purple { background: var(--brand-purple-soft); color: var(--brand-purple); border: 1px solid var(--brand-purple); }
+    .badge-accent { background: var(--accent-soft); color: var(--accent-strong); border: 1px solid var(--accent); }
+    .badge-green { background: var(--brand-green-soft); color: var(--brand-green); border: 1px solid var(--brand-green); }
+    .badge-error { background: var(--error-soft); color: var(--error); border: 1px solid var(--error); }
+    .badge-gray { background: var(--panel-strong); color: var(--text-dim); border: 1px solid var(--panel-border); }
+
+    /* Form controls in editor */
+    .form-row {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        margin-bottom: 6px;
+    }
+
+    .form-row label {
+        font-size: 12px;
+        color: var(--text-muted);
+        width: 65px;
+        flex-shrink: 0;
+    }
+
+    .form-row select, .form-row input { flex: 1; }
+
+    /* Pipeline box */
+    .pipeline-box {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        background: var(--panel-strong);
+        border: 1px solid var(--panel-border);
+        border-radius: 4px;
+        padding: 10px;
+        margin-bottom: 12px;
+    }
+
+    .pipeline-step {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 7px 10px;
+        background: var(--panel);
+        border: 1px solid var(--panel-border-soft);
+        border-radius: 3px;
+    }
+
+    .pipeline-step.active {
+        border-color: var(--accent);
+        background: var(--accent-soft);
+    }
+
+    .pipeline-arrow {
+        text-align: center;
+        font-size: 11px;
+        color: var(--text-dim);
+        font-weight: bold;
+    }
+
+    /* Result banner */
+    .result-banner {
+        padding: 12px;
+        border-radius: 4px;
+        background: var(--panel-strong);
+        border: 2px solid var(--panel-border);
+        text-align: center;
+        margin-bottom: 12px;
+    }
+
+    .result-banner.success { border-color: var(--brand-green); background: var(--brand-green-soft); }
+    .result-banner.dropped { border-color: var(--panel-border); background: var(--panel-strong); }
+    .result-title { font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .result-command { font: 700 20px var(--font-mono); color: var(--accent-strong); margin: 4px 0; }
+    .result-meta { font: 12px var(--font-sans); color: var(--text-muted); }
+
+    /* Wait mask cards */
+    .wait-mask-box {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-bottom: 10px;
+    }
+
+    .btn-mask-card {
+        background: var(--panel);
+        border: 1px solid var(--panel-border);
+        border-radius: 3px;
+        padding: 8px 10px;
+    }
+
+    .btn-mask-card.button-a { border-left: 4px solid var(--brand-teal); }
+    .btn-mask-card.button-b { border-left: 4px solid var(--brand-bronze); }
+    .mask-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+    .mask-val { font: 700 13px var(--font-mono); color: var(--brand-purple); }
+    .mask-flag { font-size: 11.5px; display: flex; justify-content: space-between; padding: 2px 0; }
+    .mask-flag span.flag-name { color: var(--text-muted); font-family: var(--font-mono); }
+    .mask-flag span.flag-val { font-weight: 600; }
+    .flag-on { color: var(--brand-green); }
+    .flag-off { color: var(--text-dim); }
+
+    /* Validation checklist */
+    .rule-item {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        padding: 6px 0;
+        border-bottom: 1px solid var(--panel-border-soft);
+        font-size: 12.5px;
+    }
+
+    .rule-item:last-child { border-bottom: none; }
+    .rule-icon { font-weight: 700; font-size: 14px; line-height: 1; flex-shrink: 0; margin-top: 1px; }
+    .rule-pass { color: var(--brand-green); }
+    .rule-fail { color: var(--error); }
+
+    /* Log box */
+    .log-box {
+        height: 180px;
+        overflow-y: auto;
+        background: var(--panel-strong);
+        border: 1px solid var(--panel-border);
+        border-radius: 3px;
+        padding: 8px;
+        font: 12px/1.4 var(--font-mono);
+        color: var(--text);
+    }
+
+    .log-entry { margin-bottom: 4px; word-break: break-all; }
+    .log-time { color: var(--brand-purple); }
+    .log-src { color: var(--text-dim); }
+    .log-cmd { color: var(--accent); font-weight: 600; }
+    .log-drop { color: var(--text-muted); }
+
+    /* Host test tab */
+    .test-summary {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 10px;
+        background: var(--panel-strong);
+        border: 1px solid var(--panel-border);
+        border-radius: 3px;
+        margin-bottom: 12px;
+    }
+
+    .test-badge {
+        padding: 4px 8px;
+        border-radius: 3px;
+        font: 700 14px var(--font-mono);
+        color: #ffffff;
+    }
+
+    .test-badge.pass { background: var(--brand-green); }
+    .test-badge.fail { background: var(--error); }
+
+    .test-item {
+        padding: 7px 10px;
+        border-bottom: 1px solid var(--panel-border-soft);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 13px;
+    }
+
+    .test-item:last-child { border-bottom: none; }
+    .test-name { font-family: var(--font-mono); font-size: 12px; }
+    .test-status { font-weight: 700; font-family: var(--font-mono); font-size: 12px; }
+    .test-status.pass { color: var(--brand-green); }
+    .test-status.fail { color: var(--error); }
+</style>
+</head>
+<body>
+
+<header>
+    <h1>Keymap Simulator</h1>
+    <div class="tabs">
+        <button class="tab active" data-tab="sim">Mô phỏng tương tác</button>
+        <button class="tab" data-tab="tests">Host test (Unity)</button>
+    </div>
+    <div class="header-actions">
+        <button class="btn" id="btnTheme">Tối</button>
+    </div>
+</header>
+
+<main>
+    <!-- TAB 1: MÔ PHỎNG TƯƠNG TÁC -->
+    <div class="page active" id="pageSim">
+        <!-- Cột trái: Quản lý App Table & Scene Table -->
+        <div class="column">
+            <!-- App Table -->
+            <div class="card">
+                <h2>
+                    <span>1. Bảng Ứng Dụng (App Table)</span>
+                    <span class="badge badge-purple" id="appCountBadge">0 / 32</span>
+                </h2>
+                <div class="hint">Bảng mặc định do app đăng ký. Phải luôn có ít nhất một đường dẫn tới lệnh <code>BACK</code>.</div>
+
+                <div class="form-row">
+                    <label>Kịch bản:</label>
+                    <select id="selAppPreset">
+                        <option value="flashcard">Flashcard Mặc Định (Next, Prev, Select, Back)</option>
+                        <option value="with_modifier">Thêm Modifier (A then B -> App Base)</option>
+                        <option value="with_double">Thêm Nhắp đúp (B Double -> Next)</option>
+                        <option value="no_back">Lỗi: Mất lệnh BACK (A Hold -> Select)</option>
+                        <option value="duplicate">Lỗi: Trùng lặp Gesture (B Press 2 lần)</option>
+                        <option value="reserved">Lỗi: Chứa Gesture hệ thống (Hold A+B)</option>
+                        <option value="empty">Bảng rỗng (0 entries)</option>
+                    </select>
+                </div>
+
+                <div class="table-container">
+                    <table class="entry-table" id="appEntryTable">
+                        <thead>
+                            <tr>
+                                <th style="width:25px">#</th>
+                                <th>Gesture</th>
+                                <th>Lệnh (Command)</th>
+                                <th style="width:25px"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="appTableBody"></tbody>
+                    </table>
+                </div>
+
+                <h3>Thêm Entry vào App Table</h3>
+                <div class="form-row">
+                    <label>Modifier:</label>
+                    <select id="inAppMod">
+                        <option value="0">NONE (Không)</option>
+                        <option value="1">A (Giữ A)</option>
+                        <option value="2">B (Giữ B)</option>
+                    </select>
+                </div>
+                <div class="form-row">
+                    <label>Button:</label>
+                    <select id="inAppBtn">
+                        <option value="2">Nút B</option>
+                        <option value="1">Nút A</option>
+                        <option value="3">Nút A+B</option>
+                    </select>
+                </div>
+                <div class="form-row">
+                    <label>Kiểu:</label>
+                    <select id="inAppType">
+                        <option value="0">PRESS (Bấm đơn)</option>
+                        <option value="1">DOUBLE_PRESS (Nhắp đúp)</option>
+                        <option value="2">HOLD (Giữ mặc định)</option>
+                        <option value="5">HOLD_SHORT (Giữ ngắn)</option>
+                        <option value="6">HOLD_LONG (Giữ dài)</option>
+                        <option value="3">HOLD_AB_SHORT (Hệ thống)</option>
+                        <option value="4">HOLD_AB_LONG (Hệ thống)</option>
+                    </select>
+                </div>
+                <div class="form-row">
+                    <label>Lệnh:</label>
+                    <select id="inAppCmd">
+                        <option value="0">NEXT (0)</option>
+                        <option value="1">PREV (1)</option>
+                        <option value="2">SELECT (2)</option>
+                        <option value="3">BACK (3)</option>
+                        <option value="16">GRADE_GOOD (16)</option>
+                        <option value="17">GRADE_AGAIN (17)</option>
+                    </select>
+                </div>
+                <div style="display:flex; gap:6px; margin-top:8px">
+                    <button class="btn primary small" id="btnAddAppEntry" style="flex:1">Thêm Entry</button>
+                    <button class="btn small" id="btnResetApp">Khôi phục Mặc định</button>
+                </div>
+            </div>
+
+            <!-- Scene Table -->
+            <div class="card">
+                <h2>
+                    <span>2. Bảng Scene (Scene Table)</span>
+                    <span class="badge badge-purple" id="sceneCountBadge">Tắt</span>
+                </h2>
+                <div class="hint">Chỉ chứa các entry muốn ghi đè lên App Table. Có thể NULL khi không cần ghi đè.</div>
+
+                <div class="form-row">
+                    <label style="width:auto; margin-right:10px">
+                        <input type="checkbox" id="chkSceneActive"> Kích hoạt Scene Table
+                    </label>
+                </div>
+
+                <div id="sceneControls" style="opacity:0.5; pointer-events:none">
+                    <div class="form-row">
+                        <label>Kịch bản:</label>
+                        <select id="selScenePreset">
+                            <option value="grade">Flashcard Lật Thẻ (B Press -> Grade Good)</option>
+                            <option value="shadow_back">Lỗi: Ghi đè mất BACK (A Hold -> Grade Again)</option>
+                            <option value="move_back">Đổi BACK sang B Double (A Hold -> Grade Again)</option>
+                            <option value="empty">Scene rỗng (0 entries)</option>
+                        </select>
+                    </div>
+
+                    <div class="table-container">
+                        <table class="entry-table" id="sceneEntryTable">
+                            <thead>
+                                <tr>
+                                    <th style="width:25px">#</th>
+                                    <th>Gesture</th>
+                                    <th>Lệnh (Command)</th>
+                                    <th style="width:25px"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="sceneTableBody"></tbody>
+                        </table>
+                    </div>
+
+                    <h3>Thêm Entry vào Scene Table</h3>
+                    <div class="form-row">
+                        <label>Modifier:</label>
+                        <select id="inSceneMod">
+                            <option value="0">NONE (Không)</option>
+                            <option value="1">A (Giữ A)</option>
+                            <option value="2">B (Giữ B)</option>
+                        </select>
+                    </div>
+                    <div class="form-row">
+                        <label>Button:</label>
+                        <select id="inSceneBtn">
+                            <option value="2">Nút B</option>
+                            <option value="1">Nút A</option>
+                            <option value="3">Nút A+B</option>
+                        </select>
+                    </div>
+                    <div class="form-row">
+                        <label>Kiểu:</label>
+                        <select id="inSceneType">
+                            <option value="0">PRESS (Bấm đơn)</option>
+                            <option value="1">DOUBLE_PRESS (Nhắp đúp)</option>
+                            <option value="2">HOLD (Giữ mặc định)</option>
+                            <option value="5">HOLD_SHORT (Giữ ngắn)</option>
+                            <option value="6">HOLD_LONG (Giữ dài)</option>
+                            <option value="3">HOLD_AB_SHORT (Hệ thống)</option>
+                            <option value="4">HOLD_AB_LONG (Hệ thống)</option>
+                        </select>
+                    </div>
+                    <div class="form-row">
+                        <label>Lệnh:</label>
+                        <select id="inSceneCmd">
+                            <option value="16">GRADE_GOOD (16)</option>
+                            <option value="17">GRADE_AGAIN (17)</option>
+                            <option value="0">NEXT (0)</option>
+                            <option value="1">PREV (1)</option>
+                            <option value="2">SELECT (2)</option>
+                            <option value="3">BACK (3)</option>
+                        </select>
+                    </div>
+                    <button class="btn primary small" id="btnAddSceneEntry" style="width:100%; margin-top:8px">Thêm Entry vào Scene</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Cột giữa: Thử nghiệm Tra cứu (Lookup Tester) & Pipeline -->
+        <div class="column">
+            <!-- Tra cứu cử chỉ -->
+            <div class="card">
+                <h2>Thử nghiệm Gesture (Lookup)</h2>
+                <div class="hint">Nhấn nút phát cử chỉ nhanh hoặc chọn thông số tuỳ ý để kiểm tra kết quả tra cứu:</div>
+
+                <div style="font-weight:600; font-size:12px; color:var(--text-muted); margin-bottom:4px">CỬ CHỈ THƯỜNG DÙNG</div>
+                <div class="button-grid">
+                    <button class="btn btn-bronze" id="btnQuickBPress">Nút B Bấm<span>B PRESS</span></button>
+                    <button class="btn btn-teal" id="btnQuickAPress">Nút A Bấm<span>A PRESS</span></button>
+                    <button class="btn btn-bronze" id="btnQuickBHold">Nút B Giữ<span>B HOLD</span></button>
+                    <button class="btn btn-teal" id="btnQuickAHold">Nút A Giữ<span>A HOLD</span></button>
+                    <button class="btn" id="btnQuickBDouble">Nút B Nhắp đúp<span>B DOUBLE_PRESS</span></button>
+                    <button class="btn" id="btnQuickADouble">Nút A Nhắp đúp<span>A DOUBLE_PRESS</span></button>
+                    <button class="btn" id="btnQuickAThenB">Tổ hợp A &rarr; B<span>MOD_A + B PRESS</span></button>
+                    <button class="btn" id="btnQuickBThenA">Tổ hợp B &rarr; A<span>MOD_B + A PRESS</span></button>
+                    <button class="btn" id="btnQuickABShort">Giữ A+B ngắn<span>HOLD_AB_SHORT</span></button>
+                    <button class="btn" id="btnQuickABLong">Giữ A+B dài<span>HOLD_AB_LONG</span></button>
+                </div>
+
+                <div style="font-weight:600; font-size:12px; color:var(--text-muted); margin: 8px 0 4px">CỬ CHỈ TUỲ CHỌN</div>
+                <div style="display:flex; gap:6px; margin-bottom:8px">
+                    <select id="selCustomMod" style="flex:1">
+                        <option value="0">Mod: Không</option>
+                        <option value="1">Mod: A</option>
+                        <option value="2">Mod: B</option>
+                    </select>
+                    <select id="selCustomBtn" style="flex:1">
+                        <option value="1">Nút A</option>
+                        <option value="2" selected>Nút B</option>
+                        <option value="3">Nút A+B</option>
+                    </select>
+                    <select id="selCustomType" style="flex:1.2">
+                        <option value="0">PRESS</option>
+                        <option value="1">DOUBLE_PRESS</option>
+                        <option value="2">HOLD</option>
+                        <option value="5">HOLD_SHORT</option>
+                        <option value="6">HOLD_LONG</option>
+                        <option value="3">HOLD_AB_SHORT</option>
+                        <option value="4">HOLD_AB_LONG</option>
+                    </select>
+                    <button class="btn primary" id="btnLookupCustom">Tra cứu</button>
+                </div>
+            </div>
+
+            <!-- Kết quả Tra cứu Pipeline -->
+            <div class="card">
+                <h2>Tiến trình Tra Cứu (Lookup Pipeline)</h2>
+                <div class="hint">Thể hiện logic của hàm <code>ink_keymap_lookup(scene, app, gesture, &out_command)</code>:</div>
+
+                <!-- Banner kết quả -->
+                <div class="result-banner" id="resultBanner">
+                    <div class="result-title">Lệnh Được Phát Hiện</div>
+                    <div class="result-command" id="resCommand">NEXT (0)</div>
+                    <div class="result-meta" id="resMeta">Nguồn: App Table | Cử chỉ: B PRESS</div>
+                </div>
+
+                <!-- Pipeline 2 bước -->
+                <div class="pipeline-box">
+                    <div class="pipeline-step" id="stepScene">
+                        <div>
+                            <div style="font-weight:600">Bước 1: Tra trong Scene Table</div>
+                            <div style="font-size:12px; color:var(--text-muted)" id="stepSceneDetail">Scene Table đang bật (count = 1)</div>
+                        </div>
+                        <div id="stepSceneBadge"><span class="badge badge-gray">Chưa tra</span></div>
+                    </div>
+
+                    <div class="pipeline-arrow">&darr; Nếu Scene không khớp hoặc NULL, chuyển sang App Table &darr;</div>
+
+                    <div class="pipeline-step" id="stepApp">
+                        <div>
+                            <div style="font-weight:600">Bước 2: Tra trong App Table</div>
+                            <div style="font-size:12px; color:var(--text-muted)" id="stepAppDetail">App Table (count = 4)</div>
+                        </div>
+                        <div id="stepAppBadge"><span class="badge badge-gray">Chưa tra</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Nhật ký Tra cứu -->
+            <div class="card">
+                <h2>
+                    <span>Nhật ký Tra Cứu (Console Log)</span>
+                    <button class="btn small" id="btnClearLog">Xoá</button>
+                </h2>
+                <div class="log-box" id="logBox">
+                    <div class="log-entry log-src">[Khởi động] Keymap Simulator sẵn sàng. Đã tải kịch bản mặc định.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Cột phải: Wait Mask & Validation -->
+        <div class="column">
+            <!-- Wait mask calculator -->
+            <div class="card">
+                <h2>1. Wait Mask Calculator</h2>
+                <div class="hint">
+                    Tính toán từ <code>ink_keymap_wait_mask(scene, app, button)</code>.
+                    Báo cho driver gesture biết có cần chờ hay không.
+                </div>
+
+                <div class="wait-mask-box">
+                    <!-- Nút A -->
+                    <div class="btn-mask-card button-a">
+                        <div class="mask-header">
+                            <span style="font-weight:700; color:var(--brand-teal)">Nút A</span>
+                            <span class="mask-val" id="maskValA">0x00</span>
+                        </div>
+                        <div class="mask-flag">
+                            <span class="flag-name">WAIT_DOUBLE:</span>
+                            <span class="flag-val flag-off" id="flagDoubleA">TẮT</span>
+                        </div>
+                        <div class="mask-flag">
+                            <span class="flag-name">WAIT_MODIFIER:</span>
+                            <span class="flag-val flag-off" id="flagModA">TẮT</span>
+                        </div>
+                    </div>
+
+                    <!-- Nút B -->
+                    <div class="btn-mask-card button-b">
+                        <div class="mask-header">
+                            <span style="font-weight:700; color:var(--brand-bronze)">Nút B</span>
+                            <span class="mask-val" id="maskValB">0x00</span>
+                        </div>
+                        <div class="mask-flag">
+                            <span class="flag-name">WAIT_DOUBLE:</span>
+                            <span class="flag-val flag-off" id="flagDoubleB">TẮT</span>
+                        </div>
+                        <div class="mask-flag">
+                            <span class="flag-name">WAIT_MODIFIER:</span>
+                            <span class="flag-val flag-off" id="flagModB">TẮT</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="font-size:12px; line-height:1.45; color:var(--text-muted)">
+                    <p style="margin:0 0 6px">
+                        <strong style="color:var(--text)">WAIT_DOUBLE (bit 0):</strong>
+                        Bật khi có gesture nhắp đúp trên nút này. Driver sẽ hoãn phát PRESS để chờ nhấp lần hai.
+                    </p>
+                    <p style="margin:0">
+                        <strong style="color:var(--text)">WAIT_MODIFIER (bit 1):</strong>
+                        Bật khi nút này được dùng làm modifier cho nút khác. Driver hoãn HOLD cho đến khi nhả.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Bảng Validation -->
+            <div class="card">
+                <h2>2. Kiểm tra Hợp Lệ (Validate)</h2>
+                <div class="hint">Kết quả thực thi hàm <code>ink_keymap_validate(scene, app)</code>:</div>
+
+                <div id="validationStatusBox" style="margin-bottom:10px">
+                    <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px">
+                        <span class="badge badge-green" id="validBadge" style="font-size:13px; padding:3px 8px">INK_KEYMAP_OK</span>
+                        <span style="font-weight:600; font-size:13px" id="validTitle">Bảng hoàn toàn hợp lệ</span>
+                    </div>
+                    <div style="font-size:12px; color:var(--text-muted)" id="validMessage">
+                        Tất cả các điều kiện ràng buộc hệ thống đều được thoả mãn.
+                    </div>
+                </div>
+
+                <h3>Ràng buộc Hệ thống</h3>
+                <div id="validationRules">
+                    <div class="rule-item">
+                        <span class="rule-icon rule-pass" id="ruleIconCount">&check;</span>
+                        <div>
+                            <div style="font-weight:600">Số lượng Entry &le; 32</div>
+                            <div style="font-size:11.5px; color:var(--text-muted)" id="ruleDetailCount">Mỗi bảng không vượt quá INK_KEYMAP_ENTRY_MAX.</div>
+                        </div>
+                    </div>
+
+                    <div class="rule-item">
+                        <span class="rule-icon rule-pass" id="ruleIconReserved">&check;</span>
+                        <div>
+                            <div style="font-weight:600">Không dùng Gesture Hệ Thống</div>
+                            <div style="font-size:11.5px; color:var(--text-muted)" id="ruleDetailReserved">Cấm HOLD_AB_SHORT và HOLD_AB_LONG (dành riêng cho menu/nguồn).</div>
+                        </div>
+                    </div>
+
+                    <div class="rule-item">
+                        <span class="rule-icon rule-pass" id="ruleIconDuplicate">&check;</span>
+                        <div>
+                            <div style="font-weight:600">Không Trùng lặp Gesture</div>
+                            <div style="font-size:11.5px; color:var(--text-muted)" id="ruleDetailDuplicate">Không có hai entry cùng gesture trong một bảng.</div>
+                        </div>
+                    </div>
+
+                    <div class="rule-item">
+                        <span class="rule-icon rule-pass" id="ruleIconBack">&check;</span>
+                        <div>
+                            <div style="font-weight:600">Lệnh BACK luôn đến được</div>
+                            <div style="font-size:11.5px; color:var(--text-muted)" id="ruleDetailBack">Bắt buộc phải có gesture tra ra INK_KEYMAP_COMMAND_BACK.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 2: HOST TESTS (UNITY) -->
+    <div class="page" id="pageTests">
+        <div class="column">
+            <div class="card">
+                <h2>Chạy Host Test</h2>
+                <div class="test-summary">
+                    <div class="test-badge pass" id="testBadge">PASS</div>
+                    <div>
+                        <div style="font-weight:600" id="testSummaryText">22 / 22 tests passed</div>
+                        <div style="font-size:12px; color:var(--text-muted)">Khớp hoàn toàn với test_ink_keymap.c</div>
+                    </div>
+                </div>
+                <button class="btn primary" id="btnRunTests" style="width:100%">Chạy lại tất cả tests</button>
+            </div>
+        </div>
+
+        <div class="column">
+            <div class="card">
+                <h2>Danh sách Test Cases</h2>
+                <div id="testList"></div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script>
+/* =========================================================================================
+ * PHẦN 1: BẢN SAO JS CỦA LÕI C (ink_keymap.c & ink_keymap.h)
+ * Luật từ docs/writing-visualizations.md: cùng tên hàm, cùng tên biến, cùng thứ tự lệnh.
+ * ========================================================================================= */
+
+/* ---- Command codes ---- */
+const INK_KEYMAP_COMMAND_NEXT     = 0;
+const INK_KEYMAP_COMMAND_PREV     = 1;
+const INK_KEYMAP_COMMAND_SELECT   = 2;
+const INK_KEYMAP_COMMAND_BACK     = 3;
+const INK_KEYMAP_COMMAND_APP_BASE = 16;
+
+const INTENT_GRADE_GOOD  = INK_KEYMAP_COMMAND_APP_BASE;     // 16
+const INTENT_GRADE_AGAIN = INK_KEYMAP_COMMAND_APP_BASE + 1; // 17
+
+/* ---- Entry max ---- */
+const INK_KEYMAP_ENTRY_MAX = 32;
+
+/* ---- Error codes ---- */
+const INK_KEYMAP_OK              = 0;
+const INK_KEYMAP_ERROR_ARGUMENT  = 1;
+const INK_KEYMAP_ERROR_COUNT     = 2;
+const INK_KEYMAP_ERROR_RESERVED  = 3;
+const INK_KEYMAP_ERROR_DUPLICATE = 4;
+const INK_KEYMAP_ERROR_NO_BACK   = 5;
+
+/* ---- Gesture types & buttons (ink_gesture_types.h) ---- */
+const INK_GESTURE_SOURCE_BUTTON = 0;
+
+const INK_GESTURE_BUTTON_A  = 1 << 0; // 1
+const INK_GESTURE_BUTTON_B  = 1 << 1; // 2
+const INK_GESTURE_BUTTON_AB = INK_GESTURE_BUTTON_A | INK_GESTURE_BUTTON_B; // 3
+
+const INK_GESTURE_TYPE_PRESS          = 0;
+const INK_GESTURE_TYPE_DOUBLE_PRESS   = 1;
+const INK_GESTURE_TYPE_HOLD           = 2;
+const INK_GESTURE_TYPE_HOLD_AB_SHORT  = 3;
+const INK_GESTURE_TYPE_HOLD_AB_LONG   = 4;
+const INK_GESTURE_TYPE_HOLD_SHORT     = 5;
+const INK_GESTURE_TYPE_HOLD_LONG      = 6;
+
+const INK_GESTURE_MODIFIER_NONE = 0;
+const INK_GESTURE_MODIFIER_A    = INK_GESTURE_BUTTON_A; // 1
+const INK_GESTURE_MODIFIER_B    = INK_GESTURE_BUTTON_B; // 2
+
+const INK_GESTURE_WAIT_NONE     = 0;
+const INK_GESTURE_WAIT_DOUBLE   = 1 << 0; // 1
+const INK_GESTURE_WAIT_MODIFIER = 1 << 1; // 2
+
+function u32(v) { return v >>> 0; }
+function i32(v) { return v | 0; }
+
+function ink_gesture_index_of_button(button) {
+    if (button === INK_GESTURE_BUTTON_A) { return 0; }
+    if (button === INK_GESTURE_BUTTON_B) { return 1; }
+    return -1;
+}
+
+/* ---- Compare gestures (ink_keymap.c: line 9) ---- */
+
+function gesture_equal(a, b) {
+    if (a == null || b == null) { return false; }
+    return a.modifier === b.modifier && a.source === b.source && a.button === b.button && a.type === b.type;
+}
+
+function gesture_is_reserved(g) {
+    return g.source === INK_GESTURE_SOURCE_BUTTON
+        && (g.type === INK_GESTURE_TYPE_HOLD_AB_SHORT || g.type === INK_GESTURE_TYPE_HOLD_AB_LONG);
+}
+
+/* ---- Lookup (ink_keymap.c: line 20) ---- */
+
+function table_find(table, gesture, out_command) {
+    if (table == null) { return false; }
+    for (let i = 0; i < table.count && i < INK_KEYMAP_ENTRY_MAX; i++) {
+        if (gesture_equal(table.entries[i].gesture, gesture)) {
+            if (out_command != null) {
+                out_command.command = table.entries[i].command;
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
+function ink_keymap_lookup(scene, app, gesture, out_command) {
+    if (gesture == null || out_command == null) { return false; }
+    return table_find(scene, gesture, out_command) || table_find(app, gesture, out_command);
+}
+
+/* ---- Validate (ink_keymap.c: line 39) ---- */
+
+function validate_table(table) {
+    if (table.count > INK_KEYMAP_ENTRY_MAX) { return INK_KEYMAP_ERROR_COUNT; }
+    for (let i = 0; i < table.count; i++) {
+        if (gesture_is_reserved(table.entries[i].gesture)) { return INK_KEYMAP_ERROR_RESERVED; }
+        for (let j = 0; j < i; j++) {
+            if (gesture_equal(table.entries[i].gesture, table.entries[j].gesture)) { return INK_KEYMAP_ERROR_DUPLICATE; }
+        }
+    }
+    return INK_KEYMAP_OK;
+}
+
+function ink_keymap_validate(scene, app) {
+    if (app == null) { return INK_KEYMAP_ERROR_ARGUMENT; }
+    let error = validate_table(app);
+    if (error !== INK_KEYMAP_OK) { return error; }
+    if (scene != null) {
+        error = validate_table(scene);
+        if (error !== INK_KEYMAP_OK) { return error; }
+    }
+
+    /* BACK must be reachable: a BACK entry of the scene table, or a BACK entry of the app table the scene does
+     * not override. */
+    for (let i = 0; i < app.count; i++) {
+        const effective = { command: 0 };
+        if (ink_keymap_lookup(scene, app, app.entries[i].gesture, effective) && effective.command === INK_KEYMAP_COMMAND_BACK) {
+            return INK_KEYMAP_OK;
+        }
+    }
+    if (scene != null) {
+        for (let i = 0; i < scene.count; i++) {
+            if (scene.entries[i].command === INK_KEYMAP_COMMAND_BACK) { return INK_KEYMAP_OK; }
+        }
+    }
+    return INK_KEYMAP_ERROR_NO_BACK;
+}
+
+function ink_keymap_reset(table, defaults) {
+    if (table == null || defaults == null) { return INK_KEYMAP_ERROR_ARGUMENT; }
+    table.count = defaults.count;
+    table.entries = [];
+    for (let i = 0; i < defaults.count; i++) {
+        table.entries[i] = {
+            gesture: { ...defaults.entries[i].gesture },
+            command: defaults.entries[i].command
+        };
+    }
+    return INK_KEYMAP_OK;
+}
+
+/* ---- Wait mask (ink_keymap.c: line 83) ---- */
+
+function table_wait_mask(table, button) {
+    let mask = INK_GESTURE_WAIT_NONE;
+    if (table == null) { return mask; }
+    for (let i = 0; i < table.count && i < INK_KEYMAP_ENTRY_MAX; i++) {
+        const g = table.entries[i].gesture;
+        if (g.source !== INK_GESTURE_SOURCE_BUTTON) { continue; }
+        if (g.type === INK_GESTURE_TYPE_DOUBLE_PRESS && g.button === button) { mask |= INK_GESTURE_WAIT_DOUBLE; }
+        if ((g.modifier & button) !== 0) { mask |= INK_GESTURE_WAIT_MODIFIER; }
+    }
+    return mask;
+}
+
+function ink_keymap_wait_mask(scene, app, button) {
+    if (ink_gesture_index_of_button(button) < 0) { return INK_GESTURE_WAIT_NONE; }
+    return (table_wait_mask(scene, button) | table_wait_mask(app, button)) >>> 0;
+}
+
+/* =========================================================================================
+ * PHẦN 2: QUẢN LÝ DỮ LIỆU & GIAO DIỆN TƯƠNG TÁC
+ * ========================================================================================= */
+
+function G(mod, btn, typ) {
+    return { modifier: mod, source: INK_GESTURE_SOURCE_BUTTON, button: btn, type: typ };
+}
+
+const B_PRESS  = G(INK_GESTURE_MODIFIER_NONE, INK_GESTURE_BUTTON_B, INK_GESTURE_TYPE_PRESS);
+const A_PRESS  = G(INK_GESTURE_MODIFIER_NONE, INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_PRESS);
+const B_HOLD   = G(INK_GESTURE_MODIFIER_NONE, INK_GESTURE_BUTTON_B, INK_GESTURE_TYPE_HOLD);
+const A_HOLD   = G(INK_GESTURE_MODIFIER_NONE, INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_HOLD);
+const B_DOUBLE = G(INK_GESTURE_MODIFIER_NONE, INK_GESTURE_BUTTON_B, INK_GESTURE_TYPE_DOUBLE_PRESS);
+const A_THEN_B = G(INK_GESTURE_MODIFIER_A, INK_GESTURE_BUTTON_B, INK_GESTURE_TYPE_PRESS);
+
+function make_default_app() {
+    return {
+        count: 4,
+        entries: [
+            { gesture: { ...B_PRESS }, command: INK_KEYMAP_COMMAND_NEXT },
+            { gesture: { ...A_PRESS }, command: INK_KEYMAP_COMMAND_PREV },
+            { gesture: { ...B_HOLD },  command: INK_KEYMAP_COMMAND_SELECT },
+            { gesture: { ...A_HOLD },  command: INK_KEYMAP_COMMAND_BACK }
+        ]
+    };
+}
+
+let liveAppTable = make_default_app();
+let liveSceneTable = null; // null = inactive
+let logCounter = 1;
+
+function commandName(cmd) {
+    switch (cmd) {
+        case INK_KEYMAP_COMMAND_NEXT: return "NEXT (0)";
+        case INK_KEYMAP_COMMAND_PREV: return "PREV (1)";
+        case INK_KEYMAP_COMMAND_SELECT: return "SELECT (2)";
+        case INK_KEYMAP_COMMAND_BACK: return "BACK (3)";
+        case INTENT_GRADE_GOOD: return "GRADE_GOOD (16)";
+        case INTENT_GRADE_AGAIN: return "GRADE_AGAIN (17)";
+        default: return `CMD_${cmd}`;
+    }
+}
+
+function gestureString(g) {
+    if (!g) return "NULL";
+    let modStr = "";
+    if (g.modifier === INK_GESTURE_MODIFIER_A) modStr = "A+";
+    else if (g.modifier === INK_GESTURE_MODIFIER_B) modStr = "B+";
+
+    let btnStr = "B";
+    if (g.button === INK_GESTURE_BUTTON_A) btnStr = "A";
+    else if (g.button === INK_GESTURE_BUTTON_AB) btnStr = "A+B";
+
+    let typeStr = "PRESS";
+    switch (g.type) {
+        case INK_GESTURE_TYPE_PRESS: typeStr = "PRESS"; break;
+        case INK_GESTURE_TYPE_DOUBLE_PRESS: typeStr = "DOUBLE"; break;
+        case INK_GESTURE_TYPE_HOLD: typeStr = "HOLD"; break;
+        case INK_GESTURE_TYPE_HOLD_SHORT: typeStr = "HOLD_SHORT"; break;
+        case INK_GESTURE_TYPE_HOLD_LONG: typeStr = "HOLD_LONG"; break;
+        case INK_GESTURE_TYPE_HOLD_AB_SHORT: typeStr = "HOLD_AB_SHORT"; break;
+        case INK_GESTURE_TYPE_HOLD_AB_LONG: typeStr = "HOLD_AB_LONG"; break;
+        default: typeStr = `TYPE_${g.type}`; break;
+    }
+
+    return `${modStr}${btnStr} ${typeStr}`;
+}
+
+function appendLog(text) {
+    const box = document.getElementById("logBox");
+    const div = document.createElement("div");
+    div.className = "log-entry";
+    const num = String(logCounter++).padStart(2, "0");
+    div.innerHTML = `<span class="log-time">[${num}]</span> ${text}`;
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+}
+
+function renderTableRows(table, containerId, isScene) {
+    const tbody = document.getElementById(containerId);
+    tbody.innerHTML = "";
+    if (!table || table.count === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:var(--text-dim); padding:10px">Bảng rỗng (0 entries)</td></tr>`;
+        return;
+    }
+
+    for (let i = 0; i < table.count; i++) {
+        const entry = table.entries[i];
+        const tr = document.createElement("tr");
+
+        let badgeClass = "badge-purple";
+        if (entry.gesture.button === INK_GESTURE_BUTTON_A) badgeClass = "badge-teal";
+        if (entry.gesture.button === INK_GESTURE_BUTTON_B) badgeClass = "badge-bronze";
+        if (entry.gesture.button === INK_GESTURE_BUTTON_AB) badgeClass = "badge-accent";
+
+        tr.innerHTML = `
+            <td>${i + 1}</td>
+            <td><span class="badge ${badgeClass}">${gestureString(entry.gesture)}</span></td>
+            <td><code>${commandName(entry.command)}</code></td>
+            <td style="text-align:center">
+                <button class="btn small" style="padding:1px 5px; color:var(--error)" onclick="removeEntry(${isScene}, ${i})">&times;</button>
+            </td>
+        `;
+        tbody.appendChild(tr);
+    }
+}
+
+window.removeEntry = function(isScene, index) {
+    const table = isScene ? liveSceneTable : liveAppTable;
+    if (!table) return;
+    table.entries.splice(index, 1);
+    table.count = table.entries.length;
+    refreshAll();
+    appendLog(`Đã xoá entry #${index + 1} khỏi ${isScene ? "Scene Table" : "App Table"}.`);
+};
+
+function refreshAll() {
+    // Counts
+    document.getElementById("appCountBadge").textContent = `${liveAppTable.count} / 32`;
+    document.getElementById("sceneCountBadge").textContent = liveSceneTable ? `${liveSceneTable.count} / 32` : "Tắt (NULL)";
+
+    // Render tables
+    renderTableRows(liveAppTable, "appTableBody", false);
+    renderTableRows(liveSceneTable, "sceneTableBody", true);
+
+    // Update wait masks
+    const maskA = ink_keymap_wait_mask(liveSceneTable, liveAppTable, INK_GESTURE_BUTTON_A);
+    const maskB = ink_keymap_wait_mask(liveSceneTable, liveAppTable, INK_GESTURE_BUTTON_B);
+
+    document.getElementById("maskValA").textContent = `0x0${maskA.toString(16).toUpperCase()}`;
+    const doubleA = (maskA & INK_GESTURE_WAIT_DOUBLE) !== 0;
+    const modA = (maskA & INK_GESTURE_WAIT_MODIFIER) !== 0;
+    const elDoubleA = document.getElementById("flagDoubleA");
+    const elModA = document.getElementById("flagModA");
+    elDoubleA.textContent = doubleA ? "BẬT" : "TẮT";
+    elDoubleA.className = `flag-val ${doubleA ? "flag-on" : "flag-off"}`;
+    elModA.textContent = modA ? "BẬT" : "TẮT";
+    elModA.className = `flag-val ${modA ? "flag-on" : "flag-off"}`;
+
+    document.getElementById("maskValB").textContent = `0x0${maskB.toString(16).toUpperCase()}`;
+    const doubleB = (maskB & INK_GESTURE_WAIT_DOUBLE) !== 0;
+    const modB = (maskB & INK_GESTURE_WAIT_MODIFIER) !== 0;
+    const elDoubleB = document.getElementById("flagDoubleB");
+    const elModB = document.getElementById("flagModB");
+    elDoubleB.textContent = doubleB ? "BẬT" : "TẮT";
+    elDoubleB.className = `flag-val ${doubleB ? "flag-on" : "flag-off"}`;
+    elModB.textContent = modB ? "BẬT" : "TẮT";
+    elModB.className = `flag-val ${modB ? "flag-on" : "flag-off"}`;
+
+    // Update validation
+    updateValidationStatus();
+}
+
+function updateValidationStatus() {
+    const err = ink_keymap_validate(liveSceneTable, liveAppTable);
+    const badge = document.getElementById("validBadge");
+    const title = document.getElementById("validTitle");
+    const msg = document.getElementById("validMessage");
+
+    const iconCount = document.getElementById("ruleIconCount");
+    const iconReserved = document.getElementById("ruleIconReserved");
+    const iconDuplicate = document.getElementById("ruleIconDuplicate");
+    const iconBack = document.getElementById("ruleIconBack");
+
+    // Check individual rules for display
+    const checkCount = liveAppTable.count <= INK_KEYMAP_ENTRY_MAX && (!liveSceneTable || liveSceneTable.count <= INK_KEYMAP_ENTRY_MAX);
+    iconCount.innerHTML = checkCount ? "&check;" : "&times;";
+    iconCount.className = `rule-icon ${checkCount ? "rule-pass" : "rule-fail"}`;
+
+    const checkReserved = !hasReserved(liveAppTable) && (!liveSceneTable || !hasReserved(liveSceneTable));
+    iconReserved.innerHTML = checkReserved ? "&check;" : "&times;";
+    iconReserved.className = `rule-icon ${checkReserved ? "rule-pass" : "rule-fail"}`;
+
+    const checkDup = !hasDuplicate(liveAppTable) && (!liveSceneTable || !hasDuplicate(liveSceneTable));
+    iconDuplicate.innerHTML = checkDup ? "&check;" : "&times;";
+    iconDuplicate.className = `rule-icon ${checkDup ? "rule-pass" : "rule-fail"}`;
+
+    const checkBack = err !== INK_KEYMAP_ERROR_NO_BACK;
+    iconBack.innerHTML = checkBack ? "&check;" : "&times;";
+    iconBack.className = `rule-icon ${checkBack ? "rule-pass" : "rule-fail"}`;
+
+    if (err === INK_KEYMAP_OK) {
+        badge.className = "badge badge-green";
+        badge.textContent = "INK_KEYMAP_OK (0)";
+        title.textContent = "Bảng hoàn toàn hợp lệ";
+        msg.textContent = "Hệ thống chấp nhận bảng này. Lệnh BACK có thể được kích hoạt.";
+    } else {
+        badge.className = "badge badge-error";
+        switch (err) {
+            case INK_KEYMAP_ERROR_ARGUMENT:
+                badge.textContent = "INK_KEYMAP_ERROR_ARGUMENT (1)";
+                title.textContent = "Lỗi: App table là NULL";
+                msg.textContent = "App table bắt buộc phải khác NULL.";
+                break;
+            case INK_KEYMAP_ERROR_COUNT:
+                badge.textContent = "INK_KEYMAP_ERROR_COUNT (2)";
+                title.textContent = "Lỗi: Số lượng vượt quá 32";
+                msg.textContent = `Số entry vượt quá giới hạn INK_KEYMAP_ENTRY_MAX (32).`;
+                break;
+            case INK_KEYMAP_ERROR_RESERVED:
+                badge.textContent = "INK_KEYMAP_ERROR_RESERVED (3)";
+                title.textContent = "Lỗi: Chứa gesture hệ thống";
+                msg.textContent = "Bảng không được gán HOLD_AB_SHORT hoặc HOLD_AB_LONG.";
+                break;
+            case INK_KEYMAP_ERROR_DUPLICATE:
+                badge.textContent = "INK_KEYMAP_ERROR_DUPLICATE (4)";
+                title.textContent = "Lỗi: Trùng lặp gesture trong cùng bảng";
+                msg.textContent = "Có 2 entry trong cùng một bảng sở hữu cử chỉ giống hệt nhau.";
+                break;
+            case INK_KEYMAP_ERROR_NO_BACK:
+                badge.textContent = "INK_KEYMAP_ERROR_NO_BACK (5)";
+                title.textContent = "Lỗi: Lệnh BACK không đến được!";
+                msg.textContent = "Không có gesture nào tra ra BACK, hoặc entry BACK của App đã bị Scene ghi đè mà Scene lại không cung cấp BACK thay thế.";
+                break;
+        }
+    }
+}
+
+function hasReserved(table) {
+    if (!table) return false;
+    for (let i = 0; i < table.count; i++) {
+        if (gesture_is_reserved(table.entries[i].gesture)) return true;
+    }
+    return false;
+}
+
+function hasDuplicate(table) {
+    if (!table) return false;
+    for (let i = 0; i < table.count; i++) {
+        for (let j = 0; j < i; j++) {
+            if (gesture_equal(table.entries[i].gesture, table.entries[j].gesture)) return true;
+        }
+    }
+    return false;
+}
+
+/* Lookup simulation */
+function runLookup(gesture) {
+    const out = { command: 0 };
+    const foundScene = table_find(liveSceneTable, gesture, out);
+    const sceneCmd = foundScene ? out.command : null;
+
+    let foundApp = false;
+    let appCmd = null;
+    if (!foundScene) {
+        foundApp = table_find(liveAppTable, gesture, out);
+        if (foundApp) { appCmd = out.command; }
+    }
+
+    const effectiveFound = ink_keymap_lookup(liveSceneTable, liveAppTable, gesture, out);
+
+    // Update Pipeline visual UI
+    const stepScene = document.getElementById("stepScene");
+    const stepSceneBadge = document.getElementById("stepSceneBadge");
+    const stepApp = document.getElementById("stepApp");
+    const stepAppBadge = document.getElementById("stepAppBadge");
+    const banner = document.getElementById("resultBanner");
+    const resCmd = document.getElementById("resCommand");
+    const resMeta = document.getElementById("resMeta");
+
+    const gStr = gestureString(gesture);
+
+    if (liveSceneTable != null) {
+        document.getElementById("stepSceneDetail").textContent = `Scene Table đang bật (count = ${liveSceneTable.count})`;
+        if (foundScene) {
+            stepScene.className = "pipeline-step active";
+            stepSceneBadge.innerHTML = `<span class="badge badge-accent">Khớp: ${commandName(sceneCmd)}</span>`;
+            stepApp.className = "pipeline-step";
+            stepAppBadge.innerHTML = `<span class="badge badge-gray">Bỏ qua (Scene đã ghi đè)</span>`;
+        } else {
+            stepScene.className = "pipeline-step";
+            stepSceneBadge.innerHTML = `<span class="badge badge-gray">Không khớp</span>`;
+            if (foundApp) {
+                stepApp.className = "pipeline-step active";
+                stepAppBadge.innerHTML = `<span class="badge badge-green">Khớp: ${commandName(appCmd)}</span>`;
+            } else {
+                stepApp.className = "pipeline-step";
+                stepAppBadge.innerHTML = `<span class="badge badge-error">Không khớp (Dropped)</span>`;
+            }
+        }
+    } else {
+        document.getElementById("stepSceneDetail").textContent = "Scene Table = NULL (không kích hoạt)";
+        stepScene.className = "pipeline-step";
+        stepSceneBadge.innerHTML = `<span class="badge badge-gray">Bỏ qua (Scene NULL)</span>`;
+        if (foundApp) {
+            stepApp.className = "pipeline-step active";
+            stepAppBadge.innerHTML = `<span class="badge badge-green">Khớp: ${commandName(appCmd)}</span>`;
+        } else {
+            stepApp.className = "pipeline-step";
+            stepAppBadge.innerHTML = `<span class="badge badge-error">Không khớp (Dropped)</span>`;
+        }
+    }
+
+    if (effectiveFound) {
+        banner.className = "result-banner success";
+        resCmd.textContent = commandName(out.command);
+        const sourceName = foundScene ? "Scene Table (Ghi đè)" : "App Table";
+        resMeta.textContent = `Nguồn: ${sourceName} | Cử chỉ: ${gStr}`;
+        appendLog(`Tra cứu <code>${gStr}</code> &rarr; <span class="log-cmd">${commandName(out.command)}</span> (Nguồn: ${sourceName})`);
+    } else {
+        banner.className = "result-banner dropped";
+        resCmd.textContent = "BỊ BỎ QUA (DROPPED)";
+        resMeta.textContent = `Cử chỉ: ${gStr} không được gán trong bảng`;
+        appendLog(`Tra cứu <code>${gStr}</code> &rarr; <span class="log-drop">Không tìm thấy (Dropped false)</span>`);
+    }
+}
+
+/* Event listeners for UI */
+
+// Quick gesture buttons
+document.getElementById("btnQuickBPress").onclick = () => runLookup(B_PRESS);
+document.getElementById("btnQuickAPress").onclick = () => runLookup(A_PRESS);
+document.getElementById("btnQuickBHold").onclick = () => runLookup(B_HOLD);
+document.getElementById("btnQuickAHold").onclick = () => runLookup(A_HOLD);
+document.getElementById("btnQuickBDouble").onclick = () => runLookup(B_DOUBLE);
+document.getElementById("btnQuickADouble").onclick = () => runLookup(G(0, INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_DOUBLE_PRESS));
+document.getElementById("btnQuickAThenB").onclick = () => runLookup(A_THEN_B);
+document.getElementById("btnQuickBThenA").onclick = () => runLookup(G(INK_GESTURE_MODIFIER_B, INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_PRESS));
+document.getElementById("btnQuickABShort").onclick = () => runLookup(G(0, INK_GESTURE_BUTTON_AB, INK_GESTURE_TYPE_HOLD_AB_SHORT));
+document.getElementById("btnQuickABLong").onclick = () => runLookup(G(0, INK_GESTURE_BUTTON_AB, INK_GESTURE_TYPE_HOLD_AB_LONG));
+
+document.getElementById("btnLookupCustom").onclick = () => {
+    const mod = parseInt(document.getElementById("selCustomMod").value, 10);
+    const btn = parseInt(document.getElementById("selCustomBtn").value, 10);
+    const typ = parseInt(document.getElementById("selCustomType").value, 10);
+    runLookup(G(mod, btn, typ));
+};
+
+document.getElementById("btnClearLog").onclick = () => {
+    document.getElementById("logBox").innerHTML = "";
+    logCounter = 1;
+};
+
+// App Presets
+document.getElementById("selAppPreset").onchange = function() {
+    switch (this.value) {
+        case "flashcard":
+            liveAppTable = make_default_app();
+            break;
+        case "with_modifier":
+            liveAppTable = make_default_app();
+            liveAppTable.entries.push({ gesture: { ...A_THEN_B }, command: INTENT_GRADE_GOOD });
+            liveAppTable.count = liveAppTable.entries.length;
+            break;
+        case "with_double":
+            liveAppTable = make_default_app();
+            liveAppTable.entries.push({ gesture: { ...B_DOUBLE }, command: INK_KEYMAP_COMMAND_NEXT });
+            liveAppTable.count = liveAppTable.entries.length;
+            break;
+        case "no_back":
+            liveAppTable = make_default_app();
+            liveAppTable.entries[3].command = INK_KEYMAP_COMMAND_SELECT; // A HOLD -> SELECT
+            break;
+        case "duplicate":
+            liveAppTable = make_default_app();
+            liveAppTable.entries.push({ gesture: { ...B_PRESS }, command: INK_KEYMAP_COMMAND_SELECT });
+            liveAppTable.count = liveAppTable.entries.length;
+            break;
+        case "reserved":
+            liveAppTable = make_default_app();
+            liveAppTable.entries.push({ gesture: G(0, INK_GESTURE_BUTTON_AB, INK_GESTURE_TYPE_HOLD_AB_SHORT), command: INK_KEYMAP_COMMAND_SELECT });
+            liveAppTable.count = liveAppTable.entries.length;
+            break;
+        case "empty":
+            liveAppTable = { count: 0, entries: [] };
+            break;
+    }
+    refreshAll();
+    appendLog(`Đã tải kịch bản App: "${this.options[this.selectedIndex].text}".`);
+};
+
+document.getElementById("btnResetApp").onclick = () => {
+    document.getElementById("selAppPreset").value = "flashcard";
+    liveAppTable = make_default_app();
+    refreshAll();
+    appendLog("Đã khôi phục App Table mặc định.");
+};
+
+document.getElementById("btnAddAppEntry").onclick = () => {
+    if (liveAppTable.count >= INK_KEYMAP_ENTRY_MAX) {
+        alert("App Table đã đầy (tối đa 32 entries)!");
+        return;
+    }
+    const mod = parseInt(document.getElementById("inAppMod").value, 10);
+    const btn = parseInt(document.getElementById("inAppBtn").value, 10);
+    const typ = parseInt(document.getElementById("inAppType").value, 10);
+    const cmd = parseInt(document.getElementById("inAppCmd").value, 10);
+
+    liveAppTable.entries.push({ gesture: G(mod, btn, typ), command: cmd });
+    liveAppTable.count = liveAppTable.entries.length;
+    refreshAll();
+    appendLog(`Đã thêm entry mới vào App Table: ${gestureString(G(mod, btn, typ))} &rarr; ${commandName(cmd)}.`);
+};
+
+// Scene Presets & Toggle
+const chkScene = document.getElementById("chkSceneActive");
+const sceneControls = document.getElementById("sceneControls");
+
+chkScene.onchange = function() {
+    if (this.checked) {
+        liveSceneTable = {
+            count: 1,
+            entries: [{ gesture: { ...B_PRESS }, command: INTENT_GRADE_GOOD }]
+        };
+        sceneControls.style.opacity = "1";
+        sceneControls.style.pointerEvents = "auto";
+        document.getElementById("selScenePreset").value = "grade";
+        appendLog("Đã bật Scene Table (Ghi đè B_PRESS &rarr; GRADE_GOOD).");
+    } else {
+        liveSceneTable = null;
+        sceneControls.style.opacity = "0.5";
+        sceneControls.style.pointerEvents = "none";
+        appendLog("Đã tắt Scene Table (scene = NULL).");
+    }
+    refreshAll();
+};
+
+document.getElementById("selScenePreset").onchange = function() {
+    if (!liveSceneTable) return;
+    switch (this.value) {
+        case "grade":
+            liveSceneTable = {
+                count: 1,
+                entries: [{ gesture: { ...B_PRESS }, command: INTENT_GRADE_GOOD }]
+            };
+            break;
+        case "shadow_back":
+            liveSceneTable = {
+                count: 1,
+                entries: [{ gesture: { ...A_HOLD }, command: INTENT_GRADE_AGAIN }]
+            };
+            break;
+        case "move_back":
+            liveSceneTable = {
+                count: 2,
+                entries: [
+                    { gesture: { ...A_HOLD }, command: INTENT_GRADE_AGAIN },
+                    { gesture: { ...B_DOUBLE }, command: INK_KEYMAP_COMMAND_BACK }
+                ]
+            };
+            break;
+        case "empty":
+            liveSceneTable = { count: 0, entries: [] };
+            break;
+    }
+    refreshAll();
+    appendLog(`Đã tải kịch bản Scene: "${this.options[this.selectedIndex].text}".`);
+};
+
+document.getElementById("btnAddSceneEntry").onclick = () => {
+    if (!liveSceneTable) return;
+    if (liveSceneTable.count >= INK_KEYMAP_ENTRY_MAX) {
+        alert("Scene Table đã đầy (tối đa 32 entries)!");
+        return;
+    }
+    const mod = parseInt(document.getElementById("inSceneMod").value, 10);
+    const btn = parseInt(document.getElementById("inSceneBtn").value, 10);
+    const typ = parseInt(document.getElementById("inSceneType").value, 10);
+    const cmd = parseInt(document.getElementById("inSceneCmd").value, 10);
+
+    liveSceneTable.entries.push({ gesture: G(mod, btn, typ), command: cmd });
+    liveSceneTable.count = liveSceneTable.entries.length;
+    refreshAll();
+    appendLog(`Đã thêm entry mới vào Scene Table: ${gestureString(G(mod, btn, typ))} &rarr; ${commandName(cmd)}.`);
+};
+
+/* Tabs */
+document.querySelectorAll(".tab").forEach(tab => {
+    tab.onclick = () => {
+        document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+        document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+        tab.classList.add("active");
+        if (tab.dataset.tab === "sim") {
+            document.getElementById("pageSim").classList.add("active");
+        } else {
+            document.getElementById("pageTests").classList.add("active");
+            runAllHostTests();
+        }
+    };
+});
+
+/* Theme toggle */
+const themeBtn = document.getElementById("btnTheme");
+themeBtn.onclick = () => {
+    const cur = document.documentElement.getAttribute("data-theme");
+    const next = cur === "dark" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    themeBtn.textContent = next === "dark" ? "Sáng" : "Tối";
+    try { localStorage.setItem("ink_theme", next); } catch(e) {}
+};
+try {
+    const saved = localStorage.getItem("ink_theme");
+    if (saved) {
+        document.documentElement.setAttribute("data-theme", saved);
+        themeBtn.textContent = saved === "dark" ? "Sáng" : "Tối";
+    }
+} catch(e) {}
+
+/* =========================================================================================
+ * PHẦN 3: BỘ HOST TEST (Chép y nguyên 22 ca test từ test_ink_keymap.c)
+ * ========================================================================================= */
+
+function make_app() {
+    return {
+        count: 4,
+        entries: [
+            { gesture: { ...B_PRESS }, command: INK_KEYMAP_COMMAND_NEXT },
+            { gesture: { ...A_PRESS }, command: INK_KEYMAP_COMMAND_PREV },
+            { gesture: { ...B_HOLD },  command: INK_KEYMAP_COMMAND_SELECT },
+            { gesture: { ...A_HOLD },  command: INK_KEYMAP_COMMAND_BACK }
+        ]
+    };
+}
+
+function lookup_ok(scene, app, gesture) {
+    const command = { command: 0 };
+    const ok = ink_keymap_lookup(scene, app, gesture, command);
+    if (!ok) { throw new Error("lookup failed"); }
+    return command.command;
+}
+
+const testCases = [
+    {
+        name: "test_command_codes_are_fixed",
+        desc: "Các mã lệnh cố định: NEXT=0, PREV=1, SELECT=2, BACK=3, APP_BASE=16",
+        fn: () => {
+            if (INK_KEYMAP_COMMAND_NEXT !== 0) return false;
+            if (INK_KEYMAP_COMMAND_PREV !== 1) return false;
+            if (INK_KEYMAP_COMMAND_SELECT !== 2) return false;
+            if (INK_KEYMAP_COMMAND_BACK !== 3) return false;
+            if (INK_KEYMAP_COMMAND_APP_BASE !== 16) return false;
+            return true;
+        }
+    },
+    {
+        name: "test_lookup_app_table",
+        desc: "Tra cứu trong bảng App: B_PRESS ra NEXT, A_HOLD ra BACK",
+        fn: () => {
+            const app = make_app();
+            if (lookup_ok(null, app, B_PRESS) !== INK_KEYMAP_COMMAND_NEXT) return false;
+            if (lookup_ok(null, app, A_HOLD) !== INK_KEYMAP_COMMAND_BACK) return false;
+            return true;
+        }
+    },
+    {
+        name: "test_lookup_unassigned_gesture_is_dropped",
+        desc: "Cử chỉ không gán trong bảng sẽ bị bỏ qua (trả về false)",
+        fn: () => {
+            const app = make_app();
+            const command = { command: 0 };
+            return ink_keymap_lookup(null, app, B_DOUBLE, command) === false;
+        }
+    },
+    {
+        name: "test_lookup_scene_overrides_app",
+        desc: "Scene table ghi đè App table; cử chỉ không có trong Scene sẽ fallback về App",
+        fn: () => {
+            const app = make_app();
+            const scene = { count: 1, entries: [{ gesture: { ...B_PRESS }, command: INTENT_GRADE_GOOD }] };
+            if (lookup_ok(scene, app, B_PRESS) !== INTENT_GRADE_GOOD) return false;
+            if (lookup_ok(scene, app, A_PRESS) !== INK_KEYMAP_COMMAND_PREV) return false;
+            return true;
+        }
+    },
+    {
+        name: "test_lookup_modifier_is_part_of_gesture",
+        desc: "Modifier là một phần của gesture: B PRESS có mod A khác B PRESS thường",
+        fn: () => {
+            const app = make_app();
+            const command = { command: 0 };
+            return ink_keymap_lookup(null, app, A_THEN_B, command) === false;
+        }
+    },
+    {
+        name: "test_lookup_rejects_null",
+        desc: "Từ chối các con trỏ NULL: gesture NULL, command NULL, app NULL",
+        fn: () => {
+            const app = make_app();
+            const command = { command: 0 };
+            if (ink_keymap_lookup(null, app, null, command) !== false) return false;
+            if (ink_keymap_lookup(null, app, B_PRESS, null) !== false) return false;
+            if (ink_keymap_lookup(null, null, B_PRESS, command) !== false) return false;
+            return true;
+        }
+    },
+    {
+        name: "test_validate_accepts_sample",
+        desc: "Chấp nhận bảng mẫu Flashcard app hợp lệ",
+        fn: () => {
+            const app = make_app();
+            return ink_keymap_validate(null, app) === INK_KEYMAP_OK;
+        }
+    },
+    {
+        name: "test_validate_rejects_null_app",
+        desc: "Trả về INK_KEYMAP_ERROR_ARGUMENT khi app table là NULL",
+        fn: () => {
+            return ink_keymap_validate(null, null) === INK_KEYMAP_ERROR_ARGUMENT;
+        }
+    },
+    {
+        name: "test_validate_rejects_duplicate_gesture",
+        desc: "Trả về INK_KEYMAP_ERROR_DUPLICATE khi một gesture xuất hiện 2 lần trong cùng bảng",
+        fn: () => {
+            const app = make_app();
+            app.entries[app.count++] = { gesture: { ...B_PRESS }, command: INK_KEYMAP_COMMAND_SELECT };
+            return ink_keymap_validate(null, app) === INK_KEYMAP_ERROR_DUPLICATE;
+        }
+    },
+    {
+        name: "test_validate_allows_many_gestures_for_one_command",
+        desc: "Cho phép nhiều cử chỉ khác nhau cùng kích hoạt một lệnh",
+        fn: () => {
+            const app = make_app();
+            app.entries[app.count++] = { gesture: { ...B_DOUBLE }, command: INK_KEYMAP_COMMAND_NEXT };
+            return ink_keymap_validate(null, app) === INK_KEYMAP_OK;
+        }
+    },
+    {
+        name: "test_validate_rejects_system_gestures",
+        desc: "Từ chối cử chỉ hệ thống: HOLD_AB_SHORT và HOLD_AB_LONG",
+        fn: () => {
+            const types = [INK_GESTURE_TYPE_HOLD_AB_SHORT, INK_GESTURE_TYPE_HOLD_AB_LONG];
+            for (let i = 0; i < types.length; i++) {
+                const app = make_app();
+                const reserved = G(INK_GESTURE_MODIFIER_NONE, INK_GESTURE_BUTTON_AB, types[i]);
+                app.entries[app.count++] = { gesture: reserved, command: INK_KEYMAP_COMMAND_SELECT };
+                if (ink_keymap_validate(null, app) !== INK_KEYMAP_ERROR_RESERVED) return false;
+            }
+            return true;
+        }
+    },
+    {
+        name: "test_validate_rejects_count_over_max",
+        desc: "Từ chối khi count vượt quá INK_KEYMAP_ENTRY_MAX (32)",
+        fn: () => {
+            const app = make_app();
+            app.count = INK_KEYMAP_ENTRY_MAX + 1;
+            return ink_keymap_validate(null, app) === INK_KEYMAP_ERROR_COUNT;
+        }
+    },
+    {
+        name: "test_validate_requires_back",
+        desc: "Bắt buộc phải có gesture tra ra BACK (nếu không trả ERROR_NO_BACK)",
+        fn: () => {
+            const app = make_app();
+            app.entries[3].command = INK_KEYMAP_COMMAND_SELECT;
+            return ink_keymap_validate(null, app) === INK_KEYMAP_ERROR_NO_BACK;
+        }
+    },
+    {
+        name: "test_validate_rejects_scene_that_shadows_back",
+        desc: "Từ chối Scene table ghi đè che mất đường dẫn duy nhất tới BACK",
+        fn: () => {
+            const app = make_app();
+            const scene = { count: 1, entries: [{ gesture: { ...A_HOLD }, command: INTENT_GRADE_AGAIN }] };
+            if (ink_keymap_validate(null, app) !== INK_KEYMAP_OK) return false;
+            return ink_keymap_validate(scene, app) === INK_KEYMAP_ERROR_NO_BACK;
+        }
+    },
+    {
+        name: "test_validate_accepts_scene_that_moves_back",
+        desc: "Chấp nhận Scene table ghi đè A_HOLD nhưng gán BACK sang B_DOUBLE",
+        fn: () => {
+            const app = make_app();
+            const scene = {
+                count: 2,
+                entries: [
+                    { gesture: { ...A_HOLD }, command: INTENT_GRADE_AGAIN },
+                    { gesture: { ...B_DOUBLE }, command: INK_KEYMAP_COMMAND_BACK }
+                ]
+            };
+            return ink_keymap_validate(scene, app) === INK_KEYMAP_OK;
+        }
+    },
+    {
+        name: "test_validate_allows_scene_to_reuse_app_gesture",
+        desc: "Cho phép Scene table dùng lại gesture đã có trong App table",
+        fn: () => {
+            const app = make_app();
+            const scene = { count: 1, entries: [{ gesture: { ...B_PRESS }, command: INTENT_GRADE_GOOD }] };
+            return ink_keymap_validate(scene, app) === INK_KEYMAP_OK;
+        }
+    },
+    {
+        name: "test_reset_restores_defaults",
+        desc: "Reset khôi phục bảng về bản sao mặc định, kiểm tra NULL",
+        fn: () => {
+            const defaults = make_app();
+            const table = make_app();
+            table.entries[0].command = INK_KEYMAP_COMMAND_BACK;
+            table.count = 2;
+            if (ink_keymap_reset(table, defaults) !== INK_KEYMAP_OK) return false;
+            if (table.count !== defaults.count) return false;
+            if (lookup_ok(null, table, B_PRESS) !== INK_KEYMAP_COMMAND_NEXT) return false;
+            if (ink_keymap_reset(null, defaults) !== INK_KEYMAP_ERROR_ARGUMENT) return false;
+            if (ink_keymap_reset(table, null) !== INK_KEYMAP_ERROR_ARGUMENT) return false;
+            return true;
+        }
+    },
+    {
+        name: "test_wait_mask_defaults_to_none",
+        desc: "Wait mask mặc định là WAIT_NONE cho cả 2 nút A và B",
+        fn: () => {
+            const app = make_app();
+            if (ink_keymap_wait_mask(null, app, INK_GESTURE_BUTTON_A) !== INK_GESTURE_WAIT_NONE) return false;
+            if (ink_keymap_wait_mask(null, app, INK_GESTURE_BUTTON_B) !== INK_GESTURE_WAIT_NONE) return false;
+            return true;
+        }
+    },
+    {
+        name: "test_wait_mask_double_only_on_that_button",
+        desc: "Cờ WAIT_DOUBLE chỉ bật trên nút có định nghĩa double press",
+        fn: () => {
+            const app = make_app();
+            app.entries[app.count++] = { gesture: { ...B_DOUBLE }, command: INK_KEYMAP_COMMAND_NEXT };
+            if (ink_keymap_wait_mask(null, app, INK_GESTURE_BUTTON_B) !== INK_GESTURE_WAIT_DOUBLE) return false;
+            if (ink_keymap_wait_mask(null, app, INK_GESTURE_BUTTON_A) !== INK_GESTURE_WAIT_NONE) return false;
+            return true;
+        }
+    },
+    {
+        name: "test_wait_mask_modifier_on_held_button",
+        desc: "Cờ WAIT_MODIFIER chỉ bật trên nút được giữ làm modifier",
+        fn: () => {
+            const app = make_app();
+            app.entries[app.count++] = { gesture: { ...A_THEN_B }, command: INTENT_GRADE_GOOD };
+            if (ink_keymap_wait_mask(null, app, INK_GESTURE_BUTTON_A) !== INK_GESTURE_WAIT_MODIFIER) return false;
+            if (ink_keymap_wait_mask(null, app, INK_GESTURE_BUTTON_B) !== INK_GESTURE_WAIT_NONE) return false;
+            return true;
+        }
+    },
+    {
+        name: "test_wait_mask_merges_scene_and_app",
+        desc: "Wait mask kết hợp cả các entry trong Scene và trong App",
+        fn: () => {
+            const app = make_app();
+            const scene = { count: 1, entries: [{ gesture: { ...B_DOUBLE }, command: INK_KEYMAP_COMMAND_NEXT }] };
+            app.entries[app.count++] = { gesture: { ...A_THEN_B }, command: INTENT_GRADE_GOOD };
+            if (ink_keymap_wait_mask(scene, app, INK_GESTURE_BUTTON_B) !== INK_GESTURE_WAIT_DOUBLE) return false;
+            if (ink_keymap_wait_mask(scene, app, INK_GESTURE_BUTTON_A) !== INK_GESTURE_WAIT_MODIFIER) return false;
+            return true;
+        }
+    },
+    {
+        name: "test_wait_mask_ignores_non_button_trigger",
+        desc: "Bỏ qua nút không hợp lệ hoặc nút kết hợp A+B (trả WAIT_NONE)",
+        fn: () => {
+            const app = make_app();
+            return ink_keymap_wait_mask(null, app, INK_GESTURE_BUTTON_AB) === INK_GESTURE_WAIT_NONE;
+        }
+    }
+];
+
+function runAllHostTests() {
+    const list = document.getElementById("testList");
+    list.innerHTML = "";
+    let passCount = 0;
+
+    testCases.forEach(tc => {
+        let ok = false;
+        try { ok = tc.fn(); } catch(e) { ok = false; }
+        if (ok) passCount++;
+
+        const div = document.createElement("div");
+        div.className = "test-item";
+        div.innerHTML = `
+            <div>
+                <span class="test-name">${tc.name}</span>
+                <div style="font-size:11px; color:var(--text-muted)">${tc.desc}</div>
+            </div>
+            <span class="test-status ${ok ? "pass" : "fail"}">${ok ? "PASS" : "FAIL"}</span>
+        `;
+        list.appendChild(div);
+    });
+
+    const badge = document.getElementById("testBadge");
+    const summary = document.getElementById("testSummaryText");
+    const allOk = passCount === testCases.length;
+    badge.className = `test-badge ${allOk ? "pass" : "fail"}`;
+    badge.textContent = allOk ? "PASS" : "FAIL";
+    summary.textContent = `${passCount} / ${testCases.length} tests passed`;
+}
+
+document.getElementById("btnRunTests").onclick = runAllHostTests;
+
+// Khởi tạo trạng thái ban đầu
+refreshAll();
+runLookup(B_PRESS);
+</script>
+</body>
+</html>
