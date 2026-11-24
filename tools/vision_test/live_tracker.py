@@ -19,6 +19,7 @@ Features:
 from __future__ import annotations
 
 import json
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -28,6 +29,14 @@ from urllib.parse import urlparse
 
 import cv2
 import numpy as np
+
+try:
+    from .capture import find_ffmpeg, get_available_devices, select_device
+except ImportError:
+    _THIS_DIR = str(Path(__file__).resolve().parent)
+    if _THIS_DIR not in sys.path:
+        sys.path.insert(0, _THIS_DIR)
+    from capture import find_ffmpeg, get_available_devices, select_device
 
 CONFIG_PATH = Path(__file__).resolve().parent / "config.json"
 
@@ -66,7 +75,7 @@ def apply_unsharp_mask(image: np.ndarray, strength: float = 1.4) -> np.ndarray:
 
 
 class CameraTracker:
-    def __init__(self, camera_index: int = 1, target_size: Tuple[int, int] = (1248, 720)):
+    def __init__(self, camera_index: int = 0, target_size: Tuple[int, int] = (1248, 720)):
         self.camera_index = camera_index
         self.target_size = target_size
         self.frame_width = 2560
@@ -108,8 +117,14 @@ class CameraTracker:
         self.latest_overlay_jpeg: Optional[bytes] = None
         self.latest_warped_jpeg: Optional[bytes] = None
 
-    def start(self) -> bool:
-        for idx in [self.camera_index, 0]:
+    def start(self, allow_fallback: bool = True) -> bool:
+        candidates = [self.camera_index]
+        if allow_fallback:
+            for fallback_idx in (0, 1):
+                if fallback_idx not in candidates:
+                    candidates.append(fallback_idx)
+
+        for idx in candidates:
             cap = cv2.VideoCapture(idx, cv2.CAP_DSHOW)
             cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*'MJPG'))
             cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.frame_width)
@@ -784,17 +799,56 @@ class LiveTrackerHandler(BaseHTTPRequestHandler):
             self.end_headers()
 
 
+def resolve_camera_index(
+    preferred_device: str, fallback: bool = True
+) -> Tuple[Optional[int], Optional[str], List[str]]:
+    """Resolve OpenCV DirectShow camera index by matching the device name."""
+    ffmpeg_path = find_ffmpeg()
+    if not ffmpeg_path:
+        return None, None, []
+
+    devices = get_available_devices(ffmpeg_path)
+    selected = select_device(devices, preferred_device, fallback=fallback)
+    if selected is None:
+        return None, None, devices
+
+    return devices.index(selected), selected, devices
+
+
 def main():
     import argparse
     parser = argparse.ArgumentParser(description="2K Live camera screen tracker with real-time web stream.")
     parser.add_argument("--port", type=int, default=5000, help="Web server port (default: 5000)")
-    parser.add_argument("--cam", type=int, default=1, help="Camera index (default: 1 for Iriun Webcam)")
+    parser.add_argument("--cam", type=int, default=None, help="Explicit camera index (overrides device name lookup)")
+    parser.add_argument("--device", type=str, default=None, help="Preferred DirectShow device name (default: config.json)")
     args = parser.parse_args()
 
-    TRACKER.camera_index = args.cam
-    print(f"[INFO] Initializing 2K Camera #{args.cam}...")
-    if not TRACKER.start():
-        print(f"[ERROR] Could not start camera on index {args.cam}.")
+    cfg = load_config()
+    allow_fallback = bool(cfg.get("fallback_to_any", True))
+
+    if args.cam is not None:
+        TRACKER.camera_index = args.cam
+        allow_fallback = False
+        print(f"[INFO] Initializing 2K Camera at explicit index #{args.cam}...")
+    else:
+        preferred = args.device or cfg.get("preferred_device", "Iriun Webcam")
+        idx, selected, devices = resolve_camera_index(preferred, fallback=allow_fallback)
+        if idx is not None and selected is not None:
+            TRACKER.camera_index = idx
+            if preferred.lower() not in selected.lower():
+                print(f"[WARN] Preferred device '{preferred}' not found. Available: {devices}")
+                print(f"[WARN] Falling back to camera #{idx}: '{selected}'")
+            else:
+                print(f"[INFO] Selected camera #{idx}: '{selected}'")
+        elif devices:
+            print(f"[ERROR] Preferred device '{preferred}' not found. Available: {devices}")
+            return 1
+        else:
+            TRACKER.camera_index = int(cfg.get("camera_index", 0))
+            print(f"[WARN] Could not list DirectShow devices via ffmpeg; trying camera #{TRACKER.camera_index}...")
+
+    if not TRACKER.start(allow_fallback=allow_fallback):
+        print(f"[ERROR] Could not start camera on index {TRACKER.camera_index}.")
         return 1
 
     server = ThreadingHTTPServer(("0.0.0.0", args.port), LiveTrackerHandler)
