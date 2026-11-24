@@ -5,37 +5,44 @@
 #include "ink_display_frame.h"
 #include "ink_platform.h"
 #include "ink_ui.h"
+#include "views/home_help_portrait_view.gen.h"
+#include "views/home_main_portrait_view.gen.h"
+#include <string.h>
 
 static const char *TAG = "ink_app_home";
 
-/* ---- Scenes ---- */
+/* ---- Scenes and commands ---- */
 
 enum : uint8_t {
-    HOME_SCENE_LIST = 0, /* root scene; state byte 0 = selected item */
+    HOME_SCENE_ROOM = 0, /* root scene; state bytes: ROOM_STATE_* */
+    HOME_SCENE_HELP,     /* popup over the room; state = copy of the room state */
     HOME_SCENE_COUNT,
 };
 
-/* ---- Layout ---- */
-/* Left and right edges of everything that changes on a cursor move sit on the 8 px grid (app-ui-guide.md). */
-
-#define TITLE_HEIGHT 24 /* black title bar, px */
-#define ROW_TOP      32 /* y of the first item row, px */
-#define ROW_HEIGHT   32 /* height of one item row, px */
-#define ARROW_X      8  /* left edge of the cursor arrow, px */
-#define ARROW_SIZE   16 /* arrow bitmap width and height, px */
-#define LABEL_X      32 /* left edge of an item label, px */
-
-/* 16 × 16 MASK1 arrow pointing right. */
-static const uint8_t s_arrow_data[32] = {
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x20, 0x00, 0x30, 0x00, 0x38, 0x00, 0x3C, 0xFF, 0xFE, 0xFF, 0xFF,
-    0xFF, 0xFF, 0xFF, 0xFE, 0x00, 0x3C, 0x00, 0x38, 0x00, 0x30, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00,
+enum : uint8_t {
+    ROOM_STATE_SELECTED = 0, /* selected item */
+    ROOM_STATE_NOTICE,       /* 1 = the bar shows "not available" in place of the button labels */
 };
 
-static const ink_ui_bitmap_t s_arrow = {
-    .width  = ARROW_SIZE,
-    .height = ARROW_SIZE,
-    .format = INK_UI_BITMAP_FORMAT_MASK1,
-    .data   = s_arrow_data,
+#define COMMAND_HELP INK_KEYMAP_COMMAND_APP_BASE
+
+/* A PRESS next, A DOUBLE_PRESS previous, B PRESS select, B HOLD back (closes help; ignored at the root of Home), A+B PRESS help.
+ * REVIEW(app_home): A+B PRESS for help is meant for every app; system does not reserve it yet. */
+static const ink_keymap_table_t s_app_table = {
+    .count = 5,
+    .entries =
+        {
+                  {.gesture = {INK_GESTURE_MODIFIER_NONE, INK_GESTURE_SOURCE_BUTTON, INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_PRESS},
+             .command = INK_KEYMAP_COMMAND_NEXT},
+                  {.gesture = {INK_GESTURE_MODIFIER_NONE, INK_GESTURE_SOURCE_BUTTON, INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_DOUBLE_PRESS},
+             .command = INK_KEYMAP_COMMAND_PREV},
+                  {.gesture = {INK_GESTURE_MODIFIER_NONE, INK_GESTURE_SOURCE_BUTTON, INK_GESTURE_BUTTON_B, INK_GESTURE_TYPE_PRESS},
+             .command = INK_KEYMAP_COMMAND_SELECT},
+                  {.gesture = {INK_GESTURE_MODIFIER_NONE, INK_GESTURE_SOURCE_BUTTON, INK_GESTURE_BUTTON_B, INK_GESTURE_TYPE_HOLD},
+             .command = INK_KEYMAP_COMMAND_BACK},
+                  {.gesture = {INK_GESTURE_MODIFIER_NONE, INK_GESTURE_SOURCE_BUTTON, INK_GESTURE_BUTTON_AB, INK_GESTURE_TYPE_PRESS},
+             .command = COMMAND_HELP},
+                  },
 };
 
 /* ---- Shared resources (created in start) ---- */
@@ -63,176 +70,239 @@ static void end_frame(ink_display_intent_t intent, uint8_t flags) {
     ink_ui_canvas_bind(&s_canvas, nullptr);
 }
 
-/* ---- Leaf functions ---- */
+/* ---- Items: the mascots of the room, then every app that has no mascot ---- */
 
-/* Number of list items: every app except Home, plus the sleep item at the end. */
+enum : uint8_t {
+    MASCOT_FLASHCARD = 0,
+    MASCOT_SETTINGS,
+    MASCOT_SLEEP,
+    MASCOT_COUNT,
+};
+
+/* Name of the app a mascot opens; the sleep mascot opens no app. */
+static const char *const s_mascot_names[MASCOT_COUNT] = {
+    [MASCOT_FLASHCARD] = "Flashcard",
+    [MASCOT_SETTINGS]  = "Settings",
+    [MASCOT_SLEEP]     = "Ngủ",
+};
+
+/* Index of the app named `name` in the app list, 0 (Home) when it is not built into the firmware. */
+static uint8_t app_index_of(const char *name) {
+    for (uint8_t i = 1; i < ink_system_app_count(); i++) {
+        if (strcmp(ink_system_app_at(i)->name, name) == 0) { return i; }
+    }
+    return 0;
+}
+
+static bool app_has_mascot(uint8_t app_index) {
+    for (uint8_t i = 0; i < MASCOT_COUNT; i++) {
+        if (strcmp(ink_system_app_at(app_index)->name, s_mascot_names[i]) == 0) { return true; }
+    }
+    return false;
+}
+
 static uint8_t item_count(void) {
-    return ink_system_app_count();
+    uint8_t count = MASCOT_COUNT;
+    for (uint8_t i = 1; i < ink_system_app_count(); i++) {
+        if (!app_has_mascot(i)) { count++; }
+    }
+    return count;
 }
 
-/* Text of an item: the name of app (index + 1), or the sleep item for the last item. */
-static const char *item_label(uint8_t index) {
-    const uint8_t count = item_count();
-    if (count == 0 || index >= count) { return ""; }
-    if (index == count - 1) { return "Ngủ"; }
-    const ink_system_app_t *app = ink_system_app_at(index + 1);
-    if (app == nullptr || app->name == nullptr) { return ""; }
-    return app->name;
+/* App opened by `item`, 0 = none (sleep, or an app that is not built into the firmware). */
+static uint8_t item_app(uint8_t item) {
+    if (item == MASCOT_SLEEP) { return 0; }
+    if (item < MASCOT_COUNT) { return app_index_of(s_mascot_names[item]); }
+    uint8_t position = MASCOT_COUNT;
+    for (uint8_t i = 1; i < ink_system_app_count(); i++) {
+        if (app_has_mascot(i)) { continue; }
+        if (position++ == item) { return i; }
+    }
+    return 0;
 }
 
-/* Cursor position after `step` (+1 or -1) from `index` among `count` items, wrapping at both ends. */
-static uint8_t cursor_step(uint8_t index, uint8_t count, int8_t step) {
-    if (count == 0) { return index; }
-    int16_t next = (int16_t)index + step;
-    next         = next % (int16_t)count;
-    if (next < 0) { next += count; }
-    return (uint8_t)next;
+static const char *item_name(uint8_t item) {
+    return item < MASCOT_COUNT ? s_mascot_names[item] : ink_system_app_at(item_app(item))->name;
 }
 
-/* Rectangle of item row `index` over the full canvas width: y = ROW_TOP + index * ROW_HEIGHT, height ROW_HEIGHT. */
-static ink_ui_rect_t item_row_rect(uint8_t index) {
-    return (ink_ui_rect_t){
-        .x      = 0,
-        .y      = (int16_t)(ROW_TOP + index * ROW_HEIGHT),
-        .width  = ink_ui_canvas_bounds(&s_canvas).width,
-        .height = ROW_HEIGHT,
-    };
+/* TODO(app_home): Flashcard shows the number of due cards once study exists. */
+static const char *item_status(uint8_t item) {
+    if (item == MASCOT_SLEEP) { return "Tắt màn, giữ chỗ đang xem"; }
+    return item_app(item) != 0 ? "Sẵn sàng" : "Chưa có app này";
 }
 
-/* Clear the canvas to white and draw the black title bar with "Home" centered in white (Unifont 16 px). */
-static void draw_background(void) {
-    const ink_ui_rect_t bounds = ink_ui_canvas_bounds(&s_canvas);
-    ink_ui_fill(&s_canvas, bounds, 0, INK_UI_PAINT_WHITE);
-    const ink_ui_rect_t bar = {
-        .x      = 0,
-        .y      = 0,
-        .width  = bounds.width,
-        .height = TITLE_HEIGHT,
-    };
-    ink_ui_fill(&s_canvas, bar, 0, INK_UI_PAINT_BLACK);
-    const ink_ui_text_style_t style = {
-        .font      = &ink_ui_font_unifont_vi_16,
-        .align     = INK_UI_ALIGN_CENTER,
-        .max_lines = 1,
-    };
-    const ink_ui_size_t size = ink_ui_text_measure(&s_canvas, "Home", bar.width, &style);
-    const ink_ui_rect_t area = ink_ui_rect_align(bar, size, INK_UI_ALIGN_CENTER, INK_UI_ALIGN_CENTER);
-    ink_ui_text_draw(&s_canvas, area, "Home", &style, INK_UI_PAINT_WHITE);
-}
+/* ---- Labels from the keymap table ---- */
 
-/* Draw the label of every item left-aligned at LABEL_X, vertically centered in its row, black Unifont 16 px. */
-static void draw_items(void) {
-    const ink_ui_text_style_t style = {
-        .font      = &ink_ui_font_unifont_vi_16,
-        .align     = INK_UI_ALIGN_START,
-        .max_lines = 1,
-    };
-    const uint8_t count = item_count();
-    for (uint8_t i = 0; i < count; i++) {
-        const ink_ui_rect_t row        = item_row_rect(i);
-        const ink_ui_rect_t label_rect = {
-            .x      = LABEL_X,
-            .y      = row.y,
-            .width  = (int16_t)(row.width - LABEL_X),
-            .height = row.height,
-        };
-        const char         *label = item_label(i);
-        const ink_ui_size_t size  = ink_ui_text_measure(&s_canvas, label, label_rect.width, &style);
-        const ink_ui_rect_t area  = ink_ui_rect_align(label_rect, size, INK_UI_ALIGN_START, INK_UI_ALIGN_CENTER);
-        ink_ui_text_draw(&s_canvas, area, label, &style, INK_UI_PAINT_BLACK);
+static const char *command_label(ink_keymap_command_t command) {
+    switch (command) {
+        case INK_KEYMAP_COMMAND_NEXT:
+            return "Tiếp";
+        case INK_KEYMAP_COMMAND_PREV:
+            return "Trước";
+        case INK_KEYMAP_COMMAND_SELECT:
+            return "Mở";
+        case INK_KEYMAP_COMMAND_BACK:
+            return "Đóng";
+        case COMMAND_HELP:
+            return "Trợ giúp";
+        default:
+            return "";
     }
 }
 
-/* Draw the arrow of item `index` at ARROW_X, vertically centered in its row (visible), or clear its 16 × 16 box to
- * white (not visible). Touches nothing outside that box. */
-static void draw_cursor(uint8_t index, bool visible) {
-    const ink_ui_rect_t row = item_row_rect(index);
-    const ink_ui_rect_t box = {
-        .x      = ARROW_X,
-        .y      = (int16_t)(row.y + (ROW_HEIGHT - ARROW_SIZE) / 2),
-        .width  = ARROW_SIZE,
-        .height = ARROW_SIZE,
-    };
-    if (visible) {
-        ink_ui_bitmap(&s_canvas, box.x, box.y, &s_arrow, INK_UI_PAINT_BLACK);
-    } else {
-        ink_ui_fill(&s_canvas, box, 0, INK_UI_PAINT_WHITE);
+static const char *press_label(ink_gesture_button_t button) {
+    const ink_gesture_t  gesture = {INK_GESTURE_MODIFIER_NONE, INK_GESTURE_SOURCE_BUTTON, button, INK_GESTURE_TYPE_PRESS};
+    ink_keymap_command_t command;
+    return ink_keymap_lookup(nullptr, &s_app_table, &gesture, &command) ? command_label(command) : "";
+}
+
+/* Short text of the gestures the Home table uses.
+ * EXTEND(app_home): add the other gestures when a user can remap the table in Settings. */
+static const char *gesture_label(const ink_gesture_t *gesture) {
+    if (gesture->button == INK_GESTURE_BUTTON_AB) { return "A+B"; }
+    const bool is_a = gesture->button == INK_GESTURE_BUTTON_A;
+    switch (gesture->type) {
+        case INK_GESTURE_TYPE_PRESS:
+            return is_a ? "A" : "B";
+        case INK_GESTURE_TYPE_DOUBLE_PRESS:
+            return is_a ? "A 2 lần" : "B 2 lần";
+        case INK_GESTURE_TYPE_HOLD:
+            return is_a ? "A giữ 2s" : "B giữ 2s";
+        default:
+            return "";
     }
 }
 
-/* ---- Item actions ---- */
+/* ---- Scene room ---- */
 
-/* Open the app of item `index`; the sleep item saves and goes to deep sleep. */
-static void activate_item(uint8_t index) {
-    if (index + 1 >= item_count()) {
+/* TODO(app_home): landscape view (home_main_landscape) once system knows the orientation.
+ * TODO(app_home): gesture sprites of the bar once system owns the bar; the view draws both buttons idle.
+ * PERF(app_home): every object of the room is its own bitmap; draw time is not measured. */
+static home_main_portrait_view_data_t room_data(const uint8_t *state) {
+    const uint8_t selected = state[ROOM_STATE_SELECTED];
+    const bool    notice   = state[ROOM_STATE_NOTICE] != 0;
+    return (home_main_portrait_view_data_t){
+        .show_flashcard_idle     = selected != MASCOT_FLASHCARD,
+        .show_flashcard_selected = selected == MASCOT_FLASHCARD,
+        .show_flashcard_marker   = selected == MASCOT_FLASHCARD,
+        .show_settings_idle      = selected != MASCOT_SETTINGS,
+        .show_settings_selected  = selected == MASCOT_SETTINGS,
+        .show_settings_marker    = selected == MASCOT_SETTINGS,
+        .show_sleep_idle         = selected != MASCOT_SLEEP,
+        .show_sleep_selected     = selected == MASCOT_SLEEP,
+        .show_sleep_marker       = selected == MASCOT_SLEEP,
+        .app_name                = item_name(selected),
+        .status                  = item_status(selected),
+        .show_hint               = !notice,
+        .label_a                 = press_label(INK_GESTURE_BUTTON_A),
+        .label_b                 = press_label(INK_GESTURE_BUTTON_B),
+        .show_notice             = notice,
+        .notice                  = "Chưa có app",
+        .show_hold               = false,
+        .hold_label              = "",
+    };
+}
+
+static void room_submit(const uint8_t *state, ink_display_intent_t intent) {
+    if (!begin_frame()) { return; }
+    const home_main_portrait_view_data_t data = room_data(state);
+    home_main_portrait_view_draw(&s_canvas, &data);
+    end_frame(intent, 0);
+}
+
+/* A fresh open starts from zeros. A restored selection is checked: the app list may be shorter after a firmware update. */
+static void room_enter(uint8_t *state, bool restored) {
+    (void)restored;
+    if (state[ROOM_STATE_SELECTED] >= item_count()) { state[ROOM_STATE_SELECTED] = MASCOT_FLASHCARD; }
+    state[ROOM_STATE_NOTICE] = 0;
+}
+
+/* Whole screen: intent PAGE, because the scene just opened or came back (help closed). */
+static void room_draw(const uint8_t *state) {
+    room_submit(state, INK_DISPLAY_INTENT_PAGE);
+}
+
+/* Move the selection, wrapping at both ends: intent TEXT, because the info text changes. */
+static void room_move(uint8_t *state, int8_t step) {
+    const uint8_t count        = item_count();
+    state[ROOM_STATE_SELECTED] = (uint8_t)((state[ROOM_STATE_SELECTED] + count + step) % count);
+    state[ROOM_STATE_NOTICE]   = 0;
+    room_submit(state, INK_DISPLAY_INTENT_TEXT);
+}
+
+static void room_activate(uint8_t *state) {
+    const uint8_t selected = state[ROOM_STATE_SELECTED];
+    if (selected == MASCOT_SLEEP) {
         ink_system_sleep();
         return;
     }
-    ESP_ERROR_CHECK_WITHOUT_ABORT(ink_system_open_app(index + 1));
+    const uint8_t app = item_app(selected);
+    if (app != 0) {
+        ESP_ERROR_CHECK_WITHOUT_ABORT(ink_system_open_app(app));
+        return;
+    }
+    state[ROOM_STATE_NOTICE] = 1;
+    room_submit(state, INK_DISPLAY_INTENT_TEXT);
 }
 
-/* ---- Scene list ---- */
-
-static void list_enter(uint8_t *state, bool restored) {
-    if (!restored) { state[0] = 0; }
-}
-
-/* Whole screen: intent PAGE, because the scene just opened or came back (BACK). */
-static void list_draw(const uint8_t *state) {
-    if (!begin_frame()) { return; }
-    draw_background();
-    draw_items();
-    draw_cursor(state[0], true);
-    end_frame(INK_DISPLAY_INTENT_PAGE, 0);
-}
-
-/* Move the cursor and redraw only the two arrows: intent UI, a small change. */
-static void list_move_cursor(uint8_t *state, int8_t step) {
-    const uint8_t previous = state[0];
-    state[0]               = cursor_step(previous, item_count(), step);
-    if (state[0] == previous || !begin_frame()) { return; }
-    draw_cursor(previous, false);
-    draw_cursor(state[0], true);
-    end_frame(INK_DISPLAY_INTENT_UI, 0);
-}
-
-static bool list_command(uint8_t *state, ink_keymap_command_t command) {
+static bool room_command(uint8_t *state, ink_keymap_command_t command) {
     switch (command) {
         case INK_KEYMAP_COMMAND_NEXT:
-            list_move_cursor(state, 1);
+            room_move(state, 1);
             return true;
         case INK_KEYMAP_COMMAND_PREV:
-            list_move_cursor(state, -1);
+            room_move(state, -1);
             return true;
         case INK_KEYMAP_COMMAND_SELECT:
-            activate_item(state[0]);
+            room_activate(state);
+            return true;
+        case COMMAND_HELP:
+            ESP_ERROR_CHECK_WITHOUT_ABORT(ink_system_scene_push(HOME_SCENE_HELP, state));
             return true;
         default:
             return false; /* BACK at the root of Home is ignored by system */
     }
 }
 
+/* ---- Scene help ---- */
+
+static void help_enter(uint8_t *state, bool restored) {
+    room_enter(state, restored);
+}
+
+/* Popup over the room. After wake the frame holds the background frame, so the room is drawn first. */
+static void help_draw(const uint8_t *state) {
+    if (!begin_frame()) { return; }
+    const home_main_portrait_view_data_t room = room_data(state);
+    home_main_portrait_view_draw(&s_canvas, &room);
+
+    home_help_portrait_view_data_t data = {.title = "Trợ giúp"};
+    for (uint8_t i = 0; i < s_app_table.count && data.commands_count < HOME_HELP_PORTRAIT_VIEW_COMMANDS_MAX - 1; i++) {
+        const ink_keymap_entry_t *entry      = &s_app_table.entries[i];
+        data.commands[data.commands_count++] = (home_help_portrait_view_commands_row_t){
+            .gesture = gesture_label(&entry->gesture),
+            .command = command_label(entry->command),
+        };
+    }
+    /* HOLD_AB_LONG belongs to system, so it is not in the app table. */
+    data.commands[data.commands_count++] = (home_help_portrait_view_commands_row_t){.gesture = "A+B 30s", .command = "Ngủ"};
+    home_help_portrait_view_draw_help(&s_canvas, &data);
+    end_frame(INK_DISPLAY_INTENT_UI, INK_DISPLAY_FLAG_REDRAW_WINDOW);
+}
+
+/* A+B closes the popup; BACK is left to system, which pops the scene. */
+static bool help_command(uint8_t *state, ink_keymap_command_t command) {
+    (void)state;
+    if (command == COMMAND_HELP) { ESP_ERROR_CHECK_WITHOUT_ABORT(ink_system_scene_pop()); }
+    return command != INK_KEYMAP_COMMAND_BACK;
+}
+
 static const ink_system_scene_t s_scenes[HOME_SCENE_COUNT] = {
-    [HOME_SCENE_LIST] = {.enter = list_enter, .command = list_command, .draw = list_draw, .keymap = nullptr},
+    [HOME_SCENE_ROOM] = {.enter = room_enter, .command = room_command, .draw = room_draw, .keymap = nullptr},
+    [HOME_SCENE_HELP] = {.enter = help_enter, .command = help_command, .draw = help_draw, .keymap = nullptr},
 };
 
 /* ---- App ---- */
-
-/* A PRESS next, A DOUBLE_PRESS previous, B PRESS select, B HOLD back (ignored at the root of Home, but the table must reach BACK). */
-static const ink_keymap_table_t s_app_table = {
-    .count = 4,
-    .entries =
-        {
-                  {.gesture = {INK_GESTURE_MODIFIER_NONE, INK_GESTURE_SOURCE_BUTTON, INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_PRESS},
-             .command = INK_KEYMAP_COMMAND_NEXT},
-                  {.gesture = {INK_GESTURE_MODIFIER_NONE, INK_GESTURE_SOURCE_BUTTON, INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_DOUBLE_PRESS},
-             .command = INK_KEYMAP_COMMAND_PREV},
-                  {.gesture = {INK_GESTURE_MODIFIER_NONE, INK_GESTURE_SOURCE_BUTTON, INK_GESTURE_BUTTON_B, INK_GESTURE_TYPE_PRESS},
-             .command = INK_KEYMAP_COMMAND_SELECT},
-                  {.gesture = {INK_GESTURE_MODIFIER_NONE, INK_GESTURE_SOURCE_BUTTON, INK_GESTURE_BUTTON_B, INK_GESTURE_TYPE_HOLD},
-             .command = INK_KEYMAP_COMMAND_BACK},
-                  },
-};
 
 /* Create the canvas the scene draws with; runs on the main task, after the display started. */
 static esp_err_t home_start(const uint8_t *snapshot, size_t length) {

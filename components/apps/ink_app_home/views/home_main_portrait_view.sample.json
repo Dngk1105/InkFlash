@@ -1,0 +1,20 @@
+{
+  "show_flashcard_idle": false,
+  "show_flashcard_selected": true,
+  "show_flashcard_marker": true,
+  "show_settings_idle": true,
+  "show_settings_selected": true,
+  "show_settings_marker": false,
+  "show_sleep_idle": true,
+  "show_sleep_selected": false,
+  "show_sleep_marker": false,
+  "app_name": "Flashcard",
+  "status": "12 thẻ cần ôn",
+  "show_hint": true,
+  "label_a": "Tiếp",
+  "label_b": "Mở",
+  "show_notice": false,
+  "notice": "Thông báo",
+  "show_hold": false,
+  "hold_label": "Thả: Lùi"
+}

@@ -12,7 +12,9 @@ màn Mặt trước của thẻ #42.
 
 ### Home
 
-Máy boot vào Home. Home là app như mọi app: liệt kê các app trong danh sách app và mục Ngủ.
+Máy boot vào Home. Home là app như mọi app. Màn Home là một room:
+mỗi mascot là một app, mascot ngủ là mục Ngủ. App không có mascot đứng sau các mascot trong thứ tự chọn. Mascot có app
+chưa biên dịch vào firmware thì chọn chỉ hiện thông báo. `PRESS` A+B trong Home mở bảng trợ giúp dựng từ app table.
 
 | Tình huống | Kết quả |
 |---|---|

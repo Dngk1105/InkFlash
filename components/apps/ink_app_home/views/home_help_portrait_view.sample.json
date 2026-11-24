@@ -1,0 +1,47 @@
+{
+  "show_flashcard_idle": true,
+  "show_flashcard_selected": true,
+  "show_flashcard_marker": true,
+  "show_settings_idle": true,
+  "show_settings_selected": true,
+  "show_settings_marker": true,
+  "show_sleep_idle": true,
+  "show_sleep_selected": false,
+  "show_sleep_marker": false,
+  "app_name": "Flashcard",
+  "status": "12 thẻ cần ôn",
+  "show_hint": true,
+  "label_a": "Tiếp",
+  "label_b": "Mở",
+  "show_notice": false,
+  "notice": "Thông báo",
+  "show_hold": false,
+  "hold_label": "Thả: Lùi",
+  "title": "Trợ giúp",
+  "commands": [
+    {
+      "gesture": "A",
+      "command": "Tiếp"
+    },
+    {
+      "gesture": "B",
+      "command": "Mở"
+    },
+    {
+      "gesture": "B giữ 0,6s",
+      "command": "Lùi"
+    },
+    {
+      "gesture": "A+B",
+      "command": "Đóng trợ giúp"
+    },
+    {
+      "gesture": "A+B 2s",
+      "command": "Về Home"
+    },
+    {
+      "gesture": "A+B 30s",
+      "command": "Tắt nguồn"
+    }
+  ]
+}
