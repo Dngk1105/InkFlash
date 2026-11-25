@@ -99,6 +99,18 @@ int8_t ink_frame_slots_acquired(const ink_frame_slots_state_t *state);
 [[nodiscard]] ink_frame_slots_error_t ink_frame_slots_submit(ink_frame_slots_state_t *state);
 
 /**
+ * @brief Free the acquired frame without submitting it.
+ *
+ * Its image is lost. If it was the latest frame (taken back from pending), the taken frame becomes the latest, else
+ * the shown frame; the caller must draw again what the lost frame held.
+ * @par Called from
+ * Main task.
+ * @retval INK_FRAME_SLOTS_ERROR_ARGUMENT state is NULL.
+ * @retval INK_FRAME_SLOTS_ERROR_STATE no frame is acquired.
+ */
+[[nodiscard]] ink_frame_slots_error_t ink_frame_slots_cancel(ink_frame_slots_state_t *state);
+
+/**
  * @brief Take the pending frame to draw it.
  * @par Called from
  * Display task.

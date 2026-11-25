@@ -136,6 +136,11 @@ terms:
     meaning: 'main task đưa frame đã vẽ vào pending, không chờ.'
     avoid: [giao khung]
     symbols: [ink_frame_slots_submit, ink_display_submit]
+  - id: cancel
+    term: cancel
+    meaning: 'main task trả frame đã acquire mà không submit; ảnh trong frame đó bỏ.'
+    avoid: []
+    symbols: [ink_frame_slots_cancel, ink_display_cancel]
   - id: pending
     term: pending
     meaning: 'frame đã submit, display task chưa take. Tối đa 1; submit đè thì frame cũ bị drop.'

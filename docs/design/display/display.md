@@ -71,7 +71,7 @@ Header chia theo người dùng:
 
 | Header | Dành cho | Có gì |
 |---|---|---|
-| `ink_display_frame.h` | App và mọi code vẽ | Frame info, acquire, submit, flag |
+| `ink_display_frame.h` | App và mọi code vẽ | Frame info, acquire, submit, cancel, flag |
 | `ink_display.h` | `system`, Settings, firmware bench | Khởi động display, options, report; kèm mọi thứ của header trên |
 
 ## Chuyển frame giữa main task và display task
@@ -91,7 +91,9 @@ Có 3 frame trong RAM nội. Mỗi frame luôn có đúng một owner:
   và shown frame cũ được free.
 - Display task đang giữ hai frame mà main task acquire: main task lấy lại frame pending; frame đó tính là drop.
 - Submit khi đã có frame pending: frame pending cũ bị drop và được đếm. Intent và flag đi theo frame mới.
-- Acquire lần hai khi frame đã acquire chưa submit là lỗi của caller.
+- Acquire lần hai khi frame đã acquire chưa submit là lỗi của caller. Không submit nữa thì cancel: frame về free, ảnh
+  trong đó bỏ. Nếu đó là frame pending vừa lấy lại, lần acquire sau chép từ frame display task đang vẽ, không có thì từ
+  frame đang hiện; app phải vẽ lại.
 
 Việc đổi owner nằm trong khối C thuần `frame_slots`, có host test. Khối này chỉ giữ owner của từng frame, không giữ
 bộ nhớ ảnh. Display gọi nó trong lock, rồi chép ảnh vào frame vừa acquire ở ngoài lock. Đọc ngoài lock vẫn an toàn,

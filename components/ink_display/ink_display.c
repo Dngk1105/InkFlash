@@ -238,6 +238,19 @@ esp_err_t ink_display_submit(uint8_t *buffer, uint32_t input_ms, ink_display_int
     return ESP_OK;
 }
 
+esp_err_t ink_display_cancel(uint8_t *buffer) {
+    if (s_task == nullptr) { return ESP_ERR_INVALID_STATE; }
+    lock();
+    const int8_t acquired = ink_frame_slots_acquired(&s_slots);
+    unlock();
+    if (acquired == INK_FRAME_SLOTS_NONE) { return ESP_ERR_INVALID_STATE; }
+    if (buffer != s_frames[acquired].buffer) { return ESP_ERR_INVALID_ARG; }
+    lock();
+    const ink_frame_slots_error_t error = ink_frame_slots_cancel(&s_slots);
+    unlock();
+    return error == INK_FRAME_SLOTS_OK ? ESP_OK : ESP_ERR_INVALID_STATE;
+}
+
 bool ink_display_has_pending(void) {
     if (s_task == nullptr) { return false; }
     lock();

@@ -94,6 +94,26 @@ ink_frame_slots_error_t ink_frame_slots_submit(ink_frame_slots_state_t *state) {
     return INK_FRAME_SLOTS_OK;
 }
 
+/* Newest submitted image still intact: the frame being drawn, else the shown frame, else none. */
+static int8_t newest_intact(const ink_frame_slots_state_t *state) {
+    for (int8_t i = 0; i < INK_FRAME_SLOTS_COUNT; i++) {
+        if (state->priv.owner[i] == OWNER_DISPLAY && i != state->priv.shown) { return i; }
+    }
+    return state->priv.shown;
+}
+
+ink_frame_slots_error_t ink_frame_slots_cancel(ink_frame_slots_state_t *state) {
+    if (state == nullptr) { return INK_FRAME_SLOTS_ERROR_ARGUMENT; }
+    const int8_t frame = state->priv.acquired;
+    if (frame == INK_FRAME_SLOTS_NONE) { return INK_FRAME_SLOTS_ERROR_STATE; }
+
+    state->priv.owner[frame] = OWNER_FREE;
+    state->priv.acquired     = INK_FRAME_SLOTS_NONE;
+    /* The caller may have drawn over it, so a later acquire must not start from its image. */
+    if (state->priv.latest == frame) { state->priv.latest = newest_intact(state); }
+    return INK_FRAME_SLOTS_OK;
+}
+
 /* ---- Display task ---- */
 
 int8_t ink_frame_slots_take(ink_frame_slots_state_t *state) {

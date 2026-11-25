@@ -51,6 +51,17 @@ uint8_t *ink_display_acquire(void);
  */
 esp_err_t ink_display_submit(uint8_t *frame, uint32_t input_ms, ink_display_intent_t intent, uint8_t flags);
 
+/**
+ * @brief Give back the acquired frame without submitting it; nothing is drawn.
+ *
+ * Its image is lost. If acquire took back a pending frame, that image is lost too: draw it again.
+ * @par Called from
+ * Main task.
+ * @retval ESP_ERR_INVALID_STATE not started, or no frame acquired.
+ * @retval ESP_ERR_INVALID_ARG `frame` is not the acquired frame.
+ */
+esp_err_t ink_display_cancel(uint8_t *frame);
+
 #ifdef __cplusplus
 }
 #endif

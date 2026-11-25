@@ -79,7 +79,7 @@ gọi `draw` của `FRONT` với state `card=42`.
 
 Scene là người vẽ. `system` không đưa canvas cho scene.
 
-1. Scene acquire frame và bind canvas vào frame đó (ở tầng C++23 dùng RAII `FrameLease` và `CanvasScope` trên stack; ra khỏi scope mà chưa submit thì tự trả frame).
+1. Scene acquire frame và bind canvas vào frame đó (ở tầng C++23 dùng RAII `FrameLease` và `CanvasScope` trên stack; ra khỏi scope mà chưa submit thì tự cancel frame).
 2. Scene vẽ bằng `ui` hoặc gọi hàm C `<view>_draw()` từ `.gen.h` (có `extern "C"` guard).
 3. Scene submit với intent và flag nó chọn. Một thay đổi có thể submit hai frame: `UI` rồi `TEXT`.
 4. Scene vẽ frame thứ hai sau khi `system` chuyển report của frame thứ nhất tới (report đi qua main queue).

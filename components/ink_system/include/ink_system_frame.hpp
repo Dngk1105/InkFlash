@@ -3,7 +3,7 @@
 
 /*
  * RAII lease over one acquired frame and its bound canvas. Acquires on construction, binds the canvas when acquired,
- * unbinds automatically on scope exit if not already submitted. Main task only.
+ * unbinds and gives the frame back on scope exit if it was not submitted. Main task only.
  */
 extern "C" {
 #include "esp_err.h"
@@ -15,7 +15,7 @@ extern "C" {
 
 namespace ink {
 
-/** Scoped frame lease binding `canvas` on construction and unbinding on destruction. */
+/** Scoped frame lease binding `canvas` on construction; destruction unbinds it and cancels an unsubmitted frame. */
 class FrameLease {
   public:
     /**
@@ -31,12 +31,14 @@ class FrameLease {
     FrameLease &operator=(const FrameLease &) = delete;
 
     /**
-     * @brief Unbind `canvas` if a frame is still bound.
+     * @brief Unbind `canvas` and cancel the frame if it was not submitted.
      * @par Called from
      * Main task.
      */
     ~FrameLease() {
-        if (frame_ != nullptr) { ink_ui_canvas_bind(canvas_, nullptr); }
+        if (frame_ == nullptr) { return; }
+        ink_ui_canvas_bind(canvas_, nullptr);
+        ESP_ERROR_CHECK_WITHOUT_ABORT(ink_display_cancel(frame_));
     }
 
     /** @brief True when a frame was acquired. */
@@ -45,7 +47,7 @@ class FrameLease {
     }
 
     /**
-     * @brief Unbind `canvas` and submit the acquired frame.
+     * @brief Unbind `canvas` and submit the acquired frame. If submit fails, the destructor cancels the frame.
      * @par Called from
      * Main task.
      * @retval ESP_ERR_INVALID_STATE no frame acquired or already submitted.
@@ -53,10 +55,10 @@ class FrameLease {
      */
     [[nodiscard]] esp_err_t submit(uint32_t input_ms, ink_display_intent_t intent, uint8_t flags = 0) noexcept {
         if (frame_ == nullptr) { return ESP_ERR_INVALID_STATE; }
-        uint8_t *buffer = frame_;
-        frame_          = nullptr;
         ink_ui_canvas_bind(canvas_, nullptr);
-        return ink_display_submit(buffer, input_ms, intent, flags);
+        const esp_err_t error = ink_display_submit(frame_, input_ms, intent, flags);
+        if (error == ESP_OK) { frame_ = nullptr; }
+        return error;
     }
 
   private:
