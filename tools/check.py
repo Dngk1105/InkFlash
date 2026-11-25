@@ -14,8 +14,8 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCAN_DIRS = ["main", "components", "templates", "cmake", "tools", "test/host"]
 SKIP_DIRS = {"build", "managed_components", ".git", "__pycache__"}
-CODE_EXT = (".c", ".h")
-DESIGN_EXT = (".c", ".h", ".cmake", ".py")
+CODE_EXT = (".c", ".cpp", ".h", ".hpp")
+DESIGN_EXT = (".c", ".cpp", ".h", ".hpp", ".cmake", ".py")
 # "Design:" là mẫu mới (comment tiếng Anh); "Thiết kế:" còn ở các khối chưa chuyển.
 DESIGN_RE = re.compile(r"(?:Design|Thiết kế): (docs/[\w/.-]+\.md)")
 
@@ -40,6 +40,24 @@ C_STD_HEADERS = {
     "assert.h", "ctype.h", "errno.h", "float.h", "inttypes.h", "limits.h", "math.h", "stdalign.h", "stdarg.h",
     "stdatomic.h", "stdbool.h", "stddef.h", "stdint.h", "stdio.h", "stdlib.h", "string.h", "time.h",
 }
+
+CPP_STD_HEADERS = C_STD_HEADERS | {
+    "cassert", "cctype", "cerrno", "cfloat", "cinttypes", "climits", "cmath", "cstdarg", "cstddef", "cstdint",
+    "cstdio", "cstdlib", "cstring", "ctime",
+    "array", "optional", "span", "string_view", "type_traits", "utility", "algorithm", "bit", "limits", "variant",
+    "concepts", "compare", "tuple", "numeric", "iterator", "initializer_list",
+}
+
+BANNED_CPP_HEAP_HEADERS = {
+    "vector", "string", "map", "unordered_map", "set", "unordered_set", "list", "deque", "memory",
+    "iostream", "stdexcept", "sstream",
+}
+
+HEAP_ALLOC_RES = (
+    (re.compile(r"\b(malloc|calloc|realloc|free)\s*\("), "malloc/calloc/realloc/free"),
+    (re.compile(r"\bnew(?:\s|\(|\[)"), "new"),
+    (re.compile(r"\bdelete(?:\s+[^\s;]|(?:\s*\[))"), "delete"),
+)
 
 TEMPLATE_HINT = {
     "core": "templates/components/ink_example",
@@ -159,17 +177,18 @@ def check_component(comp):
 
     if not name.startswith("ink_"):
         err(comp, 0, f"tên component phải có tiền tố ink_ (mẫu: {hint})")
-    header = os.path.join(comp, "include", name + ".h")
-    if not os.path.isfile(header):
-        err(comp, 0, f"thiếu header công khai include/{name}.h (mẫu: {hint})")
-    if is_core and not any(f.endswith(".c") for f in os.listdir(os.path.join(comp, "test"))
-                           if os.path.isdir(os.path.join(comp, "test"))):
-        err(comp, 0, f"khối C thuần phải có host test trong test/*.c (mẫu: {TEMPLATE_HINT['core']}/test)")
+    has_h = os.path.isfile(os.path.join(comp, "include", name + ".h"))
+    has_hpp = os.path.isfile(os.path.join(comp, "include", name + ".hpp"))
+    if not has_h and not has_hpp:
+        err(comp, 0, f"thiếu header công khai include/{name}.h hoặc .hpp (mẫu: {hint})")
+    test_dir = os.path.join(comp, "test")
+    if is_core and not (os.path.isdir(test_dir) and any(f.endswith((".c", ".cpp")) for f in os.listdir(test_dir))):
+        err(comp, 0, f"khối core phải có host test trong test/*.c hoặc test/*.cpp (mẫu: {TEMPLATE_HINT['core']}/test)")
 
     inc_dir = os.path.join(comp, "include")
     if os.path.isdir(inc_dir):
         for fname in os.listdir(inc_dir):
-            if fname.endswith(".h"):
+            if fname.endswith((".h", ".hpp")):
                 check_public_names(os.path.join(inc_dir, fname), name, hint)
 
     if is_core:
@@ -181,10 +200,12 @@ def check_component(comp):
 
 def check_public_names(path, comp, hint):
     base = os.path.basename(path)
+    is_cpp = base.endswith(".hpp")
+    types_suffix = "_types.hpp" if is_cpp else "_types.h"
     # Header chỉ có kiểu dùng chung giữa nhiều tầng: <tiền tố>_types.h, tiền tố là phần đầu tên component
     # (ink_display_types.h trong ink_display_policy). Tên bên trong theo tiền tố đó (docs/design/code-structure.md).
-    if base.endswith("_types.h") and comp.startswith(base[: -len("_types.h")]):
-        comp = base[: -len("_types.h")]
+    if base.endswith(types_suffix) and comp.startswith(base[: -len(types_suffix)]):
+        comp = base[: -len(types_suffix)]
     elif not base.startswith(comp):
         err(path, 0, f"tên header phải bắt đầu bằng {comp} (mẫu: {hint})")
     code = strip_comments(read(path))
@@ -192,30 +213,58 @@ def check_public_names(path, comp, hint):
     for lineno, line in enumerate(code.splitlines(), 1):
         if line[:1].isspace():
             continue
-        m = re.match(r"[A-Za-z_][\w\s\*]*?\b(\w+)\s*\(", line)
-        if m and not line.startswith(("#", "typedef")) and not m.group(1).startswith(comp + "_"):
-            err(path, lineno, f"hàm public '{m.group(1)}' phải bắt đầu bằng {comp}_ (mẫu: {hint})")
-        t = re.match(r"}\s*(\w+)\s*;", line)
-        if t and not (t.group(1).startswith(comp + "_") and t.group(1).endswith("_t")):
-            err(path, lineno, f"kiểu '{t.group(1)}' phải có dạng {comp}_<tên>_t (mẫu: {hint})")
+        if not is_cpp:
+            m = re.match(r"[A-Za-z_][\w\s\*]*?\b(\w+)\s*\(", line)
+            if m and not line.startswith(("#", "typedef")) and not m.group(1).startswith(comp + "_"):
+                err(path, lineno, f"hàm public '{m.group(1)}' phải bắt đầu bằng {comp}_ (mẫu: {hint})")
+            t = re.match(r"}\s*(\w+)\s*;", line)
+            if t and not (t.group(1).startswith(comp + "_") and t.group(1).endswith("_t")):
+                err(path, lineno, f"kiểu '{t.group(1)}' phải có dạng {comp}_<tên>_t (mẫu: {hint})")
         d = re.match(r"#\s*define\s+(\w+)", line)
         if d and not d.group(1).startswith(upper + "_"):
             err(path, lineno, f"macro '{d.group(1)}' phải bắt đầu bằng {upper}_ (mẫu: {hint})")
-    for lineno, line in enumerate(code.splitlines(), 1):
-        for value in re.findall(r"^\s+([A-Z][A-Z0-9_]+)\s*(?:=[^,]*)?,", line):
-            if not value.startswith(upper + "_"):
-                err(path, lineno, f"giá trị enum '{value}' phải bắt đầu bằng {upper}_ (mẫu: {hint})")
+    if not is_cpp:
+        for lineno, line in enumerate(code.splitlines(), 1):
+            for value in re.findall(r"^\s+([A-Z][A-Z0-9_]+)\s*(?:=[^,]*)?,", line):
+                if not value.startswith(upper + "_"):
+                    err(path, lineno, f"giá trị enum '{value}' phải bắt đầu bằng {upper}_ (mẫu: {hint})")
 
 
 def check_core_includes(path, hint):
+    is_cpp = path.endswith((".cpp", ".hpp"))
+    allowed = CPP_STD_HEADERS if is_cpp else C_STD_HEADERS
     for lineno, line in enumerate(read(path).splitlines(), 1):
         m = re.match(r'\s*#\s*include\s*[<"]([^>"]+)[>"]', line)
         if not m:
             continue
         inc = m.group(1)
-        if inc in C_STD_HEADERS or inc.startswith("ink_") or inc == "unity.h":
+        if inc in allowed or inc.startswith("ink_") or inc == "unity.h":
             continue
-        err(path, lineno, f"khối C thuần không được include '{inc}' (chỉ thư viện C chuẩn và khối ink_*; mẫu: {hint})")
+        if is_cpp and inc in BANNED_CPP_HEAP_HEADERS:
+            err(path, lineno, f"cấm include STL cấp phát heap '<{inc}>' trong core/ (dùng std::array, std::span, std::string_view...)")
+        else:
+            err(path, lineno, f"khối core không được include '{inc}' (chỉ thư viện chuẩn không heap và khối ink_*; mẫu: {hint})")
+
+
+def check_no_heap(path, text, core_dirs):
+    """Ban dynamic allocation and heap-allocating STL headers in core/ and apps/ C++20 files."""
+    if not path.endswith((".cpp", ".hpp")):
+        return
+    rel = "/" + os.path.relpath(path, ROOT).replace(os.sep, "/")
+    in_core = "/core/" in rel or any(os.path.normpath(path).startswith(d + os.sep) for d in core_dirs)
+    in_app = "/apps/" in rel or "/ink_app_" in rel
+    if not (in_core or in_app):
+        return
+    code = strip_comments(text)
+    for lineno, line in enumerate(code.splitlines(), 1):
+        if in_app:
+            inc = re.match(r'\s*#\s*include\s*[<"]([^>"]+)[>"]', line)
+            if inc and inc.group(1) in BANNED_CPP_HEAP_HEADERS:
+                err(path, lineno, f"cấm include STL cấp phát heap '<{inc.group(1)}>' trong apps/ (0 heap allocation sau boot)")
+        cleaned = re.sub(r'"(?:\\.|[^"\\])*"', '""', line)
+        for rx, label in HEAP_ALLOC_RES:
+            if rx.search(cleaned):
+                err(path, lineno, f"cấm cấp phát heap ({label}) trong core/ và apps/ (0 heap allocation sau boot)")
 
 
 def find_clang_format():
@@ -260,7 +309,7 @@ def main():
                  if "ink_core_component(" in read(os.path.join(c, "CMakeLists.txt"))]
     code_files = []
     for path in walk_files():
-        text = read(path) if path.endswith((".c", ".h", ".cmake", ".py", ".txt")) else ""
+        text = read(path) if path.endswith((".c", ".cpp", ".h", ".hpp", ".cmake", ".py", ".txt")) else ""
         check_design_line(path, text)
         if path.endswith(CODE_EXT):
             code_files.append(path)
@@ -268,6 +317,7 @@ def main():
             check_board_if(path, text)
             check_priv(path, text, core_dirs)
             check_view(path, text)
+            check_no_heap(path, text, core_dirs)
     for comp in component_dirs():
         check_component(comp)
     check_format(code_files)
@@ -277,7 +327,7 @@ def main():
         print("\n".join(errors))
         print(f"\n{len(errors)} lỗi. Viết lại code cho khớp template và docs.")
         sys.exit(1)
-    print(f"OK: {len(code_files)} file C, không có lỗi.")
+    print(f"OK: {len(code_files)} file C/C++, không có lỗi.")
 
 
 if __name__ == "__main__":

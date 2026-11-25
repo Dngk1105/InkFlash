@@ -1,4 +1,4 @@
-/* Generated from Figma: SU7kpiOJEQ2DaBnUmDPBff node 100:16 (version 2425542897399335493); hash: sha256:171ad576d9dcfa73 */
+/* Generated from Figma: SU7kpiOJEQ2DaBnUmDPBff node 100:16 (version 2425542897399335493); hash: sha256:0fabb260a3c8b4d7 */
 /* Design: docs/design/figma-to-code.md */
 #pragma once
 
@@ -31,6 +31,10 @@ typedef struct {
     const char *hold_label;              /**< {hold_label} */
 } home_main_portrait_view_data_t;
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /** @brief Draw the whole screen. */
 void home_main_portrait_view_draw(ink_ui_canvas_t *canvas, const home_main_portrait_view_data_t *data);
 
@@ -42,3 +46,7 @@ void home_main_portrait_view_draw_info(ink_ui_canvas_t *canvas, const home_main_
 
 /** @brief Draw part:bar only (its own background included). */
 void home_main_portrait_view_draw_bar(ink_ui_canvas_t *canvas, const home_main_portrait_view_data_t *data);
+
+#ifdef __cplusplus
+}
+#endif

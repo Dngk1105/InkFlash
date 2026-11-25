@@ -1,4 +1,4 @@
-/* Generated from Figma: SU7kpiOJEQ2DaBnUmDPBff node 109:202 (version 2425542897399335493); hash: sha256:5c99d8b606b2b311 */
+/* Generated from Figma: SU7kpiOJEQ2DaBnUmDPBff node 109:202 (version 2425542897399335493); hash: sha256:6785a956141a883c */
 /* Design: docs/design/figma-to-code.md */
 #pragma once
 
@@ -41,6 +41,10 @@ typedef struct {
     uint8_t                                commands_count;                                 /**< rows used in `commands` */
 } home_help_portrait_view_data_t;
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /** @brief Draw the whole screen. */
 void home_help_portrait_view_draw(ink_ui_canvas_t *canvas, const home_help_portrait_view_data_t *data);
 
@@ -55,3 +59,7 @@ void home_help_portrait_view_draw_bar(ink_ui_canvas_t *canvas, const home_help_p
 
 /** @brief Draw part:help only (its own background included). */
 void home_help_portrait_view_draw_help(ink_ui_canvas_t *canvas, const home_help_portrait_view_data_t *data);
+
+#ifdef __cplusplus
+}
+#endif

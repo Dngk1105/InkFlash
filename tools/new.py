@@ -3,8 +3,9 @@
 
     python tools/new.py <loại> <tên> --design docs/design/<file>.md
 
-Loại: core (khối C thuần), shell (khối vỏ có task), driver (driver chip), app (app của máy).
+Loại: core (khối C thuần), core_cpp (khối C++20 thuần), shell (khối vỏ có task), driver (driver chip), app (app C), app_cpp (app C++20).
 Ví dụ: python tools/new.py core gesture --design docs/design/input/input.md
+       python tools/new.py core_cpp study --design docs/design/study/study.md
        python tools/new.py app home --design docs/design/app-framework.md
 """
 import argparse
@@ -18,14 +19,16 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # loại -> (thư mục template, token tên trong template, thư mục đích, tiền tố tên component)
 KINDS = {
     "core": ("templates/components/ink_example", "ink_example", "components/core", "ink_"),
+    "core_cpp": ("templates/components/ink_cpp_example", "ink_cpp_example", "components/core", "ink_"),
     "shell": ("templates/components/ink_example_shell", "ink_example_shell", "components", "ink_"),
     "driver": ("templates/components/ink_drv_example", "ink_drv_example", "components/drivers", "ink_drv_"),
     "app": ("templates/components/ink_app_example", "ink_app_example", "components/apps", "ink_app_"),
+    "app_cpp": ("templates/components/ink_app_cpp_example", "ink_app_cpp_example", "components/apps", "ink_app_"),
 }
 
-TEXT_EXT = (".c", ".h", ".txt", ".cmake", ".json")
+TEXT_EXT = (".c", ".cpp", ".h", ".hpp", ".txt", ".cmake", ".json")
 # Extra tokens renamed per kind: the sample view of the app template (docs/design/figma-to-code.md).
-EXTRA_TOKENS = {"app": ("example_view", "{name}_view")}
+EXTRA_TOKENS = {"app": ("example_view", "{name}_view"), "app_cpp": ("example_view", "{name}_view")}
 DESIGN_RE = re.compile(r"(?:Design|Thiết kế): docs/[\w/.-]+\.md")
 CMAKE_INCLUDE_RE = re.compile(r"include\(\$\{CMAKE_CURRENT_LIST_DIR\}/[./]*cmake/ink\.cmake\)")
 
@@ -86,7 +89,7 @@ def main():
     print("  2. Khai báo REQUIRES trong CMakeLists.txt theo bảng 'Được gọi' trong docs/architecture.md.")
     if args.kind == "driver":
         print("  3. Đổi ink_hal_example (interface mẫu) thành interface HAL thật mà driver làm theo.")
-    if args.kind == "app":
+    if args.kind in ("app", "app_cpp"):
         print("  3. Thêm &ink_app_<tên> vào mảng apps trong main/main.c và ink_app_<tên> vào PRIV_REQUIRES của main/CMakeLists.txt.")
     print("  Để clangd thấy khối mới: chạy idf.py reconfigure (terminal ESP-IDF), rồi khởi động lại clangd.")
     print("  Cuối cùng: chạy python tools/check.py.")
