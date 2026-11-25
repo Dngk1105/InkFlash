@@ -3,7 +3,7 @@
 
     python tools/new.py <loại> <tên> --design docs/design/<file>.md
 
-Loại: core (khối C thuần), core_cpp (khối C++20 thuần), shell (khối vỏ có task), driver (driver chip), app (app C), app_cpp (app C++20).
+Loại: core (khối C thuần), core_cpp (khối C++23 thuần), shell (khối vỏ có task), driver (driver chip), app (app C), app_cpp (app C++23).
 Ví dụ: python tools/new.py core gesture --design docs/design/input/input.md
        python tools/new.py core_cpp study --design docs/design/study/study.md
        python tools/new.py app home --design docs/design/app-framework.md
