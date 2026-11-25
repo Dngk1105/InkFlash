@@ -41,3 +41,7 @@ CONFIG_FREERTOS_USE_STATS_FORMATTING_FUNCTIONS=y
 # Bắt lỗi ghi tràn heap khi phát triển
 CONFIG_HEAP_POISONING_LIGHT=y
 
+# C++23: tắt exceptions và RTTI (khớp -fno-exceptions -fno-rtti)
+CONFIG_COMPILER_CXX_EXCEPTIONS=n
+CONFIG_COMPILER_CXX_RTTI=n
+
