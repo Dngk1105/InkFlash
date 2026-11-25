@@ -14,19 +14,19 @@ CMakeLists.txt         project firmware
 cmake/ink.cmake        hàm CMake chung: ink_core_component, cờ build
 main/                  app_main: chỉ lắp các khối với nhau, không có logic
 components/
-  core/                thuần logic (C23 hoặc C++20 không exception/RTTI/heap), không include gì của ESP-IDF
+  core/                thuần logic (C23 hoặc C++23 không exception/RTTI/heap), không include gì của ESP-IDF
     ink_session/ ink_gesture/ ink_keymap/ ink_scene/ ink_bar/ ink_study/ ink_fsrs/ ink_record/ ink_ui/ ink_display_policy/ ink_frame_slots/
-  ink_system/          C++20 (đích)
-  ink_display/ ink_input/ ink_storage/ ink_platform/   C23 (trừ storage có thể dùng C++20)
+  ink_system/          C++23 (đích)
+  ink_display/ ink_input/ ink_storage/ ink_platform/   C23 (trừ storage có thể dùng C++23)
   ink_u8g2/            component bọc thư viện U8g2 (C23)
   ink_hal/             interface phần cứng (C23)
   ink_bsp/             pin map theo board (C23)
   drivers/ink_drv_<chip>/   C23
-  apps/ink_app_<tên>/  C++20 (đích)
+  apps/ink_app_<tên>/  C++23 (đích)
     views/             view C sinh từ Figma (*.gen.c, *.gen.h có extern "C" guard, *.sample.json); không sửa tay
 third_party/           mã nguồn ngoài, mỗi thư viện một git submodule; tools/check.py không quét
   u8g2/
-templates/             project ESP-IDF riêng chứa khối mẫu (C23 và C++20), build được
+templates/             project ESP-IDF riêng chứa khối mẫu (C23 và C++23), build được
 test/
   host/                project CMake build core module bằng gcc và g++ trên PC
   vectors/             test vector dùng chung mọi nền tảng
@@ -39,7 +39,7 @@ Tên thư mục của component chính là tên component (luật của ESP-IDF)
 
 ### Đặt tên
 
-| Loại | Quy tắc C23 | Quy tắc C++20 (`core/`, `ink_system/`, `apps/`) | Ví dụ |
+| Loại | Quy tắc C23 | Quy tắc C++23 (`core/`, `ink_system/`, `apps/`) | Ví dụ |
 |---|---|---|---|
 | Component | Tiền tố `ink_` | Tiền tố `ink_` | `ink_display`, `ink_hal` |
 | File và namespace | `.c`, `.h` | `.cpp`, `.hpp`, namespace `ink` (hoặc `ink::<khối>`) | `ink_cpp_example.hpp`, `ink::Example` |
@@ -47,7 +47,7 @@ Tên thư mục của component chính là tên component (luật của ESP-IDF)
 | Hàm public / method | `ink_<khối>_<động từ>` | Method trong class hoặc hàm trong `ink`; symbol xuất sang C dùng `extern "C"` và tiền tố `ink_` | `ink_study_next_card`, `ink_app_cpp_example` |
 | Hàm, biến nội bộ | `static`, không tiền tố; biến bắt đầu `s_` | `private` của class hoặc anonymous namespace trong `.cpp` | `choose_mode`, `s_state` |
 | Hàm nội bộ dùng chung trong component | `<khối>_<động từ>`, khai báo trong `<component>_internal.h` đặt cạnh `.c` (ngoài `include/`) | `<component>_internal.hpp` hoặc `.h` đặt cạnh `.cpp` (ngoài `include/`) | `input_log_gestures` trong `ink_input_internal.h` |
-| Header chỉ có kiểu dùng chung nhiều tầng | `<tiền tố>_types.h` trong core module thấp nhất; có `#ifdef __cplusplus extern "C"` guard, không có hàm, không include ESP-IDF | Include được từ cả C23 và C++20 | `ink_display_types.h`, `ink_gesture_types.h` |
+| Header chỉ có kiểu dùng chung nhiều tầng | `<tiền tố>_types.h` trong core module thấp nhất; có `#ifdef __cplusplus extern "C"` guard, không có hàm, không include ESP-IDF | Include được từ cả C23 và C++23 | `ink_display_types.h`, `ink_gesture_types.h` |
 | Mọi tên | Viết đủ từ, không viết tắt. Được giữ: đơn vị (`ms`, `mv`), chỉ số vòng lặp `i`, tên quen (`argc`, `argv`, `TAG`, `ISR`, `GPIO`, `u32`), tên chân theo datasheet (`sda`, `scl`, `mosi`, `cs`, `bclk`) | Giống C23 | `button`, `config`, `message`, không `btn`, `cfg`, `msg` |
 
 Tiền tố `ink_` tránh trùng tên với component của ESP-IDF (IDF đã có `hal`, `esp_system`...).
@@ -78,40 +78,40 @@ Ví dụ: `refresh` trong `ink_drv_uc8253.c` đọc như danh sách bước: và
 
 | Luật | Cách ép |
 |---|---|
-| Khối trong `core/` không dùng ESP-IDF | Host test biên dịch chúng bằng `gcc` (C23) và `g++` (C++20) trên PC; include header IDF là lỗi build |
+| Khối trong `core/` không dùng ESP-IDF | Host test biên dịch chúng bằng `gcc` (C23) và `g++` (C++23) trên PC; include header IDF là lỗi build |
 | Mã nguồn ngoài chỉ vào firmware qua một component bọc | Component bọc gọi `ink_third_party_component(...)`: liệt kê từng file được biên dịch, không áp `-pedantic` cho mã ngoài; khối khác include header `ink_<tên>.h` của component bọc |
 | App không gọi `storage` hay `hal` | CMake của app không khai báo hai khối này; include là lỗi build |
 | Chỉ `bsp` biết chân GPIO | Pin map nằm trong component `bsp`, không công khai |
-| Caller giữ struct state của core module nhưng không đụng field bên trong | Ở C23, field nội bộ gom trong struct con `priv` (`tools/check.py` báo lỗi khi `.priv` hoặc `->priv` xuất hiện ngoài thư mục core module); ở C++20, dùng `private` của class |
-| Không cấp phát heap sau boot trong `core/` và `apps/` | Cấm `malloc`/`free`/`new`/`delete` và STL cấp phát heap (`<vector>`, `<string>`, `<map>`, `<unordered_map>`, `<memory>` heap); dùng RAII, static pool và `std::array`/`std::span`/`std::optional`/`std::string_view` |
+| Caller giữ struct state của core module nhưng không đụng field bên trong | Ở C23, field nội bộ gom trong struct con `priv` (`tools/check.py` báo lỗi khi `.priv` hoặc `->priv` xuất hiện ngoài thư mục core module); ở C++23, dùng `private` của class |
+| Không cấp phát heap sau boot trong `core/` và `apps/` | Cấm `malloc`/`free`/`new`/`delete` và STL cấp phát heap (`<vector>`, `<string>`, `<map>`, `<unordered_map>`, `<memory>` heap); dùng RAII, static pool và `<expected>` (`std::expected`), `std::to_underlying`, `std::array`/`std::span`/`std::optional`/`std::string_view` |
 | Định dạng code | `.clang-format` |
 
-Mỗi luật viết một lần trong hàm CMake chung (ví dụ `ink_core_component(...)` tự chặn IDF, ép cờ C23/C++20 và tự đưa khối vào host test). CMake của từng khối chỉ gọi hàm đó, không chép lại luật.
+Mỗi luật viết một lần trong hàm CMake chung (ví dụ `ink_core_component(...)` tự chặn IDF, ép cờ C23/C++23 và tự đưa khối vào host test). CMake của từng khối chỉ gọi hàm đó, không chép lại luật.
 
 ### Các khối nói chuyện bằng gì
 
 | Giữa | Kiểu | Ví dụ |
 |---|---|---|
-| Shell module ↔ core module | Event vào, action ra (struct) hoặc method C++20 | `session` nhận "hết giờ chờ", trả "lưu snapshot", "ngủ" |
-| `core/` ↔ dịch vụ ngoài (storage, đồng hồ) | C++20 interface + constructor injection cho port; link-time DI cho dịch vụ một thực thể | Trên PC cắm file thử, đồng hồ giả |
+| Shell module ↔ core module | Event vào, action ra (struct) hoặc method C++23 | `session` nhận "hết giờ chờ", trả "lưu snapshot", "ngủ" |
+| `core/` ↔ dịch vụ ngoài (storage, đồng hồ) | C++23 interface + constructor injection cho port; link-time DI cho dịch vụ một thực thể | Trên PC cắm file thử, đồng hồ giả |
 | `display`, `input` ↔ driver | Giữ C23 `operations` + `device` (`capabilities`, đa thực thể như `ink_hal_button`) | Driver màn điền `draw`, `power_off`, `read_temperature` |
-| `apps/` (C++20) ↔ view Figma (C23) | `.gen.h` có `#ifdef __cplusplus extern "C"` guard | Scene C++20 gọi `<view>_draw()` |
+| `apps/` (C++23) ↔ view Figma (C23) | `.gen.h` có `#ifdef __cplusplus extern "C"` guard | Scene C++23 gọi `<view>_draw()` |
 | ISR, helper task → main task | Main queue | ISR của nút post edge "nút B nhả lúc t" |
 
-### Chuẩn C23 và C++20
+### Chuẩn C23 và C++23
 
 - **C23 (`-std=c23`):** giữ ở `ink_hal/`, `drivers/`, `ink_bsp/`, `ink_platform/`, `ink_u8g2/`, `ink_display/`, `ink_input/` và view sinh từ Figma (`*.gen.c`). Trên máy, ESP-IDF v6.1 biên dịch bằng `gnu23` (mặc định). Host test biên dịch khối C trong `core/` bằng `-std=c23 -pedantic`, nên không dùng phần mở rộng GNU.
-- **C++20 (`-std=c++20 -fno-exceptions -fno-rtti`):** dùng cho `components/core/`, `components/ink_system/`, `components/apps/`. Trên ESP-IDF tắt exception và RTTI (`CONFIG_COMPILER_CXX_EXCEPTIONS=n`, `CONFIG_COMPILER_CXX_RTTI=n`). Trên PC, `ink_core_component()` biên dịch `.cpp` với `-std=c++20 -fno-exceptions -fno-rtti -Wall -Wextra -Werror -pedantic`.
+- **C++23 (`-std=c++23 -fno-exceptions -fno-rtti`):** dùng cho `components/core/`, `components/ink_system/`, `components/apps/`. Trên ESP-IDF tắt exception và RTTI (`CONFIG_COMPILER_CXX_EXCEPTIONS=n`, `CONFIG_COMPILER_CXX_RTTI=n`). Trên PC, `ink_core_component()` biên dịch `.cpp` với `-std=c++23 -fno-exceptions -fno-rtti -Wall -Wextra -Werror -pedantic`.
 
 App điện thoại và Kindle tự viết lại logic và chạy chung bộ test vector, không biên dịch lại code của máy, nên
 không cần giữ chuẩn cũ hơn.
 
 - **Nên dùng ở C23:** `nullptr` thay `NULL`; `bool`, `true`, `false` không cần `<stdbool.h>`; `[[nodiscard]]` cho hàm trả mã lỗi; enum có kiểu nền (`enum : uint8_t`) cho dữ liệu lưu xuống flash hay RTC memory.
-- **Nên dùng ở C++20:** RAII trên stack (`FrameLease`, `CanvasScope`), static pool, STL không cấp phát heap (`std::array`, `std::span`, `std::optional`, `std::string_view`), `[[nodiscard]]`, `enum class : uint8_t`. `third_party/etl` chỉ nạp khi `study/` hoặc `storage/` cần.
+- **Nên dùng ở C++23:** RAII trên stack (`FrameLease`, `CanvasScope`), static pool, STL không cấp phát heap (`<expected>` với `std::expected`, `std::to_underlying`, `std::array`, `std::span`, `std::optional`, `std::string_view`), `[[nodiscard]]`, `enum class : uint8_t`. `third_party/etl` chỉ nạp khi `study/` hoặc `storage/` cần.
 
 ### Mã lỗi
 
-Core module không include `esp_err.h` và không dùng C++ exception. Mỗi core module có enum lỗi riêng (`enum` hoặc `enum class`), chỉ gồm lỗi nó thật sự trả về (hoặc `std::optional` / `bool` khi hợp ngữ cảnh).
+Core module không include `esp_err.h` và không dùng C++ exception. Mỗi core module có enum lỗi riêng (`enum` hoặc `enum class`), chỉ gồm lỗi nó thật sự trả về (hoặc `std::expected` / `std::optional` / `bool` khi hợp ngữ cảnh).
 Shell module đổi sang `esp_err_t` khi trả lên trên.
 
 ### Template
@@ -121,12 +121,12 @@ Shell module đổi sang `esp_err_t` khi trả lên trên.
 | Template | Dùng khi tạo | Nằm ở |
 |---|---|---|
 | `core` | Core module C23: header, `.c`, CMake, host test | `templates/components/ink_example/` |
-| `core_cpp` | Core module C++20: `.hpp`, `.cpp`, CMake, host test | `templates/components/ink_cpp_example/` |
+| `core_cpp` | Core module C++23: `.hpp`, `.cpp`, CMake, host test | `templates/components/ink_cpp_example/` |
 | `shell` | Shell module có task và queue | `templates/components/ink_example_shell/` |
 | `driver` | Driver chip: operations, capabilities, init nhận chân qua tham số | `templates/components/ink_drv_example/` (làm theo interface mẫu `ink_hal_example`) |
-| `host_test` | Test trên PC bằng Unity (lấy mã nguồn Unity có sẵn trong ESP-IDF) | `templates/components/ink_example/test/` (C23) và `templates/components/ink_cpp_example/test/` (C++20) |
+| `host_test` | Test trên PC bằng Unity (lấy mã nguồn Unity có sẵn trong ESP-IDF) | `templates/components/ink_example/test/` (C23) và `templates/components/ink_cpp_example/test/` (C++23) |
 | `app` | App C23 có `start`, `save`, `stop`, app table và một scene gốc | `templates/components/ink_app_example/` (dùng interface app của `ink_system`) |
-| `app_cpp` | App C++20 export `extern "C" const ink_system_app_t` | `templates/components/ink_app_cpp_example/` |
+| `app_cpp` | App C++23 export `extern "C" const ink_system_app_t` | `templates/components/ink_app_cpp_example/` |
 
 `templates/components/ink_periph_examples/` chứa mẫu dùng đúng API ESP-IDF v6.1 cho từng ngoại vi: mỗi ngoại vi một file.
 
