@@ -14,26 +14,26 @@ Ví dụ mẫu: `components/core/ink_gesture/test/gesture_sim.html`. File mới 
 
 | Loại | Chỗ đặt |
 |---|---|
-| Mô phỏng một khối lõi (C thuần) | `components/core/<khối>/test/<khối>_sim.html` |
+| Mô phỏng một core module | `components/core/<khối>/test/<khối>_sim.html` |
 
 Mỗi mô phỏng là một file HTML duy nhất, không thư viện ngoài, không bước build. Mở trực tiếp bằng trình duyệt
 (`file://`) là chạy.
 
-### Logic phải khớp code C
+### Logic phải khớp code C/C++
 
 Đây là luật quan trọng nhất. Mô phỏng đẹp mà sai thì có hại hơn không có.
 
-- Chép từng hàm của file `.c` sang JS: cùng tên hàm, cùng tên biến, cùng thứ tự lệnh. Không viết lại theo cách hiểu,
+- Chép từng hàm hoặc method của file `.c`/`.cpp` sang JS: cùng tên hàm, cùng tên biến, cùng thứ tự lệnh. Không viết lại theo cách hiểu,
   không gộp hay tối ưu.
-- Kiểu `uint32_t` của C: bọc phép cộng trừ thời gian bằng `u32(value) = value >>> 0`, phép ép `(int32_t)` bằng
+- Kiểu `uint32_t` của C/C++: bọc phép cộng trừ thời gian bằng `u32(value) = value >>> 0`, phép ép `(int32_t)` bằng
   `i32(value) = value | 0`. Thiếu bước này thì ca đồng hồ quay vòng qua 0 cho kết quả sai.
 - Phần chỉ để vẽ (ví dụ ghi lại edge, thời điểm phát gesture) gắn vào qua một hook như `state.trace`, và ghi comment
   rằng phần đó chỉ có ở bản JS.
-- Mô phỏng phần vỏ (ví dụ `ink_system`) làm đúng thứ tự trong code vỏ: nhận edge → gọi khối lõi → log → hẹn timer.
-  Hằng số lấy đúng giá trị trong code vỏ, kèm comment tên hằng gốc.
-- Có tab chạy lại host test: chép từng ca trong `test/test_<khối>.c` sang JS, giữ nguyên các bước (`down`, `up`,
-  `advance`, `expect`...) và tên hàm test. Mọi ca phải qua. Ca trượt thì sửa bản JS cho khớp C, không sửa giá trị kỳ vọng.
-- Sửa file `.c` hoặc host test thì sửa file mô phỏng trong cùng commit.
+- Mô phỏng shell module (ví dụ `ink_system`) làm đúng thứ tự trong code shell module: nhận edge → gọi core module → log → hẹn timer.
+  Hằng số lấy đúng giá trị trong code shell module, kèm comment tên hằng gốc.
+- Có tab chạy lại host test: chép từng ca trong `test/test_<khối>.c` (hoặc `.cpp`) sang JS, giữ nguyên các bước (`down`, `up`,
+  `advance`, `expect`...) và tên hàm test. Mọi ca phải qua. Ca trượt thì sửa bản JS cho khớp code gốc, không sửa giá trị kỳ vọng.
+- Sửa file `.c`/`.cpp` hoặc host test thì sửa file mô phỏng trong cùng commit.
 
 ### Nội dung nên có
 
@@ -100,10 +100,10 @@ Luật:
 
 ### Code trong file
 
-- Dòng đầu: `<!-- Thiết kế: docs/design/<file>.md -->`, tiếp theo là comment nói file chép từ file C nào.
+- Dòng đầu: `<!-- Thiết kế: docs/design/<file>.md -->`, tiếp theo là comment nói file chép từ file `.c`/`.cpp` nào.
 - Theo luật đặt tên trong `docs/design/code-structure.md` (viết đủ từ, không viết tắt) và luật comment trong
   `docs/writing-comments.md` (chia khối bằng `/* ---- Tên khối ---- */`).
-- Thứ tự khối: hằng số → lõi chép từ C → API lõi → ghi lại để vẽ → vẽ → giả lập vỏ → điều khiển → host test → khởi động.
+- Thứ tự khối: hằng số → core module chép từ C/C++ → API core module → ghi lại để vẽ → vẽ → giả lập shell module → điều khiển → host test → khởi động.
 - Trạng thái của phần chạy trực tiếp gom vào một object (ví dụ `live`), không rải biến toàn cục.
 
 ### Kiểm tra trước khi báo xong

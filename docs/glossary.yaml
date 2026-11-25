@@ -18,13 +18,10 @@
 # Ví dụ: term `take` -> `dequeue` thì `ink_frame_slots_take` -> `ink_frame_slots_dequeue`, chữ "take" trong docs
 # cũng đổi. Field `take_us` không nằm trong `symbols` nên giữ nguyên.
 
-# Thư mục/file được kiểm tra.
+# Thư mục/file được kiểm tra (áp dụng cho cả .c/.h và .cpp/.hpp).
 scope:
-  - components/core/ink_frame_slots
-  - components/core/ink_display_policy
+  - components/core
   - components/ink_display
-  - components/core/ink_gesture
-  - components/core/ink_keymap
   - components/ink_input
   - components/ink_hal
   - components/drivers/ink_drv_uc8253
@@ -32,10 +29,7 @@ scope:
   - components/ink_bsp
   - components/ink_platform
   - components/ink_system
-  - components/core/ink_ui
   - components/ink_u8g2
-  - components/core/ink_scene
-  - components/core/ink_session
   - components/apps
   - main
   - docs/architecture.md
@@ -134,7 +128,7 @@ terms:
     symbols: [ink_frame_slots_acquire, ink_display_acquire]
   - id: lease
     term: lease
-    meaning: 'kết quả của acquire; gồm frame, fill, copy_from.'
+    meaning: 'kết quả của acquire; gồm frame, fill, copy_from (tầng C++20 bọc bằng RAII FrameLease).'
     avoid: []
     symbols: [ink_frame_slots_lease_t]
   - id: submit
@@ -269,7 +263,7 @@ terms:
   # ---- Kiến trúc chung ----
   - id: core_module
     term: core module
-    meaning: 'module C thuần trong components/core/: không include ESP-IDF, có host test. Nhận event, trả action.'
+    meaning: 'module thuần logic trong components/core/ (C23 hoặc C++20 không exception, không RTTI, không heap): không include ESP-IDF, có host test. Nhận event, trả action.'
     avoid: [khối lõi, lõi thuần, lõi]
   - id: shell_module
     term: shell module
@@ -277,7 +271,7 @@ terms:
     avoid: [khối vỏ, vỏ mỏng, vỏ]
   - id: operations
     term: operations
-    meaning: 'struct con trỏ hàm driver điền (ink_hal_*_operations_t); tầng trên chỉ gọi driver qua đây.'
+    meaning: 'struct con trỏ hàm driver điền (ink_hal_*_operations_t); tầng trên chỉ gọi driver qua đây (giữ C23 cho HAL đa thực thể).'
     avoid: [bảng hàm]
   - id: device
     term: device
@@ -287,6 +281,14 @@ terms:
     term: pin map
     meaning: 'bảng chân GPIO của board trong ink_bsp.c; là dữ liệu, không dùng #define.'
     avoid: [bảng chân]
+  - id: raii
+    term: RAII
+    meaning: 'Resource Acquisition Is Initialization: giữ tài nguyên (như FrameLease, CanvasScope) trong object C++20 trên stack, tự nhả khi ra khỏi scope.'
+    avoid: []
+  - id: port
+    term: port
+    meaning: 'interface tách core module khỏi dịch vụ ngoài (storage, đồng hồ): C++20 interface với constructor injection hoặc link-time DI.'
+    avoid: []
 
   # ---- Task và message (ink_system, ink_platform) ----
   - id: main_queue
@@ -441,7 +443,7 @@ terms:
     avoid: []
   - id: view
     term: view
-    meaning: 'hàm C sinh từ một màn Figma (file .gen.c, .gen.h), vẽ màn đó lên canvas từ struct dữ liệu; không acquire, không submit, không sửa tay.'
+    meaning: 'hàm C sinh từ một màn Figma (file .gen.c, .gen.h có extern "C" guard), vẽ màn đó lên canvas từ struct dữ liệu; không acquire, không submit, không sửa tay.'
     avoid: []
   - id: view_part
     term: part

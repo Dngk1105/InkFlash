@@ -20,6 +20,7 @@ trong RAM, và trước deep sleep phải chờ mọi task dừng. Máy chạy p
   main queue.
 - Main task không chờ quá 50 ms cho một việc. Việc lâu hơn thì chuyển sang helper task.
 - Muốn tách một module ra task riêng sau này thì module đó phải giao tiếp bằng message, không gọi hàm chéo.
+- `core/` và `apps/` chạy trên main task hoặc display task không cấp phát heap sau boot; dùng RAII (`FrameLease`, `CanvasScope`) và static pool để không tranh chấp allocator và không phân mảnh RAM nội.
 
 ### Vùng nhớ cho stack
 

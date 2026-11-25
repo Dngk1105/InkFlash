@@ -36,7 +36,7 @@ Canvas là một frame kèm ba thứ: frame info (rộng, cao, pixel format), g�
 | Việc | Cách làm |
 |---|---|
 | Khởi tạo | Một lần, từ frame info do `display` trả về và góc xoay do app chọn |
-| Bind | Mỗi lần acquire: gắn canvas vào frame vừa acquire. Canvas không cấp phát bộ nhớ ảnh |
+| Bind | Mỗi lần acquire: gắn canvas vào frame vừa acquire. Canvas không cấp phát bộ nhớ ảnh; ở tầng C++20 dùng RAII `CanvasScope` gắn vào `FrameLease` |
 | Toạ độ | App vẽ theo toạ độ sau khi xoay. Canvas đổi sang chiều gốc của panel lúc ghi pixel, nên frame luôn đúng layout mà `display` nhận |
 | Clip | Lệnh vẽ ngoài vùng clip không ghi pixel nào |
 | Truy cập thẳng | App lấy được con trỏ frame và frame info từ canvas để tự ghi pixel khi họa cụ không đủ |
@@ -85,8 +85,8 @@ U8g2. Đổi thư viện vẽ, hoặc thêm backend vẽ cho pixel format khác,
 | Khối | Việc |
 |---|---|
 | `third_party/u8g2` | Mã nguồn U8g2, là git submodule, ghim theo một commit |
-| `ink_u8g2` | Component bọc: chọn các file U8g2 cần biên dịch và dựng một màn ảo trỏ vào frame |
-| `ink_ui` | API cho app; gọi `ink_u8g2` |
+| `ink_u8g2` | Component bọc (C23, header có `extern "C"`): chọn các file U8g2 cần biên dịch và dựng một màn ảo trỏ vào frame |
+| `ink_ui` | API cho app (đích C++20); gọi `ink_u8g2` qua ranh giới `extern "C"` |
 
 U8g2 ghi buffer theo từng hàng, pixel trái nằm ở bit cao nhất, trùng layout frame `K1`. Vì vậy U8g2 ghi thẳng vào
 frame, không có bước chép đổi dạng.

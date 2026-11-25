@@ -18,9 +18,9 @@ màn `list` của app `deck`:
 
 ```text
 components/apps/ink_app_deck/
-  scene_list.c                     viết tay: command, scene state, chọn intent, acquire, submit
-  views/deck_list_view.gen.c       sinh từ Figma
-  views/deck_list_view.gen.h       sinh từ Figma: struct dữ liệu và prototype
+  scene_list.c (hoặc .cpp)        viết tay: command, scene state, chọn intent, acquire, submit
+  views/deck_list_view.gen.c       sinh từ Figma (C23)
+  views/deck_list_view.gen.h       sinh từ Figma: struct dữ liệu và prototype (có extern "C" guard)
   views/deck_list_view.sample.json sinh từ Figma: dữ liệu mẫu cho host renderer
 ```
 
@@ -28,7 +28,7 @@ components/apps/ink_app_deck/
   toàn cục của firmware, nên tiền tố app giữ cho hai app cùng có màn `list` không trùng tên khi link. Công cụ sinh view
   báo lỗi khi tên frame không bắt đầu bằng `<app>_`; `tools/check.py` báo lỗi khi file trong
   `ink_app_<app>/views/` có tên không bắt đầu bằng `<app>_`.
-- File `.gen.c` và `.gen.h` luôn sinh lại từ Figma, không sửa tay. Dòng đầu file ghi nguồn Figma và hash của phần còn
+- File `.gen.c` và `.gen.h` luôn sinh lại từ Figma dưới dạng C23, không sửa tay. File `.gen.h` bọc khai báo trong `#ifdef __cplusplus extern "C"` guard để scene C++20 gọi trực tiếp được. Dòng đầu file ghi nguồn Figma và hash của phần còn
   lại:
 
   ```c
@@ -201,7 +201,7 @@ xoay `INK_UI_ROTATION_90` hoặc `INK_UI_ROTATION_270`, tuỳ cách cầm máy.
 
 ### Host renderer vẽ view trên PC
 
-Host renderer là công cụ chạy trên PC: biên dịch một view cùng `ink_ui` thật bằng gcc, vẽ vào frame K1 240 × 416, rồi
+Host renderer là công cụ chạy trên PC: biên dịch một view (C23) cùng `ink_ui` thật bằng `gcc`/`g++`, vẽ vào frame K1 240 × 416, rồi
 ghi ra ảnh. Người làm so ảnh này với ảnh chụp từ Figma mà không cần nạp board.
 
 Ví dụ, vẽ view mẫu của template app:
@@ -212,7 +212,7 @@ python tools/render_view.py example_view --part body         → build-render/ex
 python tools/render_view.py example_view --data d.json --scale 2 -o out.png
 ```
 
-Lệnh chạy trong terminal ESP-IDF, vì cần `gcc`, `cmake`, `ninja` trong PATH.
+Lệnh chạy trong terminal ESP-IDF, vì cần `gcc`, `g++`, `cmake`, `ninja` trong PATH.
 
 **Đầu vào**
 
@@ -233,7 +233,7 @@ File JSON là một object, mỗi key là tên field của struct, theo đúng q
 
 - Chuỗi JSON thành chuỗi C (UTF-8), `true`/`false` thành `bool`, `null` thành `nullptr`.
 - Mảng `rows` tự điền thêm `rows_count` bằng số phần tử, trừ khi JSON đã ghi `rows_count`.
-- Key không có trong struct hoặc mảng dài hơn `<VIEW>_<TÊN>_MAX` thì gcc báo lỗi, renderer in lỗi đó rồi dừng.
+- Key không có trong struct hoặc mảng dài hơn `<VIEW>_<TÊN>_MAX` thì trình biên dịch báo lỗi, renderer in lỗi đó rồi dừng.
 
 File `<view>.sample.json` do công cụ sinh view ghi, lấy từ nội dung đang có trong Figma: chữ trong layer `{tên}`, các
 hàng của `*tên`, và layer `?tên` đang hiện hay ẩn. Vì vậy ảnh vẽ bằng dữ liệu mẫu phải khớp ảnh chụp Figma.
@@ -252,7 +252,7 @@ hàng của `*tên`, và layer `?tên` đang hiện hay ẩn. Vì vậy ảnh v�
 **Cách chạy bên trong**
 
 1. `tools/render_view.py` đọc JSON, ghi `build-render/render_main.c` chứa struct dữ liệu dạng designated initializer.
-2. CMake ở `tools/render_view/` build `render_main.c`, file `.gen.c` của view và các khối C thuần (giống `test/host`).
+2. CMake ở `tools/render_view/` (`project(... C CXX)`) build `render_main.c`, file `.gen.c` của view và các core module (giống `test/host`).
 3. Chương trình vẽ vào frame trắng, ghi frame thô ra file. Python đổi frame thành PNG hoặc PBM.
 
 `tools/build_all.py` chạy renderer với view mẫu `example_view` sau bước host test, để renderer không bị hỏng âm thầm.

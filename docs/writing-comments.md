@@ -40,7 +40,7 @@ typedef struct {
 - Không chép lại hành vi. Hành vi mức hệ thống nằm trong `docs/design/`. Hành vi chi tiết nằm trong host test, vì test báo lỗi khi logic đổi còn comment thì không.
 - Số đi kèm đơn vị: `100 ms`, `4 MHz`, `240 × 416 px`. Không viết "a while", "fast", "large".
 - Câu ngắn, bỏ phần tên biến đã nói.
-- Dòng đầu mỗi file: `/* Design: docs/design/<file>.md */`. Đây là chỗ nối code với docs; không chép docs vào comment.
+- Dòng đầu mỗi file `.c`, `.h`, `.cpp`, `.hpp`: `/* Design: docs/design/<file>.md */`. Đây là chỗ nối code với docs; không chép docs vào comment.
 - Chia file thành khối theo chức năng: `/* ---- Main task queue ---- */`. Dòng sau (nếu cần) ghi khối đó làm gì.
 - Đổi code thì sửa comment trong cùng commit. Comment sai so với code là lỗi.
 
@@ -57,18 +57,18 @@ typedef struct {
 
 ## Header public: Doxygen
 
-Hàm, struct, enum trong `include/*.h` dùng `/** */` ngay trên khai báo. clangd đọc comment này để hiện khi hover.
+Hàm, class, struct, enum trong `include/*.h` và `include/*.hpp` dùng `/** */` ngay trên khai báo. clangd đọc comment này để hiện khi hover.
 
 | Thẻ | Khi nào | Nội dung |
 |---|---|---|
 | `@brief` | Luôn có | Một câu, động từ đứng đầu |
-| `@par Called from` | Luôn có với hàm public | Dòng sau: task nào gọi, hoặc gọi lúc nào (`Main task.`, `Boot, before the display task starts.`) |
-| `@param` | Khi tên và kiểu chưa đủ | Đơn vị, giới hạn, nghĩa của `NULL` |
+| `@par Called from` | Luôn có với hàm và method public | Dòng sau: task nào gọi, hoặc gọi lúc nào (`Main task.`, `Boot, before the display task starts.`) |
+| `@param` | Khi tên và kiểu chưa đủ | Đơn vị, giới hạn, nghĩa của `NULL` / `nullptr` |
 | `@retval` | Hàm trả mã lỗi (`esp_err_t`, `*_error_t`) | Mỗi mã lỗi một dòng: mã, rồi điều kiện. Không cần ghi mã OK |
-| `@return` | Hàm trả giá trị không phải mã lỗi | Giá trị trả về và giá trị đặc biệt (`NONE`, `NULL`, `0`) |
+| `@return` | Hàm trả giá trị không phải mã lỗi | Giá trị trả về và giá trị đặc biệt (`NONE`, `NULL`, `nullptr`, `0`) |
 | `/**< */` cuối dòng | Field, giá trị enum | Chỉ khi tên chưa nói hết nghĩa |
 
-- Hàm `static` và biến trong `.c` dùng `/* */` ngắn, theo luật chung.
+- Hàm `static`, helper nội bộ và biến trong `.c`/`.cpp` dùng `/* */` hoặc `//` ngắn, theo luật chung.
 - `tools/terms.py check` báo lỗi khi hàm public thiếu `/** */`, thiếu `@brief`, hoặc trả mã lỗi mà thiếu `@retval`.
 
 ### Sinh khung comment bằng doxdocgen

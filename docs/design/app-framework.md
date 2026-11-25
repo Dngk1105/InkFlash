@@ -72,15 +72,15 @@ Ví dụ app Flashcard: scene stack là `[{FRONT, card=42}, {ANSWER, card=42}]`.
 gọi `draw` của `FRONT` với state `card=42`.
 
 - Scene ghi state thẳng vào 8 byte của tầng mình mỗi khi state đổi. State là số, không có pointer.
-- Scene không cấp phát bộ nhớ. Tài nguyên dùng chung do app cấp ở `start`.
+- Scene không cấp phát heap sau boot. Tài nguyên dùng chung đặt trong static pool hoặc cấp ở `start` không qua heap.
 - Thay đổi nhỏ trong `command` (đổi mục chọn, lật thẻ) thì scene tự vẽ ngay, không chờ `draw`.
 
 ### Scene vẽ thế nào
 
 Scene là người vẽ. `system` không đưa canvas cho scene.
 
-1. Scene gọi `ink_display_acquire()`, bind canvas vào frame vừa acquire.
-2. Scene vẽ bằng `ui`.
+1. Scene acquire frame và bind canvas vào frame đó (ở tầng C++20 dùng RAII `FrameLease` và `CanvasScope` trên stack; ra khỏi scope mà chưa submit thì tự trả frame).
+2. Scene vẽ bằng `ui` hoặc gọi hàm C `<view>_draw()` từ `.gen.h` (có `extern "C"` guard).
 3. Scene submit với intent và flag nó chọn. Một thay đổi có thể submit hai frame: `UI` rồi `TEXT`.
 4. Scene vẽ frame thứ hai sau khi `system` chuyển report của frame thứ nhất tới (report đi qua main queue).
 
@@ -131,4 +131,4 @@ Danh sách app cố định, biên dịch sẵn vào firmware. App chỉ gọi q
 
 ### Rò rỉ bộ nhớ
 
-Ở bản build debug, `system` đo heap trước và sau mỗi lần chạy app; lệch thì ghi log.
+`core/` và `apps/` cấm cấp phát heap sau boot (`malloc`, `free`, `new`, `delete` và STL cấp phát heap). Ở bản build debug, `system` đo heap trước và sau mỗi lần chạy app để phát hiện rò rỉ từ thư viện ngoài hoặc tầng dưới; lệch thì ghi log.
