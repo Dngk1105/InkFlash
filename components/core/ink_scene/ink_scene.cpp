@@ -1,8 +1,7 @@
 /* Design: docs/design/app-framework.md */
 #include "ink_scene.h"
 
-#include <stdbool.h>
-#include <string.h>
+#include <cstring>
 
 /* ---- Leaf functions ---- */
 
@@ -11,9 +10,9 @@ static void entry_write(ink_scene_entry_t *entry, uint8_t scene_id, const uint8_
     if (entry == nullptr) { return; }
     entry->scene_id = scene_id;
     if (state != nullptr) {
-        memcpy(entry->state, state, INK_SCENE_STATE_BYTES);
+        std::memcpy(entry->state, state, INK_SCENE_STATE_BYTES);
     } else {
-        memset(entry->state, 0, INK_SCENE_STATE_BYTES);
+        std::memset(entry->state, 0, INK_SCENE_STATE_BYTES);
     }
 }
 
@@ -31,7 +30,7 @@ static bool snapshot_valid(const ink_scene_snapshot_t *snapshot, uint8_t scene_c
 
 void ink_scene_init(ink_scene_stack_t *stack, uint8_t root_id) {
     if (stack == nullptr) { return; }
-    memset(stack, 0, sizeof(*stack)); /* unused entries are zero, so a saved snapshot has no stale bytes */
+    std::memset(stack, 0, sizeof(*stack)); /* unused entries are zero, so a saved snapshot has no stale bytes */
     stack->priv.depth = 1;
     entry_write(&stack->priv.entries[0], root_id, nullptr);
 }
@@ -65,7 +64,7 @@ const ink_scene_entry_t *ink_scene_entry_at(const ink_scene_stack_t *stack, uint
 
 void ink_scene_save(const ink_scene_stack_t *stack, ink_scene_snapshot_t *out) {
     if (stack == nullptr || out == nullptr) { return; }
-    memset(out, 0, sizeof(*out)); /* unused entries are zero, so the bytes depend only on the used entries */
+    std::memset(out, 0, sizeof(*out)); /* unused entries are zero, so the bytes depend only on the used entries */
     out->depth = stack->priv.depth;
     for (uint8_t i = 0; i < stack->priv.depth && i < INK_SCENE_STACK_MAX; i++) { out->entries[i] = stack->priv.entries[i]; }
 }

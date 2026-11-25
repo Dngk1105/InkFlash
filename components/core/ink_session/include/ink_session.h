@@ -12,6 +12,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /* ---- Errors ---- */
 
 typedef enum : uint8_t {
@@ -142,3 +146,7 @@ uint8_t *ink_session_slot_payload(uint8_t *slot, size_t slot_size);
  * @return true when the slot can be read; false means the owner starts fresh.
  */
 bool ink_session_slot_check(const uint8_t *slot, size_t slot_size, uint16_t version, ink_session_crc_t crc, size_t *out_length);
+
+#ifdef __cplusplus
+}
+#endif

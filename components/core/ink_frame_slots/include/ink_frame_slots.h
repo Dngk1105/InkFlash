@@ -8,6 +8,10 @@
  */
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #define INK_FRAME_SLOTS_COUNT 3
 #define INK_FRAME_SLOTS_NONE  (-1) /**< no frame */
 
@@ -143,3 +147,7 @@ int8_t ink_frame_slots_pending(const ink_frame_slots_state_t *state);
  * @return Drop count; 0 if state is NULL.
  */
 uint32_t ink_frame_slots_dropped(const ink_frame_slots_state_t *state);
+
+#ifdef __cplusplus
+}
+#endif

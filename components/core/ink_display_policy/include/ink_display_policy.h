@@ -12,6 +12,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #define INK_DISPLAY_POLICY_MAX_DEBT     15
 #define INK_DISPLAY_POLICY_WAIT_FOREVER UINT32_MAX /**< no cleanup stage left to wait for */
 
@@ -216,3 +220,7 @@ uint8_t ink_display_policy_ceiling(const ink_display_policy_state_t *state);
  */
 bool ink_display_policy_changed_window(const ink_display_policy_config_t *config, const uint8_t *shown, const uint8_t *next,
                                        ink_display_rect_t *out_window);
+
+#ifdef __cplusplus
+}
+#endif

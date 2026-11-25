@@ -1,7 +1,7 @@
 /* Design: docs/design/display/display.md */
 #include "ink_display_policy.h"
 
-#include <string.h>
+#include <cstring>
 
 /* pixel_state byte of one pixel. */
 #define FLAG_MASK  0x03U
@@ -31,12 +31,12 @@ static bool config_valid(const ink_display_policy_config_t *config) {
 }
 
 static size_t pixel_count(const ink_display_policy_config_t *config) {
-    return (size_t)config->width * config->height;
+    return static_cast<size_t>(config->width) * config->height;
 }
 
 /* Every pixel: debt 0, no edge flag; restart the cleanup stages and the cleanup fast count. */
 static void clear_pixels(ink_display_policy_state_t *state) {
-    memset(state->priv.pixel_state, 0, pixel_count(&state->priv.config));
+    std::memset(state->priv.pixel_state, 0, pixel_count(&state->priv.config));
     state->priv.fast_count    = 0;
     state->priv.flagged_count = 0;
     state->priv.max_debt      = 0;
@@ -47,7 +47,7 @@ ink_display_policy_error_t ink_display_policy_init(ink_display_policy_state_t *s
     if (state == nullptr || config == nullptr || pixel_state == nullptr || !config_valid(config)) {
         return INK_DISPLAY_POLICY_ERROR_ARGUMENT;
     }
-    *state                  = (ink_display_policy_state_t){};
+    *state                  = {};
     state->priv.config      = *config;
     state->priv.pixel_state = pixel_state;
     state->priv.ceiling     = config->debt_ceiling;
@@ -94,12 +94,12 @@ uint8_t ink_display_policy_ceiling(const ink_display_policy_state_t *state) {
 /* ---- 1-bit frames ---- */
 
 static size_t row_bytes(const ink_display_policy_config_t *config) {
-    return ((size_t)config->width + 7) / 8;
+    return (static_cast<size_t>(config->width) + 7) / 8;
 }
 
 /* Bit of pixel `pixel` (0..7) in its byte; leftmost pixel in the most significant bit. */
 static uint8_t pixel_bit(uint32_t pixel) {
-    return (uint8_t)(0x80U >> pixel);
+    return static_cast<uint8_t>(0x80U >> pixel);
 }
 
 static bool is_white(const ink_display_policy_config_t *config, const uint8_t *frame, uint32_t x, uint32_t y) {
@@ -114,42 +114,41 @@ static void invert_pixel(const ink_display_policy_config_t *config, uint8_t *fra
 static uint8_t diff_byte(const ink_display_policy_config_t *config, const uint8_t *shown, const uint8_t *next, uint32_t y, size_t i) {
     const size_t offset = y * row_bytes(config) + i;
     uint8_t      diff   = shown[offset] ^ next[offset];
-    if (i == row_bytes(config) - 1 && config->width % 8 != 0) { diff &= (uint8_t)(0xFF << (8 - config->width % 8)); }
+    if (i == row_bytes(config) - 1 && config->width % 8 != 0) { diff &= static_cast<uint8_t>(0xFF << (8 - config->width % 8)); }
     return diff;
 }
 
-typedef struct {
+struct Bounds {
     uint32_t left; /* all edges inclusive */
     uint32_t right;
     uint32_t top;
     uint32_t bottom;
-} bounds_t;
+};
 
-static bounds_t empty_bounds(void) {
-    return (bounds_t){.left = UINT32_MAX, .right = 0, .top = UINT32_MAX, .bottom = 0};
+static Bounds empty_bounds(void) {
+    return {.left = UINT32_MAX, .right = 0, .top = UINT32_MAX, .bottom = 0};
 }
 
-static void add_to_bounds(bounds_t *bounds, uint32_t x, uint32_t y) {
+static void add_to_bounds(Bounds *bounds, uint32_t x, uint32_t y) {
     if (x < bounds->left) { bounds->left = x; }
     if (x > bounds->right) { bounds->right = x; }
     if (y < bounds->top) { bounds->top = y; }
     if (y > bounds->bottom) { bounds->bottom = y; }
 }
 
-static bool bounds_empty(const bounds_t *bounds) {
+static bool bounds_empty(const Bounds *bounds) {
     return bounds->top == UINT32_MAX;
 }
 
 /* Bounds of the differing pixels; false if the frames are identical. */
-static bool find_changed_bounds(const ink_display_policy_config_t *config, const uint8_t *shown, const uint8_t *next,
-                                bounds_t *out_bounds) {
-    bounds_t bounds = empty_bounds();
+static bool find_changed_bounds(const ink_display_policy_config_t *config, const uint8_t *shown, const uint8_t *next, Bounds *out_bounds) {
+    Bounds bounds = empty_bounds();
     for (uint32_t y = 0; y < config->height; y++) {
         for (size_t i = 0; i < row_bytes(config); i++) {
             const uint8_t diff = diff_byte(config, shown, next, y, i);
             if (diff == 0) { continue; }
             for (uint32_t pixel = 0; pixel < 8; pixel++) {
-                if ((diff & pixel_bit(pixel)) != 0) { add_to_bounds(&bounds, (uint32_t)i * 8 + pixel, y); }
+                if ((diff & pixel_bit(pixel)) != 0) { add_to_bounds(&bounds, static_cast<uint32_t>(i) * 8 + pixel, y); }
             }
         }
     }
@@ -159,27 +158,27 @@ static bool find_changed_bounds(const ink_display_policy_config_t *config, const
 }
 
 /* Bounds -> window, x edges aligned to x_align. */
-static ink_display_rect_t make_window(const ink_display_policy_config_t *config, bounds_t bounds) {
+static ink_display_rect_t make_window(const ink_display_policy_config_t *config, Bounds bounds) {
     const uint32_t align        = config->x_align;
     const uint32_t aligned_left = bounds.left / align * align;
     uint32_t       right        = (bounds.right + 1 + align - 1) / align * align; /* right edge, exclusive */
     if (right > config->width) { right = config->width; }
-    return (ink_display_rect_t){
-        .x      = (uint16_t)aligned_left,
-        .y      = (uint16_t)bounds.top,
-        .width  = (uint16_t)(right - aligned_left),
-        .height = (uint16_t)(bounds.bottom + 1 - bounds.top),
+    return {
+        .x      = static_cast<uint16_t>(aligned_left),
+        .y      = static_cast<uint16_t>(bounds.top),
+        .width  = static_cast<uint16_t>(right - aligned_left),
+        .height = static_cast<uint16_t>(bounds.bottom + 1 - bounds.top),
     };
 }
 
 static ink_display_rect_t whole_screen(const ink_display_policy_config_t *config) {
-    return (ink_display_rect_t){.x = 0, .y = 0, .width = config->width, .height = config->height};
+    return {.x = 0, .y = 0, .width = config->width, .height = config->height};
 }
 
 bool ink_display_policy_changed_window(const ink_display_policy_config_t *config, const uint8_t *shown, const uint8_t *next,
                                        ink_display_rect_t *out_window) {
     if (config == nullptr || shown == nullptr || next == nullptr || out_window == nullptr || config->x_align == 0) { return false; }
-    bounds_t bounds;
+    Bounds bounds;
     if (!find_changed_bounds(config, shown, next, &bounds)) { return false; }
     *out_window = make_window(config, bounds);
     return true;
@@ -188,11 +187,11 @@ bool ink_display_policy_changed_window(const ink_display_policy_config_t *config
 /* ---- Per-pixel state ---- */
 
 static uint8_t *pixel_state(const ink_display_policy_state_t *state, uint32_t x, uint32_t y) {
-    return &state->priv.pixel_state[(size_t)y * state->priv.config.width + x];
+    return &state->priv.pixel_state[static_cast<size_t>(y) * state->priv.config.width + x];
 }
 
 static uint8_t debt_of(uint8_t pixel) {
-    return (uint8_t)((pixel & DEBT_MASK) >> DEBT_SHIFT);
+    return static_cast<uint8_t>((pixel & DEBT_MASK) >> DEBT_SHIFT);
 }
 
 static uint8_t flag_of(uint8_t pixel) {
@@ -201,13 +200,13 @@ static uint8_t flag_of(uint8_t pixel) {
 
 static void set_debt(uint8_t *pixel, uint32_t debt) {
     if (debt > INK_DISPLAY_POLICY_MAX_DEBT) { debt = INK_DISPLAY_POLICY_MAX_DEBT; }
-    *pixel = (uint8_t)((*pixel & ~DEBT_MASK) | (debt << DEBT_SHIFT));
+    *pixel = static_cast<uint8_t>((*pixel & ~DEBT_MASK) | (debt << DEBT_SHIFT));
 }
 
 static void set_flag(ink_display_policy_state_t *state, uint8_t *pixel, uint8_t flag) {
     if (flag_of(*pixel) != FLAG_NONE) { state->priv.flagged_count--; }
     if (flag != FLAG_NONE) { state->priv.flagged_count++; }
-    *pixel = (uint8_t)((*pixel & ~FLAG_MASK) | flag);
+    *pixel = static_cast<uint8_t>((*pixel & ~FLAG_MASK) | flag);
 }
 
 static void recompute_max_debt(ink_display_policy_state_t *state) {
@@ -223,8 +222,8 @@ static void recompute_max_debt(ink_display_policy_state_t *state) {
 /* Changed pixels are walked per byte: an unchanged byte skips all 8 pixels (PSRAM is slow; their state is not read). */
 
 /* Some changed pixel in window would exceed `ceiling` after adding `weight`. */
-static bool would_exceed(const ink_display_policy_state_t *state, const uint8_t *shown, const uint8_t *next, bounds_t bounds,
-                         uint32_t weight, uint32_t ceiling) {
+static bool would_exceed(const ink_display_policy_state_t *state, const uint8_t *shown, const uint8_t *next, Bounds bounds, uint32_t weight,
+                         uint32_t ceiling) {
     const ink_display_policy_config_t *config = &state->priv.config;
     for (uint32_t y = bounds.top; y <= bounds.bottom; y++) {
         for (size_t i = bounds.left / 8; i <= bounds.right / 8; i++) {
@@ -232,7 +231,7 @@ static bool would_exceed(const ink_display_policy_state_t *state, const uint8_t 
             if (diff == 0) { continue; }
             for (uint32_t pixel = 0; pixel < 8; pixel++) {
                 const bool changed = (diff & pixel_bit(pixel)) != 0;
-                if (changed && debt_of(*pixel_state(state, (uint32_t)i * 8 + pixel, y)) + weight > ceiling) { return true; }
+                if (changed && debt_of(*pixel_state(state, static_cast<uint32_t>(i) * 8 + pixel, y)) + weight > ceiling) { return true; }
             }
         }
     }
@@ -240,14 +239,14 @@ static bool would_exceed(const ink_display_policy_state_t *state, const uint8_t 
 }
 
 /* Changed pixel: add debt, clear its old edge flag (the waveform just drove it again). */
-static void add_debt(ink_display_policy_state_t *state, const uint8_t *shown, const uint8_t *next, bounds_t bounds, uint32_t weight) {
+static void add_debt(ink_display_policy_state_t *state, const uint8_t *shown, const uint8_t *next, Bounds bounds, uint32_t weight) {
     const ink_display_policy_config_t *config = &state->priv.config;
     for (uint32_t y = bounds.top; y <= bounds.bottom; y++) {
         for (size_t i = bounds.left / 8; i <= bounds.right / 8; i++) {
             const uint8_t diff = diff_byte(config, shown, next, y, i);
             for (uint32_t pixel = 0; pixel < 8 && diff != 0; pixel++) {
                 if ((diff & pixel_bit(pixel)) == 0) { continue; }
-                uint8_t *state_pixel = pixel_state(state, (uint32_t)i * 8 + pixel, y);
+                uint8_t *state_pixel = pixel_state(state, static_cast<uint32_t>(i) * 8 + pixel, y);
                 set_flag(state, state_pixel, FLAG_NONE);
                 set_debt(state_pixel, debt_of(*state_pixel) + weight);
                 if (debt_of(*state_pixel) > state->priv.max_debt) { state->priv.max_debt = debt_of(*state_pixel); }
@@ -264,8 +263,8 @@ static void add_debt(ink_display_policy_state_t *state, const uint8_t *shown, co
 static void mark_window_dirty(ink_display_policy_state_t *state, const uint8_t *shown, const uint8_t *next, ink_display_rect_t window,
                               uint32_t weight) {
     const ink_display_policy_config_t *config = &state->priv.config;
-    for (uint32_t y = window.y; y < (uint32_t)window.y + window.height; y++) {
-        for (uint32_t x = window.x; x < (uint32_t)window.x + window.width; x++) {
+    for (uint32_t y = window.y; y < static_cast<uint32_t>(window.y) + window.height; y++) {
+        for (uint32_t x = window.x; x < static_cast<uint32_t>(window.x) + window.width; x++) {
             uint8_t *state_pixel = pixel_state(state, x, y);
             if (is_white(config, shown, x, y) != is_white(config, next, x, y)) { set_flag(state, state_pixel, FLAG_NONE); }
             set_debt(state_pixel, debt_of(*state_pixel) + weight);
@@ -276,7 +275,7 @@ static void mark_window_dirty(ink_display_policy_state_t *state, const uint8_t *
 
 /* ---- Edge flags (US 11,568,827, col. 11) ---- */
 
-static const int32_t s_cardinal[4][2] = {
+static constexpr int32_t s_cardinal[4][2] = {
     {0,  -1},
     {-1, 0 },
     {1,  0 },
@@ -286,11 +285,11 @@ static const int32_t s_cardinal[4][2] = {
 /* Pixel (x + dx, y + dy) is on the panel. */
 static bool neighbor(const ink_display_policy_config_t *config, uint32_t x, uint32_t y, int32_t dx, int32_t dy, uint32_t *out_x,
                      uint32_t *out_y) {
-    const int64_t nx = (int64_t)x + dx;
-    const int64_t ny = (int64_t)y + dy;
+    const int64_t nx = static_cast<int64_t>(x) + dx;
+    const int64_t ny = static_cast<int64_t>(y) + dy;
     if (nx < 0 || ny < 0 || nx >= config->width || ny >= config->height) { return false; }
-    *out_x = (uint32_t)nx;
-    *out_y = (uint32_t)ny;
+    *out_x = static_cast<uint32_t>(nx);
+    *out_y = static_cast<uint32_t>(ny);
     return true;
 }
 
@@ -302,7 +301,7 @@ static bool any_flag_around(const ink_display_policy_state_t *state, uint32_t x,
     const uint32_t                     top    = y > 0 ? y - 1 : 0;
     const uint32_t                     bottom = y + 1 < config->height ? y + 1 : y;
     for (uint32_t row = top; row <= bottom; row++) {
-        const uint8_t *pixel_state = &state->priv.pixel_state[(size_t)row * config->width];
+        const uint8_t *pixel_state = &state->priv.pixel_state[static_cast<size_t>(row) * config->width];
         for (uint32_t column = left; column <= right; column++) {
             if ((row != y || column != x) && flag_of(pixel_state[column]) != FLAG_NONE) { return true; }
         }
@@ -331,27 +330,27 @@ static uint8_t edge_flag(const ink_display_policy_state_t *state, const uint8_t 
 
 /* Differing bits of row y, byte i; 0 outside the panel. */
 static uint8_t diff_at(const ink_display_policy_config_t *config, const uint8_t *shown, const uint8_t *next, int64_t y, int64_t i) {
-    if (y < 0 || y >= config->height || i < 0 || i >= (int64_t)row_bytes(config)) { return 0; }
-    return diff_byte(config, shown, next, (uint32_t)y, (size_t)i);
+    if (y < 0 || y >= config->height || i < 0 || i >= static_cast<int64_t>(row_bytes(config))) { return 0; }
+    return diff_byte(config, shown, next, static_cast<uint32_t>(y), static_cast<size_t>(i));
 }
 
 /* Pixels of the byte with at least one changed 4-neighbour: row above, row below, left, right. */
 static uint8_t near_change(const ink_display_policy_config_t *config, const uint8_t *shown, const uint8_t *next, uint32_t y, size_t i) {
-    const uint8_t here  = diff_at(config, shown, next, y, (int64_t)i);
-    const uint8_t left  = diff_at(config, shown, next, y, (int64_t)i - 1);
-    const uint8_t right = diff_at(config, shown, next, y, (int64_t)i + 1);
+    const uint8_t here  = diff_at(config, shown, next, y, static_cast<int64_t>(i));
+    const uint8_t left  = diff_at(config, shown, next, y, static_cast<int64_t>(i) - 1);
+    const uint8_t right = diff_at(config, shown, next, y, static_cast<int64_t>(i) + 1);
     /* pixel x + 1 shifted to x, and pixel x - 1 shifted to x */
-    const uint8_t sideways = (uint8_t)((here << 1) | (right >> 7)) | (uint8_t)((here >> 1) | (left << 7));
-    return (uint8_t)(diff_at(config, shown, next, (int64_t)y - 1, (int64_t)i)
-                     | diff_at(config, shown, next, (int64_t)y + 1, (int64_t)i)
-                     | sideways);
+    const uint8_t sideways = static_cast<uint8_t>((here << 1) | (right >> 7)) | static_cast<uint8_t>((here >> 1) | (left << 7));
+    return static_cast<uint8_t>(diff_at(config, shown, next, static_cast<int64_t>(y) - 1, static_cast<int64_t>(i))
+                                | diff_at(config, shown, next, static_cast<int64_t>(y) + 1, static_cast<int64_t>(i))
+                                | sideways);
 }
 
 /*
  * Mark row by row inside the changed window grown by 1 px; only unchanged pixels with no flag and no flagged
  * neighbour. Both flag rules need a changed 4-neighbour, so only unchanged pixels next to a changed one are checked.
  */
-static void mark_edges(ink_display_policy_state_t *state, const uint8_t *shown, const uint8_t *next, bounds_t bounds) {
+static void mark_edges(ink_display_policy_state_t *state, const uint8_t *shown, const uint8_t *next, Bounds bounds) {
     const ink_display_policy_config_t *config = &state->priv.config;
     const uint32_t                     top    = bounds.top > 0 ? bounds.top - 1 : 0;
     const uint32_t                     left   = bounds.left > 0 ? bounds.left - 1 : 0;
@@ -359,9 +358,10 @@ static void mark_edges(ink_display_policy_state_t *state, const uint8_t *shown, 
     const uint32_t                     right  = bounds.right + 1 < config->width ? bounds.right + 1 : config->width - 1U;
     for (uint32_t y = top; y <= bottom; y++) {
         for (size_t i = left / 8; i <= right / 8; i++) {
-            const uint8_t candidates = (uint8_t)(near_change(config, shown, next, y, i) & ~diff_at(config, shown, next, y, (int64_t)i));
+            const uint8_t candidates =
+                static_cast<uint8_t>(near_change(config, shown, next, y, i) & ~diff_at(config, shown, next, y, static_cast<int64_t>(i)));
             for (uint32_t pixel = 0; pixel < 8 && candidates != 0; pixel++) {
-                const uint32_t x = (uint32_t)i * 8 + pixel;
+                const uint32_t x = static_cast<uint32_t>(i) * 8 + pixel;
                 if ((candidates & pixel_bit(pixel)) == 0 || x < left || x > right) { continue; }
                 uint8_t *state_pixel = pixel_state(state, x, y);
                 if (flag_of(*state_pixel) != FLAG_NONE || any_flag_around(state, x, y)) { continue; }
@@ -375,7 +375,7 @@ static void mark_edges(ink_display_policy_state_t *state, const uint8_t *shown, 
 /* ---- Decide ---- */
 
 static uint32_t elapsed_ms(uint32_t from_ms, uint32_t to_ms) {
-    return (uint32_t)(to_ms - from_ms);
+    return to_ms - from_ms;
 }
 
 static bool request_valid(ink_display_policy_request_t request) {
@@ -402,44 +402,46 @@ static bool start_idle_period(ink_display_policy_state_t *state, ink_display_pol
 static ink_display_intent_t resolve_intent(const ink_display_policy_config_t *config, ink_display_intent_t intent,
                                            ink_display_rect_t window) {
     if (intent != INK_DISPLAY_INTENT_AUTO) { return intent; }
-    const uint64_t area   = (uint64_t)window.width * window.height;
-    const uint64_t screen = (uint64_t)config->width * config->height;
+    const uint64_t area   = static_cast<uint64_t>(window.width) * window.height;
+    const uint64_t screen = static_cast<uint64_t>(config->width) * config->height;
     return area * 100 < screen * config->auto_ui_percent ? INK_DISPLAY_INTENT_UI : INK_DISPLAY_INTENT_TEXT;
 }
 
 /* ---- Decisions: built only here, so the action and its field always match ---- */
 
 static ink_display_policy_decision_t decision_none(void) {
-    return (ink_display_policy_decision_t){.action = INK_DISPLAY_ACTION_NONE};
+    ink_display_policy_decision_t d{};
+    d.action = INK_DISPLAY_ACTION_NONE;
+    return d;
 }
 
 static ink_display_policy_decision_t decision_draw(ink_display_intent_t intent, ink_display_rect_t window) {
-    return (ink_display_policy_decision_t){
-        .action    = INK_DISPLAY_ACTION_DRAW,
-        .intent    = intent,
-        .window    = window,
-        .old_plane = INK_DISPLAY_POLICY_OLD_SHOWN,
-    };
+    ink_display_policy_decision_t d{};
+    d.action    = INK_DISPLAY_ACTION_DRAW;
+    d.intent    = intent;
+    d.window    = window;
+    d.old_plane = INK_DISPLAY_POLICY_OLD_SHOWN;
+    return d;
 }
 
 static ink_display_policy_decision_t decision_cleanup(ink_display_cleanup_t cleanup, ink_display_rect_t window) {
-    return (ink_display_policy_decision_t){
-        .action    = INK_DISPLAY_ACTION_CLEANUP,
-        .cleanup   = cleanup,
-        .window    = window,
-        .old_plane = INK_DISPLAY_POLICY_OLD_INVERTED,
-    };
+    ink_display_policy_decision_t d{};
+    d.action    = INK_DISPLAY_ACTION_CLEANUP;
+    d.cleanup   = cleanup;
+    d.window    = window;
+    d.old_plane = INK_DISPLAY_POLICY_OLD_INVERTED;
+    return d;
 }
 
 /* Cleanup fast: only dirty pixels inside `window` are driven; cleanup_plane() builds the old plane, cleanup_done()
  * clears them. Dirty pixels outside (text drawn earlier with debt 1) are left for the idle stages. */
 static ink_display_policy_decision_t decision_fast(ink_display_rect_t window) {
-    return (ink_display_policy_decision_t){
-        .action    = INK_DISPLAY_ACTION_CLEANUP,
-        .cleanup   = INK_DISPLAY_CLEANUP_FAST,
-        .window    = window,
-        .old_plane = INK_DISPLAY_POLICY_OLD_SELECTED,
-    };
+    ink_display_policy_decision_t d{};
+    d.action    = INK_DISPLAY_ACTION_CLEANUP;
+    d.cleanup   = INK_DISPLAY_CLEANUP_FAST;
+    d.window    = window;
+    d.old_plane = INK_DISPLAY_POLICY_OLD_SELECTED;
+    return d;
 }
 
 /* Whole-panel cleanup strong with an inverted old plane; all debt and edge flags back to 0. */
@@ -482,7 +484,7 @@ ink_display_policy_error_t ink_display_policy_decide(ink_display_policy_state_t 
         decide_clean(state, INK_DISPLAY_CLEANUP_STRONG, out_decision);
         return INK_DISPLAY_POLICY_OK;
     }
-    bounds_t changed;
+    Bounds changed;
     if (!find_changed_bounds(config, shown, next, &changed)) {
         state->priv.defer = (request.flags & INK_DISPLAY_POLICY_FLAG_DEFER_CLEANUP) != 0;
         *out_decision     = decision_none();
@@ -531,26 +533,26 @@ ink_display_policy_error_t ink_display_policy_decide(ink_display_policy_state_t 
 
 /* ---- Idle cleanup stages ---- */
 
-typedef struct {
+struct Stage {
     ink_display_cleanup_t cleanup;
     uint32_t              after_ms;
-} stage_t;
+};
 
 /* Stages not yet run that still have work, in order; returns the count. */
-static size_t pending_stages(const ink_display_policy_state_t *state, stage_t out_stages[3]) {
+static size_t pending_stages(const ink_display_policy_state_t *state, Stage out_stages[3]) {
     const ink_display_policy_config_t *config = &state->priv.config;
     const uint8_t                      done   = state->priv.stages_done;
     size_t                             count  = 0;
     if (config->edge_ms > 0 && (done & STAGE_EDGE) == 0 && state->priv.flagged_count > 0) {
         const ink_display_cleanup_t cleanup =
             state->priv.edge_center_done ? INK_DISPLAY_CLEANUP_EDGE_NEIGHBOR : INK_DISPLAY_CLEANUP_EDGE_CENTER;
-        out_stages[count++] = (stage_t){.cleanup = cleanup, .after_ms = config->edge_ms};
+        out_stages[count++] = {.cleanup = cleanup, .after_ms = config->edge_ms};
     }
     if (config->light_ms > 0 && (done & STAGE_LIGHT) == 0 && state->priv.max_debt >= config->debt_light) {
-        out_stages[count++] = (stage_t){.cleanup = INK_DISPLAY_CLEANUP_LIGHT, .after_ms = config->light_ms};
+        out_stages[count++] = {.cleanup = INK_DISPLAY_CLEANUP_LIGHT, .after_ms = config->light_ms};
     }
     if (config->strong_ms > 0 && (done & STAGE_STRONG) == 0 && has_dirt(state)) {
-        out_stages[count++] = (stage_t){.cleanup = INK_DISPLAY_CLEANUP_STRONG, .after_ms = config->strong_ms};
+        out_stages[count++] = {.cleanup = INK_DISPLAY_CLEANUP_STRONG, .after_ms = config->strong_ms};
     }
     return count;
 }
@@ -558,10 +560,12 @@ static size_t pending_stages(const ink_display_policy_state_t *state, stage_t ou
 ink_display_policy_error_t ink_display_policy_idle(const ink_display_policy_state_t *state, uint32_t now_ms,
                                                    ink_display_policy_idle_t *out_idle) {
     if (state == nullptr || out_idle == nullptr) { return INK_DISPLAY_POLICY_ERROR_ARGUMENT; }
-    *out_idle = (ink_display_policy_idle_t){.action = INK_DISPLAY_ACTION_NONE, .wait_ms = INK_DISPLAY_POLICY_WAIT_FOREVER};
+    *out_idle         = {};
+    out_idle->action  = INK_DISPLAY_ACTION_NONE;
+    out_idle->wait_ms = INK_DISPLAY_POLICY_WAIT_FOREVER;
     if (!state->priv.shown_valid || state->priv.after_wake || !state->priv.has_frame || state->priv.defer) { return INK_DISPLAY_POLICY_OK; }
 
-    stage_t        stages[3];
+    Stage          stages[3];
     const size_t   count   = pending_stages(state, stages);
     const uint32_t elapsed = elapsed_ms(state->priv.last_frame_ms, now_ms);
     for (size_t i = 0; i < count; i++) {
@@ -582,7 +586,7 @@ static bool cleanup_valid(ink_display_cleanup_t cleanup) {
 }
 
 static bool in_rect(ink_display_rect_t rect, uint32_t x, uint32_t y) {
-    return x >= rect.x && x < (uint32_t)rect.x + rect.width && y >= rect.y && y < (uint32_t)rect.y + rect.height;
+    return x >= rect.x && x < static_cast<uint32_t>(rect.x) + rect.width && y >= rect.y && y < static_cast<uint32_t>(rect.y) + rect.height;
 }
 
 /* Pixel with debt or an edge flag; cleanup fast drives these inside its window. */
@@ -627,8 +631,8 @@ ink_display_policy_error_t ink_display_policy_cleanup_plane(const ink_display_po
         return INK_DISPLAY_POLICY_ERROR_ARGUMENT;
     }
     const ink_display_policy_config_t *config = &state->priv.config;
-    memcpy(out_old, shown, row_bytes(config) * config->height);
-    bounds_t bounds = empty_bounds();
+    std::memcpy(out_old, shown, row_bytes(config) * config->height);
+    Bounds bounds = empty_bounds();
     for (uint32_t y = 0; y < config->height; y++) {
         for (uint32_t x = 0; x < config->width; x++) {
             if (!selected_for(state, shown, cleanup, x, y)) { continue; }
@@ -636,7 +640,7 @@ ink_display_policy_error_t ink_display_policy_cleanup_plane(const ink_display_po
             add_to_bounds(&bounds, x, y);
         }
     }
-    *out_window = bounds_empty(&bounds) ? (ink_display_rect_t){} : make_window(config, bounds);
+    *out_window = bounds_empty(&bounds) ? ink_display_rect_t{} : make_window(config, bounds);
     if (cleanup == INK_DISPLAY_CLEANUP_STRONG) { *out_window = whole_screen(config); }
     return INK_DISPLAY_POLICY_OK;
 }
@@ -649,7 +653,7 @@ ink_display_policy_error_t ink_display_policy_cleanup_done(ink_display_policy_st
             state->priv.edge_center_done = true;
             break;
         case INK_DISPLAY_CLEANUP_EDGE_NEIGHBOR:
-            for (size_t i = 0; i < count; i++) { state->priv.pixel_state[i] &= (uint8_t)~FLAG_MASK; }
+            for (size_t i = 0; i < count; i++) { state->priv.pixel_state[i] &= static_cast<uint8_t>(~FLAG_MASK); }
             state->priv.flagged_count = 0;
             state->priv.stages_done |= STAGE_EDGE;
             break;
@@ -662,8 +666,8 @@ ink_display_policy_error_t ink_display_policy_cleanup_done(ink_display_policy_st
             break;
         case INK_DISPLAY_CLEANUP_FAST: {
             const ink_display_rect_t window = state->priv.fast_window;
-            for (uint32_t y = window.y; y < (uint32_t)window.y + window.height; y++) {
-                for (uint32_t x = window.x; x < (uint32_t)window.x + window.width; x++) {
+            for (uint32_t y = window.y; y < static_cast<uint32_t>(window.y) + window.height; y++) {
+                for (uint32_t x = window.x; x < static_cast<uint32_t>(window.x) + window.width; x++) {
                     uint8_t *pixel = pixel_state(state, x, y);
                     if (!dirty(*pixel)) { continue; }
                     set_flag(state, pixel, FLAG_NONE);

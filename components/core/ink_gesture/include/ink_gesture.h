@@ -7,6 +7,10 @@
  */
 #include "ink_gesture_types.h"
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /* ---- State ---- */
 
 /** State of one button; used only inside ink_gesture_state_t. */
@@ -123,3 +127,7 @@ int8_t ink_gesture_index_of_button(ink_gesture_button_t button);
  * @return false if nothing is held, or a pointer is NULL.
  */
 bool ink_gesture_progress(const ink_gesture_state_t *state, uint32_t now_ms, ink_gesture_progress_t *out);
+
+#ifdef __cplusplus
+}
+#endif

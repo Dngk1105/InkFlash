@@ -1,11 +1,13 @@
 /* Design: docs/design/wake-session.md */
 #include "ink_session.h"
 
-#include <string.h>
+#include <cstring>
 
 ink_session_error_t ink_session_init(ink_session_state_t *state, uint32_t idle_ms) {
     if (state == nullptr || idle_ms == 0) { return INK_SESSION_ERROR_ARGUMENT; }
-    state->priv = (typeof(state->priv)){.phase = INK_SESSION_PHASE_BOOT, .idle_ms = idle_ms};
+    state->priv         = {};
+    state->priv.phase   = INK_SESSION_PHASE_BOOT;
+    state->priv.idle_ms = idle_ms;
     return INK_SESSION_OK;
 }
 
@@ -15,7 +17,7 @@ ink_session_phase_t ink_session_phase(const ink_session_state_t *state) {
 
 /* true when time a is later than time b; works across the 32-bit wrap. */
 static bool is_after(uint32_t a, uint32_t b) {
-    return (int32_t)(a - b) > 0;
+    return static_cast<int32_t>(a - b) > 0;
 }
 
 /* Time the machine may sleep: idle_ms after the last activity, or the end of keep awake if later. */
@@ -40,7 +42,8 @@ static void arm_or_save(ink_session_state_t *state, uint32_t now_ms, ink_session
 ink_session_error_t ink_session_handle(ink_session_state_t *state, const ink_session_event_t *event, ink_session_output_t *out) {
     if (state == nullptr || event == nullptr || out == nullptr) { return INK_SESSION_ERROR_ARGUMENT; }
     if (event->type >= INK_SESSION_EVENT_COUNT) { return INK_SESSION_ERROR_ARGUMENT; }
-    *out                            = (ink_session_output_t){.action = INK_SESSION_ACTION_NONE};
+    *out                            = {};
+    out->action                     = INK_SESSION_ACTION_NONE;
     const ink_session_phase_t phase = state->priv.phase;
     const uint32_t            now   = event->time_ms;
     switch (event->type) {
@@ -106,10 +109,10 @@ ink_session_error_t ink_session_slot_seal(uint8_t *slot, size_t slot_size, uint1
     const ink_session_slot_header_t header = {
         .magic   = INK_SESSION_SLOT_MAGIC,
         .version = version,
-        .length  = (uint16_t)length,
+        .length  = static_cast<uint16_t>(length),
         .crc     = crc(payload, length),
     };
-    memcpy(slot, &header, sizeof(header)); /* memcpy: the slot start may not be aligned for the header */
+    std::memcpy(slot, &header, sizeof(header)); /* memcpy: the slot start may not be aligned for the header */
     return INK_SESSION_OK;
 }
 
@@ -117,7 +120,7 @@ bool ink_session_slot_check(const uint8_t *slot, size_t slot_size, uint16_t vers
     if (out_length != nullptr) { *out_length = 0; }
     if (slot == nullptr || crc == nullptr || slot_size <= sizeof(ink_session_slot_header_t)) { return false; }
     ink_session_slot_header_t header;
-    memcpy(&header, slot, sizeof(header));
+    std::memcpy(&header, slot, sizeof(header));
     if (header.magic != INK_SESSION_SLOT_MAGIC || header.version != version) { return false; }
     if (header.length > slot_size - sizeof(header)) { return false; }
     if (crc(slot + sizeof(header), header.length) != header.crc) { return false; }

@@ -1,12 +1,12 @@
 /* Design: docs/design/display/display.md */
 #include "ink_frame_slots.h"
 
-typedef enum : uint8_t {
+enum Owner : uint8_t {
     OWNER_FREE,
     OWNER_MAIN,
     OWNER_PENDING,
     OWNER_DISPLAY,
-} owner_t;
+};
 
 static bool valid_frame(int8_t frame) {
     return frame >= 0 && frame < INK_FRAME_SLOTS_COUNT;
@@ -23,12 +23,11 @@ static int8_t find_free(const ink_frame_slots_state_t *state) {
 
 ink_frame_slots_error_t ink_frame_slots_init(ink_frame_slots_state_t *state) {
     if (state == nullptr) { return INK_FRAME_SLOTS_ERROR_ARGUMENT; }
-    *state = (ink_frame_slots_state_t){
-        .priv = {.acquired = INK_FRAME_SLOTS_NONE,
-                 .pending  = INK_FRAME_SLOTS_NONE,
-                 .latest   = INK_FRAME_SLOTS_NONE,
-                 .shown    = INK_FRAME_SLOTS_NONE},
-    };
+    *state               = {};
+    state->priv.acquired = INK_FRAME_SLOTS_NONE;
+    state->priv.pending  = INK_FRAME_SLOTS_NONE;
+    state->priv.latest   = INK_FRAME_SLOTS_NONE;
+    state->priv.shown    = INK_FRAME_SLOTS_NONE;
     return INK_FRAME_SLOTS_OK;
 }
 
@@ -58,17 +57,17 @@ ink_frame_slots_error_t ink_frame_slots_acquire(ink_frame_slots_state_t *state, 
             fill = INK_FRAME_SLOTS_FILL_KEEP;
         }
 
-        *out_lease = (ink_frame_slots_lease_t){
+        *out_lease = {
             .frame     = frame,
             .fill      = fill,
-            .copy_from = fill == INK_FRAME_SLOTS_FILL_COPY ? latest : INK_FRAME_SLOTS_NONE,
+            .copy_from = fill == INK_FRAME_SLOTS_FILL_COPY ? latest : static_cast<int8_t>(INK_FRAME_SLOTS_NONE),
         };
     } else {
         /* A frame is always pending here: the display task holds at most two frames. */
         frame               = state->priv.pending;
         state->priv.pending = INK_FRAME_SLOTS_NONE;
         state->priv.dropped += 1;
-        *out_lease = (ink_frame_slots_lease_t){.frame = frame, .fill = INK_FRAME_SLOTS_FILL_KEEP, .copy_from = INK_FRAME_SLOTS_NONE};
+        *out_lease = {.frame = frame, .fill = INK_FRAME_SLOTS_FILL_KEEP, .copy_from = INK_FRAME_SLOTS_NONE};
     }
     state->priv.owner[frame] = OWNER_MAIN;
     state->priv.acquired     = frame;

@@ -26,7 +26,7 @@ enum : uint8_t {
 
 /* Wrap-safe: valid while the two times are less than 2^31 ms apart. */
 static bool time_reached(uint32_t now_ms, uint32_t time_ms) {
-    return (int32_t)(now_ms - time_ms) >= 0;
+    return static_cast<int32_t>(now_ms - time_ms) >= 0;
 }
 
 static bool config_valid(const ink_gesture_config_t *config) {
@@ -40,7 +40,7 @@ static bool config_valid(const ink_gesture_config_t *config) {
 }
 
 static uint8_t button_bit(uint8_t button_index) {
-    return (uint8_t)(1u << button_index);
+    return static_cast<uint8_t>(1u << button_index);
 }
 
 static int button_index_of(ink_gesture_button_t button) {
@@ -54,10 +54,10 @@ static int button_index_of(ink_gesture_button_t button) {
  * instead of accepting it into a full out. The check below only guards the array. */
 static void emit(ink_gesture_output_t *out, uint8_t modifier, uint8_t button, ink_gesture_type_t type) {
     if (out->count < INK_GESTURE_OUTPUT_MAX) {
-        out->items[out->count++] = (ink_gesture_t){
-            .modifier = (ink_gesture_modifier_t)modifier,
+        out->items[out->count++] = {
+            .modifier = static_cast<ink_gesture_modifier_t>(modifier),
             .source   = INK_GESTURE_SOURCE_BUTTON,
-            .button   = (ink_gesture_button_t)button,
+            .button   = static_cast<ink_gesture_button_t>(button),
             .type     = type,
         };
     }
@@ -182,22 +182,22 @@ enum : uint8_t {
     DEADLINE_HOLD_LONG,
 };
 
-typedef struct {
+struct Deadline {
     bool     found;
     uint8_t  kind;
     uint8_t  button_index;
     uint32_t time_ms;
-} deadline_t;
+};
 
-static void keep_earlier(deadline_t *deadline, uint32_t time_ms, uint8_t kind, uint8_t button_index) {
-    if (!deadline->found || (int32_t)(time_ms - deadline->time_ms) < 0) {
-        *deadline = (deadline_t){.found = true, .kind = kind, .button_index = button_index, .time_ms = time_ms};
+static void keep_earlier(Deadline *deadline, uint32_t time_ms, uint8_t kind, uint8_t button_index) {
+    if (!deadline->found || static_cast<int32_t>(time_ms - deadline->time_ms) < 0) {
+        *deadline = {.found = true, .kind = kind, .button_index = button_index, .time_ms = time_ms};
     }
 }
 
-static deadline_t earliest_deadline(const ink_gesture_state_t *state) {
-    const ink_gesture_config_t *config   = &state->priv.config;
-    deadline_t                  deadline = {.found = false};
+static Deadline earliest_deadline(const ink_gesture_state_t *state) {
+    const ink_gesture_config_t *config = &state->priv.config;
+    Deadline                    deadline{};
     for (uint8_t i = 0; i < INK_GESTURE_BUTTON_COUNT; i++) {
         const ink_gesture_button_state_t *button = &state->priv.buttons[i];
         if (button->locked) { keep_earlier(&deadline, button->lock_until_ms, DEADLINE_DEBOUNCE, i); }
@@ -211,7 +211,7 @@ static deadline_t earliest_deadline(const ink_gesture_state_t *state) {
     return deadline;
 }
 
-static void run_deadline(ink_gesture_state_t *state, const deadline_t *deadline, ink_gesture_output_t *out) {
+static void run_deadline(ink_gesture_state_t *state, const Deadline *deadline, ink_gesture_output_t *out) {
     ink_gesture_button_state_t *button = &state->priv.buttons[deadline->button_index];
     switch (deadline->kind) {
         case DEADLINE_DEBOUNCE:
@@ -240,7 +240,7 @@ static void run_deadline(ink_gesture_state_t *state, const deadline_t *deadline,
 /* Each deadline emits at most one gesture. Stops when out is full; the rest run on the next call. */
 static void run_due_deadlines(ink_gesture_state_t *state, uint32_t now_ms, ink_gesture_output_t *out) {
     while (out->count < INK_GESTURE_OUTPUT_MAX) {
-        const deadline_t deadline = earliest_deadline(state);
+        const Deadline deadline = earliest_deadline(state);
         if (!deadline.found || !time_reached(now_ms, deadline.time_ms)) { return; }
         run_deadline(state, &deadline, out);
     }
@@ -251,7 +251,7 @@ static void run_due_deadlines(ink_gesture_state_t *state, uint32_t now_ms, ink_g
 ink_gesture_error_t ink_gesture_init(ink_gesture_state_t *state, const ink_gesture_config_t *config) {
     if (state == nullptr || config == nullptr) { return INK_GESTURE_ERROR_ARGUMENT; }
     if (!config_valid(config)) { return INK_GESTURE_ERROR_CONFIG; }
-    *state             = (ink_gesture_state_t){};
+    *state             = {};
     state->priv.config = *config;
     return INK_GESTURE_OK;
 }
@@ -303,7 +303,7 @@ ink_gesture_error_t ink_gesture_feed(ink_gesture_state_t *state, const ink_gestu
         button->lock_until_ms = event->time_ms;
         return INK_GESTURE_OK;
     }
-    accept_edge(state, (uint8_t)button_index, pressed, event->time_ms, out);
+    accept_edge(state, static_cast<uint8_t>(button_index), pressed, event->time_ms, out);
     return INK_GESTURE_OK;
 }
 
@@ -316,7 +316,7 @@ ink_gesture_error_t ink_gesture_tick(ink_gesture_state_t *state, uint32_t now_ms
 
 bool ink_gesture_next_deadline(const ink_gesture_state_t *state, uint32_t *out_ms) {
     if (state == nullptr || out_ms == nullptr) { return false; }
-    const deadline_t deadline = earliest_deadline(state);
+    const Deadline deadline = earliest_deadline(state);
     if (deadline.found) { *out_ms = deadline.time_ms; }
     return deadline.found;
 }
@@ -324,11 +324,11 @@ bool ink_gesture_next_deadline(const ink_gesture_state_t *state, uint32_t *out_m
 /* ---- API: button index <-> code ---- */
 
 ink_gesture_button_t ink_gesture_button_of_index(uint8_t index) {
-    return index < INK_GESTURE_BUTTON_COUNT ? (ink_gesture_button_t)button_bit(index) : (ink_gesture_button_t)0;
+    return index < INK_GESTURE_BUTTON_COUNT ? static_cast<ink_gesture_button_t>(button_bit(index)) : static_cast<ink_gesture_button_t>(0);
 }
 
 int8_t ink_gesture_index_of_button(ink_gesture_button_t button) {
-    return (int8_t)button_index_of(button);
+    return static_cast<int8_t>(button_index_of(button));
 }
 
 /* ---- API: progress ---- */
@@ -340,7 +340,7 @@ bool ink_gesture_progress(const ink_gesture_state_t *state, uint32_t now_ms, ink
         const uint32_t ab_pressed_at_ms = state->priv.ab_pressed_at_ms;
         const bool     past_short       = time_reached(now_ms, ab_pressed_at_ms + config->ab_short_ms);
 
-        *out = (ink_gesture_progress_t){
+        *out = {
             .modifier   = INK_GESTURE_MODIFIER_NONE,
             .button     = INK_GESTURE_BUTTON_AB,
             .on_release = past_short ? INK_GESTURE_TYPE_HOLD_AB_SHORT : INK_GESTURE_TYPE_PRESS,
@@ -387,9 +387,9 @@ bool ink_gesture_progress(const ink_gesture_state_t *state, uint32_t now_ms, ink
             next_ms    = long_at_ms;
         }
 
-        *out = (ink_gesture_progress_t){
-            .modifier   = (ink_gesture_modifier_t)button->modifier,
-            .button     = (ink_gesture_button_t)button_bit(i),
+        *out = {
+            .modifier   = static_cast<ink_gesture_modifier_t>(button->modifier),
+            .button     = static_cast<ink_gesture_button_t>(button_bit(i)),
             .on_release = on_release,
             .has_next   = has_next,
             .next       = next,

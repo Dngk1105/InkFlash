@@ -8,6 +8,10 @@
  */
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #define INK_SCENE_STACK_MAX   4 /**< depth of the stack, root included */
 #define INK_SCENE_STATE_BYTES 8 /**< scene state bytes in one entry */
 
@@ -131,3 +135,7 @@ void ink_scene_save(const ink_scene_stack_t *stack, ink_scene_snapshot_t *out);
  * @retval INK_SCENE_ERROR_SNAPSHOT depth is not 1..INK_SCENE_STACK_MAX or a scene id is out of range; the stack is unchanged.
  */
 [[nodiscard]] ink_scene_error_t ink_scene_restore(ink_scene_stack_t *stack, const ink_scene_snapshot_t *in, uint8_t scene_count);
+
+#ifdef __cplusplus
+}
+#endif
