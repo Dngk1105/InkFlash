@@ -44,8 +44,8 @@ C_STD_HEADERS = {
 CPP_STD_HEADERS = C_STD_HEADERS | {
     "cassert", "cctype", "cerrno", "cfloat", "cinttypes", "climits", "cmath", "cstdarg", "cstddef", "cstdint",
     "cstdio", "cstdlib", "cstring", "ctime",
-    "array", "optional", "span", "string_view", "type_traits", "utility", "algorithm", "bit", "limits", "variant",
-    "concepts", "compare", "tuple", "numeric", "iterator", "initializer_list",
+    "array", "expected", "optional", "span", "string_view", "type_traits", "utility", "algorithm", "bit", "limits",
+    "variant", "concepts", "compare", "tuple", "numeric", "iterator", "initializer_list",
 }
 
 BANNED_CPP_HEAP_HEADERS = {
@@ -247,7 +247,7 @@ def check_core_includes(path, hint):
 
 
 def check_no_heap(path, text, core_dirs):
-    """Ban dynamic allocation and heap-allocating STL headers in core/ and apps/ C++20 files."""
+    """Ban dynamic allocation and heap-allocating STL headers in core/ and apps/ C++23 files."""
     if not path.endswith((".cpp", ".hpp")):
         return
     rel = "/" + os.path.relpath(path, ROOT).replace(os.sep, "/")
