@@ -4,11 +4,14 @@
 # (ink_third_party_component) bằng gcc trên PC, kèm test trong <khối>/test/.
 # Unity lấy từ mã nguồn có sẵn trong ESP-IDF, nên cần biến môi trường IDF_PATH.
 cmake_minimum_required(VERSION 3.22)
-project(inkflash_host C)
+project(inkflash_host C CXX)
 set(CMAKE_C_STANDARD 23)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF) # -std=c23, không phần mở rộng GNU
-set(CMAKE_EXPORT_COMPILE_COMMANDS ON) # clangd đọc build-host/compile_commands.json cho file */test/*.c
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF) # -std=c++23, không phần mở rộng GNU
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON) # clangd đọc build-host/compile_commands.json cho file */test/*.c và */test/*.cpp
 
 if(NOT DEFINED ENV{IDF_PATH})
     message(FATAL_ERROR "Cần biến môi trường IDF_PATH (Unity lấy từ ESP-IDF)")
@@ -33,12 +36,17 @@ foreach(list_file ${INK_COMPONENT_LISTS})
     get_filename_component(dir "${list_file}" DIRECTORY)
     get_filename_component(name "${dir}" NAME)
     add_subdirectory("${dir}" "${CMAKE_BINARY_DIR}/${name}")
-    file(GLOB tests "${dir}/test/*.c")
+    file(GLOB tests "${dir}/test/*.c" "${dir}/test/*.cpp")
     foreach(test_src ${tests})
         get_filename_component(test_name "${test_src}" NAME_WE)
         add_executable(${test_name} "${test_src}")
         target_link_libraries(${test_name} PRIVATE ${name} unity)
-        target_compile_options(${test_name} PRIVATE -Wall -Wextra -Werror -pedantic)
+        target_compile_options(${test_name} PRIVATE
+            -Wall -Wextra -Werror -pedantic
+            $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions;-fno-rtti>)
+        if(WIN32)
+            target_link_options(${test_name} PRIVATE -static)
+        endif()
         add_test(NAME ${test_name} COMMAND ${test_name})
     endforeach()
 endforeach()

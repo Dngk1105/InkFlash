@@ -7,9 +7,13 @@ get_filename_component(INK_ROOT_DIR "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 
 # Cờ build chung, gọi sau include(project.cmake) và trước project().
 # API deprecated và #warning thành lỗi build (docs/design/esp-idf-api.md, lớp 2).
+# C++23 dùng chuẩn gnu++23, tắt exceptions và RTTI (khớp sdkconfig.defaults).
 macro(ink_project_flags)
     idf_build_set_property(COMPILE_OPTIONS "-Werror=deprecated-declarations" APPEND)
     idf_build_set_property(COMPILE_OPTIONS "-Werror=cpp" APPEND)
+    idf_build_set_property(CXX_COMPILE_OPTIONS "-std=gnu++23" APPEND)
+    idf_build_set_property(CXX_COMPILE_OPTIONS "-fno-exceptions" APPEND)
+    idf_build_set_property(CXX_COMPILE_OPTIONS "-fno-rtti" APPEND)
 endmacro()
 
 # Gọi sau project(). Sau mỗi lần build, xoá cờ -m*/-f* khỏi compile_commands.json cho clangd
@@ -30,24 +34,42 @@ macro(ink_extra_component_dirs)
     endforeach()
 endmacro()
 
-# Khối C thuần.
-#   ink_core_component(SRCS a.c b.c [REQUIRES ink_khac])
-# Trong ESP-IDF: đăng ký component như bình thường.
-# Trên PC (host test): tạo thư viện tĩnh, biên dịch bằng gcc theo C23 (docs/design/code-structure.md, mục Chuẩn C).
+# Khối lõi thuần (C23 và/hoặc C++23).
+#   ink_core_component(SRCS a.c b.cpp [REQUIRES ink_khac])
+# Trong ESP-IDF: đăng ký component và áp cờ C++23 (-std=c++23 -fno-exceptions -fno-rtti) cho file .cpp.
+# Trên PC (host test): tạo thư viện tĩnh, .c theo C23 (-std=c23), .cpp theo C++23 (-std=c++23 -fno-exceptions -fno-rtti).
 # Include nhầm header ESP-IDF hay dùng phần mở rộng GNU là lỗi build.
 # Là macro (không phải function) vì idf_component_register phải chạy trong scope của component.
 macro(ink_core_component)
     cmake_parse_arguments(INK_CORE "" "" "SRCS;REQUIRES" ${ARGN})
     if(ESP_PLATFORM)
         idf_component_register(SRCS ${INK_CORE_SRCS} INCLUDE_DIRS "include" REQUIRES ${INK_CORE_REQUIRES})
+        if(INK_CORE_SRCS)
+            target_compile_options(${COMPONENT_LIB} PRIVATE
+                $<$<COMPILE_LANGUAGE:CXX>:-std=c++23;-fno-exceptions;-fno-rtti>)
+        endif()
     else()
         get_filename_component(INK_CORE_NAME "${CMAKE_CURRENT_LIST_DIR}" NAME)
         add_library(${INK_CORE_NAME} STATIC ${INK_CORE_SRCS})
         target_include_directories(${INK_CORE_NAME} PUBLIC include)
         target_link_libraries(${INK_CORE_NAME} PUBLIC ${INK_CORE_REQUIRES})
-        target_compile_options(${INK_CORE_NAME} PRIVATE -Wall -Wextra -Werror -pedantic)
+        target_compile_options(${INK_CORE_NAME} PRIVATE
+            -Wall -Wextra -Werror -pedantic
+            $<$<COMPILE_LANGUAGE:CXX>:-std=c++23;-fno-exceptions;-fno-rtti>)
     endif()
 endmacro()
+
+# Áp cờ C++23 (-fno-exceptions -fno-rtti) cho component ngoài core có file .cpp (ink_system, apps).
+# Gọi sau idf_component_register(...) với ${COMPONENT_LIB} (trên ESP-IDF) hoặc tên target (trên PC).
+function(ink_cpp_component_flags target)
+    if(ESP_PLATFORM)
+        target_compile_options(${target} PRIVATE
+            $<$<COMPILE_LANGUAGE:CXX>:-std=gnu++23;-fno-exceptions;-fno-rtti>)
+    else()
+        target_compile_options(${target} PRIVATE
+            $<$<COMPILE_LANGUAGE:CXX>:-std=c++23;-fno-exceptions;-fno-rtti>)
+    endif()
+endfunction()
 
 # Component bọc mã nguồn ngoài nằm trong third_party/ (docs/design/code-structure.md, mục Luật phụ thuộc).
 #   ink_third_party_component(SRCS ink_ten.c
