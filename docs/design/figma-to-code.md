@@ -28,7 +28,7 @@ components/apps/ink_app_deck/
   toàn cục của firmware, nên tiền tố app giữ cho hai app cùng có màn `list` không trùng tên khi link. Công cụ sinh view
   báo lỗi khi tên frame không bắt đầu bằng `<app>_`; `tools/check.py` báo lỗi khi file trong
   `ink_app_<app>/views/` có tên không bắt đầu bằng `<app>_`.
-- File `.gen.c` và `.gen.h` luôn sinh lại từ Figma dưới dạng C23, không sửa tay. File `.gen.h` bọc khai báo trong `#ifdef __cplusplus extern "C"` guard để scene C++20 gọi trực tiếp được. Dòng đầu file ghi nguồn Figma và hash của phần còn
+- File `.gen.c` và `.gen.h` luôn sinh lại từ Figma dưới dạng C23, không sửa tay. File `.gen.h` bọc khai báo trong `#ifdef __cplusplus extern "C"` guard để scene C++23 gọi trực tiếp được. Dòng đầu file ghi nguồn Figma và hash của phần còn
   lại:
 
   ```c

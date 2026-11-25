@@ -128,7 +128,7 @@ terms:
     symbols: [ink_frame_slots_acquire, ink_display_acquire]
   - id: lease
     term: lease
-    meaning: 'kết quả của acquire; gồm frame, fill, copy_from (tầng C++20 bọc bằng RAII FrameLease).'
+    meaning: 'kết quả của acquire; gồm frame, fill, copy_from (tầng C++23 bọc bằng RAII FrameLease).'
     avoid: []
     symbols: [ink_frame_slots_lease_t]
   - id: submit
@@ -263,7 +263,7 @@ terms:
   # ---- Kiến trúc chung ----
   - id: core_module
     term: core module
-    meaning: 'module thuần logic trong components/core/ (C23 hoặc C++20 không exception, không RTTI, không heap): không include ESP-IDF, có host test. Nhận event, trả action.'
+    meaning: 'module thuần logic trong components/core/ (C23 hoặc C++23 không exception, không RTTI, không heap): không include ESP-IDF, có host test. Nhận event, trả action.'
     avoid: [khối lõi, lõi thuần, lõi]
   - id: shell_module
     term: shell module
@@ -283,11 +283,11 @@ terms:
     avoid: [bảng chân]
   - id: raii
     term: RAII
-    meaning: 'Resource Acquisition Is Initialization: giữ tài nguyên (như FrameLease, CanvasScope) trong object C++20 trên stack, tự nhả khi ra khỏi scope.'
+    meaning: 'Resource Acquisition Is Initialization: giữ tài nguyên (như FrameLease, CanvasScope) trong object C++23 trên stack, tự nhả khi ra khỏi scope.'
     avoid: []
   - id: port
     term: port
-    meaning: 'interface tách core module khỏi dịch vụ ngoài (storage, đồng hồ): C++20 interface với constructor injection hoặc link-time DI.'
+    meaning: 'interface tách core module khỏi dịch vụ ngoài (storage, đồng hồ): C++23 interface với constructor injection hoặc link-time DI.'
     avoid: []
 
   # ---- Task và message (ink_system, ink_platform) ----

@@ -37,13 +37,13 @@ Hướng dẫn chuyển đổi đúng bản nằm offline ở `C:\esp\v6.1\esp-i
 | 3. Script kiểm tra   | `tools/check.py` có danh sách cấm: header cũ, hàm cũ, API Arduino (`digitalRead`, `millis`, `delay`)                                                                                                                 | Thứ sót qua lớp 2, code chép từ ví dụ Arduino         |
 
 Template build cùng repo. Khi nâng ESP-IDF lên bản sau, API nào bị đổi thì template build lỗi trước, chỉ ra chỗ
-cần sửa trước khi code thật bị ảnh hưởng. Trong `templates/` có cả mẫu C++20 (`ink_cpp_example`, `ink_app_cpp_example`)
-để kiểm tra cờ C++20 cùng ESP-IDF v6.1.
+cần sửa trước khi code thật bị ảnh hưởng. Trong `templates/` có cả mẫu C++23 (`ink_cpp_example`, `ink_app_cpp_example`)
+để kiểm tra cờ C++23 cùng ESP-IDF v6.1.
 
-### Dùng C++20 với ESP-IDF v6.1
+### Dùng C++23 với ESP-IDF v6.1
 
 - Các module gọi thẳng driver và API ESP-IDF (`platform/`, `drivers/`, `bsp/`, `display/`, `input/`) viết bằng C23; các mẫu trong `templates/components/ink_periph_examples/` vẫn dùng C23.
-- `core/`, `ink_system/`, `apps/` dùng `-std=c++20 -fno-exceptions -fno-rtti` (`CONFIG_COMPILER_CXX_EXCEPTIONS=n`, `CONFIG_COMPILER_CXX_RTTI=n` trong `sdkconfig.defaults`).
+- `core/`, `ink_system/`, `apps/` dùng `-std=c++23 -fno-exceptions -fno-rtti` (`CONFIG_COMPILER_CXX_EXCEPTIONS=n`, `CONFIG_COMPILER_CXX_RTTI=n` trong `sdkconfig.defaults`).
 - Khi file `.cpp` include header C nội bộ hoặc header ESP-IDF chưa có guard, bọc `#include` trong `extern "C" { ... }` hoặc bổ sung `#ifdef __cplusplus extern "C"` vào header nội bộ.
 
 ### Thứ tự tra cứu
