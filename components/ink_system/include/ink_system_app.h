@@ -13,6 +13,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #define INK_SYSTEM_KEEP_AWAKE_MAX_MS 30000 /**< longest wake extension of one ink_system_keep_awake() call, ms */
 
 /* ---- Declared by the app ---- */
@@ -144,3 +148,7 @@ void ink_system_keep_awake(uint32_t ms);
  * @param next Receives the state of the scene on top; NULL cancels.
  */
 void ink_system_after_report(void (*next)(const uint8_t *state));
+
+#ifdef __cplusplus
+}
+#endif

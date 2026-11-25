@@ -14,6 +14,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /* ---- Options ---- */
 
 /** Preset of one draw: profile per temperature band and draw config. */
@@ -121,3 +125,7 @@ bool ink_display_has_pending(void);
  * @retval ESP_ERR_INVALID_ARG options is NULL or invalid (band count, weights, debt thresholds).
  */
 esp_err_t ink_display_set_options(const ink_display_options_t *options);
+
+#ifdef __cplusplus
+}
+#endif

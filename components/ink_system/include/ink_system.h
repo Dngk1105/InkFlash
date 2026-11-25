@@ -11,6 +11,10 @@
 #include "ink_system_app.h"
 #include <stddef.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 typedef struct {
     const ink_hal_button_device_t  *buttons; /**< index 0 = A, 1 = B; must live for the whole program (input resyncs from it) */
     size_t                          button_count;
@@ -33,3 +37,7 @@ typedef struct {
  * @retval ESP_ERR_NO_MEM the main queue, a task or the frames could not be allocated.
  */
 esp_err_t ink_system_start(const ink_system_config_t *config);
+
+#ifdef __cplusplus
+}
+#endif

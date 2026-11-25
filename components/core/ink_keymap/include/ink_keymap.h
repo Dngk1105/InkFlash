@@ -9,6 +9,10 @@
 
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /* ---- Command ---- */
 /*
  * WARN: keymap tables store these as numbers. Shared commands take only the free codes 4..15; app commands start at
@@ -91,3 +95,7 @@ bool ink_keymap_lookup(const ink_keymap_table_t *scene, const ink_keymap_table_t
  * @return INK_GESTURE_WAIT_* bits; INK_GESTURE_WAIT_NONE if button is not A or B.
  */
 ink_gesture_wait_mask_t ink_keymap_wait_mask(const ink_keymap_table_t *scene, const ink_keymap_table_t *app, ink_gesture_button_t button);
+
+#ifdef __cplusplus
+}
+#endif

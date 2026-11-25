@@ -8,4 +8,12 @@
  */
 #include "ink_system_app.h"
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 extern const ink_system_app_t ink_app_foundations;
+
+#ifdef __cplusplus
+}
+#endif

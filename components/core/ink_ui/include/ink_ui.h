@@ -10,6 +10,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /* ---- Errors ---- */
 
 typedef enum : uint8_t {
@@ -291,3 +295,7 @@ void ink_ui_rect_split(ink_ui_rect_t rect, ink_ui_axis_t axis, int16_t gap, cons
  * @return Rect of `size` positioned by the two alignments; it may stick out when `size` is larger than `outer`.
  */
 ink_ui_rect_t ink_ui_rect_align(ink_ui_rect_t outer, ink_ui_size_t size, ink_ui_align_t horizontal, ink_ui_align_t vertical);
+
+#ifdef __cplusplus
+}
+#endif

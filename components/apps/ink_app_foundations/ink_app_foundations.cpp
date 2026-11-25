@@ -1,6 +1,5 @@
 /* Design: docs/design/figma-to-code.md */
-#include "ink_app_foundations.h"
-
+extern "C" {
 #include "esp_log.h"
 #include "ink_display_frame.h"
 #include "ink_platform.h"
@@ -9,6 +8,13 @@
 #include "views/foundations_2_portrait_view.gen.h"
 #include "views/foundations_landscape_view.gen.h"
 #include "views/foundations_portrait_view.gen.h"
+}
+
+#include "ink_app_foundations.h"
+#include "ink_system_app.h"
+#include "ink_system_frame.hpp"
+
+#include <cstdint>
 
 static const char *TAG = "ink_app_foundations";
 
@@ -32,58 +38,57 @@ enum : uint8_t {
 static ink_ui_canvas_t s_portrait;
 static ink_ui_canvas_t s_landscape;
 
-/* ---- One frame ---- */
+/* ---- Page draw context (main task only) ---- */
 
-/* Acquire a frame and bind `canvas` to it; the frame already holds the latest submitted image. */
-static bool begin_frame(ink_ui_canvas_t *canvas) {
-    uint8_t *frame = ink_display_acquire();
-    if (frame == nullptr) {
-        ESP_LOGE(TAG, "acquire");
-        return false;
+struct PageDrawCtx {
+    ink_ui_canvas_t *canvas;
+    uint8_t          page;
+};
+
+static PageDrawCtx s_page_ctx;
+
+/* Draw the current page into the canvas already bound to a frame. */
+static void draw_page_into_canvas(void) {
+    switch (s_page_ctx.page) {
+        case PAGE_LANDSCAPE: {
+            foundations_landscape_view_data_t data{};
+            foundations_landscape_view_draw(s_page_ctx.canvas, &data);
+            break;
+        }
+        case PAGE_2_PORTRAIT: {
+            foundations_2_portrait_view_data_t data{};
+            foundations_2_portrait_view_draw(s_page_ctx.canvas, &data);
+            break;
+        }
+        case PAGE_2_LANDSCAPE: {
+            foundations_2_landscape_view_data_t data{};
+            foundations_2_landscape_view_draw(s_page_ctx.canvas, &data);
+            break;
+        }
+        default: {
+            foundations_portrait_view_data_t data{};
+            foundations_portrait_view_draw(s_page_ctx.canvas, &data);
+            break;
+        }
     }
-    ink_ui_canvas_bind(canvas, frame);
-    return true;
 }
-
-/* Submit the drawn frame; the canvas is unbound so nothing draws into a submitted frame. */
-static void end_frame(ink_ui_canvas_t *canvas, ink_display_intent_t intent, uint8_t flags) {
-    uint8_t        *frame = ink_ui_canvas_frame(canvas, nullptr);
-    const esp_err_t error = ink_display_submit(frame, ink_platform_now_ms(), intent, flags);
-    if (error != ESP_OK) { ESP_LOGE(TAG, "submit: %s", esp_err_to_name(error)); }
-    ink_ui_canvas_bind(canvas, nullptr);
-}
-
-/* ---- Scene main ---- */
 
 /* Draw page `page` over the whole screen: intent PAGE, every pixel may change. */
 static void draw_page(uint8_t page) {
     const bool       landscape = page == PAGE_LANDSCAPE || page == PAGE_2_LANDSCAPE;
     ink_ui_canvas_t *canvas    = landscape ? &s_landscape : &s_portrait;
-    if (!begin_frame(canvas)) { return; }
-    switch (page) {
-        case PAGE_LANDSCAPE: {
-            const foundations_landscape_view_data_t data = {0};
-            foundations_landscape_view_draw(canvas, &data);
-            break;
-        }
-        case PAGE_2_PORTRAIT: {
-            const foundations_2_portrait_view_data_t data = {0};
-            foundations_2_portrait_view_draw(canvas, &data);
-            break;
-        }
-        case PAGE_2_LANDSCAPE: {
-            const foundations_2_landscape_view_data_t data = {0};
-            foundations_2_landscape_view_draw(canvas, &data);
-            break;
-        }
-        default: {
-            const foundations_portrait_view_data_t data = {0};
-            foundations_portrait_view_draw(canvas, &data);
-            break;
-        }
+    s_page_ctx                 = {.canvas = canvas, .page = page};
+    ink::FrameLease lease(*canvas);
+    if (!lease) {
+        ESP_LOGE(TAG, "acquire");
+        return;
     }
-    end_frame(canvas, INK_DISPLAY_INTENT_PAGE, 0);
+    draw_page_into_canvas();
+    const esp_err_t err = lease.submit(ink_platform_now_ms(), INK_DISPLAY_INTENT_PAGE, 0);
+    if (err != ESP_OK) { ESP_LOGE(TAG, "submit: %s", esp_err_to_name(err)); }
 }
+
+/* ---- Scene main ---- */
 
 static void main_enter(uint8_t *state, bool restored) {
     if (!restored || state[0] >= PAGE_COUNT) { state[0] = PAGE_PORTRAIT; }
@@ -98,7 +103,7 @@ static bool main_command(uint8_t *state, ink_keymap_command_t command) {
     switch (command) {
         case INK_KEYMAP_COMMAND_NEXT:
         case INK_KEYMAP_COMMAND_SELECT:
-            state[0] = (uint8_t)((state[0] + 1) % PAGE_COUNT);
+            state[0] = static_cast<uint8_t>((state[0] + 1) % PAGE_COUNT);
             draw_page(state[0]);
             return true;
         default:
@@ -138,12 +143,14 @@ static esp_err_t app_start(const uint8_t *snapshot, size_t length) {
     return ESP_OK;
 }
 
-const ink_system_app_t ink_app_foundations = {
-    .name        = "Foundations",
-    .start       = app_start,
-    .save        = nullptr,
-    .stop        = nullptr,
-    .app_table   = &s_app_table,
-    .scenes      = s_scenes,
-    .scene_count = SCENE_COUNT,
+extern "C" const ink_system_app_t ink_app_foundations = {
+    .name          = "Foundations",
+    .start         = app_start,
+    .save          = nullptr,
+    .stop          = nullptr,
+    .app_table     = &s_app_table,
+    .scenes        = s_scenes,
+    .scene_count   = SCENE_COUNT,
+    .shows_bar     = false,
+    .command_label = nullptr,
 };

@@ -9,6 +9,10 @@
 #include "ink_display_types.h"
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /* ---- Flags of a frame ---- */
 /* NOTE: same values as INK_DISPLAY_POLICY_FLAG_* (static_assert in ink_display.c); repeated here so this header does
  * not pull in the policy. */
@@ -46,3 +50,7 @@ uint8_t *ink_display_acquire(void);
  * @retval ESP_ERR_INVALID_ARG `frame` is not the acquired frame, or intent is out of range.
  */
 esp_err_t ink_display_submit(uint8_t *frame, uint32_t input_ms, ink_display_intent_t intent, uint8_t flags);
+
+#ifdef __cplusplus
+}
+#endif
