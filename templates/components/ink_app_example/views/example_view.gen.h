@@ -26,6 +26,10 @@ typedef struct {
     bool                    show_empty_hint;             /**< ?empty_hint */
 } example_view_data_t;
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /** @brief Draw the whole screen. */
 void example_view_draw(ink_ui_canvas_t *canvas, const example_view_data_t *data);
 
@@ -34,3 +38,7 @@ void example_view_draw_header(ink_ui_canvas_t *canvas, const example_view_data_t
 
 /** @brief Draw part:body only (its own background included). */
 void example_view_draw_body(ink_ui_canvas_t *canvas, const example_view_data_t *data);
+
+#ifdef __cplusplus
+}
+#endif

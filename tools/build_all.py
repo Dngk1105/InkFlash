@@ -33,7 +33,7 @@ def main():
 
     run("Kiểm tra quy ước", [sys.executable, "tools/check.py"])
     run("Cấu hình host test", ["cmake", "-S", "test/host", "-B", "build-host", "-G", "Ninja",
-                               "-DCMAKE_C_COMPILER=gcc"], env)
+                               "-DCMAKE_C_COMPILER=gcc", "-DCMAKE_CXX_COMPILER=g++"], env)
     run("Build host test", ["cmake", "--build", "build-host"], env)
     run("Chạy host test", ["ctest", "--test-dir", "build-host", "--output-on-failure"], env)
     run("Host renderer, view mẫu", [sys.executable, "tools/render_view.py", "example_view"], env)

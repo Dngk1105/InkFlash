@@ -16,8 +16,8 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GLOSSARY = "docs/glossary.yaml"
-TEXT_EXT = (".c", ".h", ".md", ".py", ".txt", ".cmake", ".yaml", ".yml", ".json", ".html", ".js")
-CODE_EXT = (".c", ".h")
+TEXT_EXT = (".c", ".cpp", ".h", ".hpp", ".md", ".py", ".txt", ".cmake", ".yaml", ".yml", ".json", ".html", ".js")
+CODE_EXT = (".c", ".cpp", ".h", ".hpp")
 
 # Tags listed in docs/writing-comments.md and in better-todo-tree.general.tags (.vscode/settings.json). Keep them in sync.
 TAGS = ("TODO", "FIXME", "BUG", "HACK", "PERF", "REVIEW", "EXTEND", "WARN", "NOTE")
@@ -89,11 +89,13 @@ def line_of(text, pos):
 # ---- C comments ----
 
 def comment_spans(text):
-    """(start, end) of every comment in C source; skips string and char literals."""
+    """(start, end) of every comment in C/C++ source; skips string/char literals and C++ digit separators."""
     spans, i, n = [], 0, len(text)
     while i < n:
         c = text[i]
-        if c in "\"'":
+        if c == "'" and i > 0 and text[i - 1].isalnum():
+            i += 1
+        elif c in "\"'":
             j = i + 1
             while j < n and text[j] != c and text[j] != "\n":
                 j += 2 if text[j] == "\\" else 1
@@ -114,7 +116,7 @@ def comment_spans(text):
 
 
 def prose_spans(rel, text):
-    """Parts of a file written as prose: whole .md file, comments of .c/.h."""
+    """Parts of a file written as prose: whole .md file, comments of .c/.cpp/.h/.hpp."""
     if rel.endswith(".md"):
         return [(0, len(text))]
     if rel.endswith(CODE_EXT):
@@ -153,12 +155,56 @@ def check_tags(rel, text, errors):
 
 
 DECL_RE = re.compile(r"^[A-Za-z_\[][^;{}()#]*?\b([A-Za-z_]\w*)\s*\([^;{}]*\)\s*;", re.M)
+CPP_DECL_RE = re.compile(
+    r"^[ \t]*(?:[A-Za-z_~\[](?:[^;{}():#]|::)*?\b)?(~?[A-Za-z_]\w*)\s*\([^;{}]*\)\s*(?:const|noexcept|override|final|volatile|&|&&|=\s*0|\s)*;",
+    re.M,
+)
+ACCESS_RE = re.compile(r"\b(public|protected|private)\s*:")
+
+
+def _cpp_brace_scopes(code):
+    """For each char index in code, return whether it sits in a public declaration scope (top/namespace/extern/public class)."""
+    stack = []  # list of [kind, access], kind in {"namespace", "extern", "class", "other"}
+    public_at = []
+    stmt_start = 0
+    for i, ch in enumerate(code):
+        in_public = all(k in ("namespace", "extern", "class") for k, _ in stack) and (
+            not stack or stack[-1][0] != "class" or stack[-1][1] == "public"
+        )
+        public_at.append(in_public)
+        if ch == ";":
+            stmt_start = i + 1
+        elif ch == ":" and stack and stack[-1][0] == "class":
+            seg = code[max(stmt_start, i - 16):i + 1]
+            am = ACCESS_RE.search(seg)
+            if am:
+                stack[-1][1] = am.group(1)
+                stmt_start = i + 1
+        elif ch == "{":
+            header = code[stmt_start:i]
+            if re.search(r"\bnamespace\b", header):
+                stack.append(["namespace", "public"])
+            elif re.search(r'\bextern\s+"C"', header):
+                stack.append(["extern", "public"])
+            elif re.search(r"\bclass\b", header) and "(" not in header:
+                stack.append(["class", "private"])
+            elif re.search(r"\bstruct\b", header) and "(" not in header:
+                stack.append(["class", "public"])
+            else:
+                stack.append(["other", "other"])
+            stmt_start = i + 1
+        elif ch == "}":
+            if stack:
+                stack.pop()
+            stmt_start = i + 1
+    return public_at
 
 
 def check_doxygen(rel, text, errors):
-    """Public header: each function prototype has /** ... */ with @brief; error-returning ones have @retval."""
-    if "/include/" not in "/" + rel or not rel.endswith(".h"):
+    """Public header: each function/method prototype has /** ... */ with @brief; error-returning ones have @retval."""
+    if "/include/" not in "/" + rel or not rel.endswith((".h", ".hpp")):
         return
+    is_cpp = rel.endswith(".hpp")
     spans = comment_spans(text)
     code = list(text)
     for s, e in spans:
@@ -166,13 +212,22 @@ def check_doxygen(rel, text, errors):
             if code[k] != "\n":
                 code[k] = " "
     code = "".join(code)
-    depth = 0
-    depth_at = []
-    for ch in code:
-        depth_at.append(depth)
-        depth += (ch == "{") - (ch == "}")
-    for m in DECL_RE.finditer(code):
-        if depth_at[m.start()] != 0 or m.group(0).lstrip().startswith("typedef"):
+    if is_cpp:
+        public_at = _cpp_brace_scopes(code)
+        matches = CPP_DECL_RE.finditer(code)
+    else:
+        depth = 0
+        depth_at = []
+        for ch in code:
+            depth_at.append(depth)
+            depth += (ch == "{") - (ch == "}")
+        public_at = [d == 0 for d in depth_at]
+        matches = DECL_RE.finditer(code)
+    for m in matches:
+        decl = m.group(0).lstrip()
+        if not public_at[m.start(1)] or decl.startswith(("typedef", "using", "friend", "return", "static_assert")):
+            continue
+        if is_cpp and (re.search(r"=\s*(default|delete)\s*;$", decl) or "(*" in decl):
             continue
         before = text[:m.start()].rstrip()
         doc = next((text[s:e] for s, e in reversed(spans) if e == len(before)), None)
@@ -182,7 +237,7 @@ def check_doxygen(rel, text, errors):
             continue
         if "@brief" not in doc:
             errors.append(f"{where}: thiếu @brief")
-        returns_error = re.search(r"\b(esp_err_t|\w+_error_t)\b", m.group(0).split(m.group(1))[0])
+        returns_error = re.search(r"\b(esp_err_t|\w+_error_t)\b", decl.split(m.group(1))[0])
         if returns_error and "@retval" not in doc:
             errors.append(f"{where}: trả mã lỗi nhưng thiếu @retval")
 

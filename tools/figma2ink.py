@@ -844,12 +844,20 @@ class Generator:
         lines.extend(self.struct_fields(top.fields))
         lines.append(f"}} {v}_data_t;")
         lines.append("")
+        lines.append("#ifdef __cplusplus")
+        lines.append('extern "C" {')
+        lines.append("#endif")
+        lines.append("")
         lines.append("/** @brief Draw the whole screen. */")
         lines.append(f"void {v}_draw(ink_ui_canvas_t *canvas, const {v}_data_t *data);")
         for part, _ in parts:
             lines.append("")
             lines.append(f"/** @brief Draw part:{part} only (its own background included). */")
             lines.append(f"void {v}_draw_{part}(ink_ui_canvas_t *canvas, const {v}_data_t *data);")
+        lines.append("")
+        lines.append("#ifdef __cplusplus")
+        lines.append("}")
+        lines.append("#endif")
         return "\n".join(lines) + "\n"
 
     def struct_fields(self, fields):
