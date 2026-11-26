@@ -188,7 +188,6 @@ void accept_edge(State &state, uint8_t button_index, bool pressed, uint32_t time
 
 enum class DeadlineKind : uint8_t {
     Debounce,
-    Hold, /* REVIEW(gesture): earliest_deadline() never returns it; drop it with its case in run_deadline()? */
     Double,
     AbLong,
     HoldLong,
@@ -226,10 +225,6 @@ void run_deadline(State &state, const Deadline &deadline, Output &out) {
         case DeadlineKind::Debounce:
             button.locked = false;
             if (button.raw != button.stable) { accept_edge(state, deadline.button_index, button.raw, deadline.time_ms, out); }
-            break;
-        case DeadlineKind::Hold:
-            emit_for(out, button, deadline.button_index, INK_GESTURE_TYPE_HOLD);
-            button.phase = PHASE_WAIT_RELEASE;
             break;
         case DeadlineKind::Double:
             emit_for(out, button, deadline.button_index, INK_GESTURE_TYPE_PRESS);

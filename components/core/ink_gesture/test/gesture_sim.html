@@ -554,7 +554,7 @@ const MODE_BLOCK   = 3;
 const MODE_NAMES = ["NORMAL", "AB", "AB_DONE", "BLOCK"];
 
 /* enum class DeadlineKind của C++. */
-const DeadlineKind = {Debounce: 0, Hold: 1, Double: 2, AbLong: 3, HoldLong: 4};
+const DeadlineKind = {Debounce: 0, Double: 1, AbLong: 2, HoldLong: 3};
 const DEADLINE_NAMES = ["debounce", "hold", "double", "ab_long", "hold_long"];
 
 function new_button_state()
@@ -762,10 +762,6 @@ function run_deadline(state, deadline, out)
         case DeadlineKind.Debounce:
             button.locked = false;
             if (button.raw !== button.stable) { accept_edge(state, deadline.button_index, button.raw, deadline.time_ms, out); }
-            break;
-        case DeadlineKind.Hold:
-            emit_for(state, out, button, deadline.button_index, TYPE_HOLD);
-            button.phase = PHASE_WAIT_RELEASE;
             break;
         case DeadlineKind.Double:
             emit_for(state, out, button, deadline.button_index, TYPE_PRESS);
