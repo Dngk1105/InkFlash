@@ -1,6 +1,7 @@
 # Thiết kế: docs/design/tasks.md
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/ink.cmake)
-idf_component_register(SRCS "ink_system.cpp" "ink_system_bar.cpp" "views/system_bar_portrait_view.gen.c"
+idf_component_register(SRCS "ink_system.cpp" "ink_system_apps.cpp" "ink_system_bar.cpp" "ink_system_sleep.cpp"
+                            "views/system_bar_portrait_view.gen.c"
                        INCLUDE_DIRS "include"
                        REQUIRES ink_hal ink_display ink_keymap ink_ui
                        PRIV_REQUIRES freertos ink_bar ink_input ink_platform ink_scene ink_session)

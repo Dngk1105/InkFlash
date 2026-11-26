@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <!-- Thiết kế: docs/design/app-framework.md, docs/writing-visualizations.md -->
 <!--
-  Mô phỏng ink_scene trên trình duyệt. Phần "Lõi" chép từng hàm của ink_scene.c sang JS, cùng tên;
-  sửa ink_scene.c thì sửa phần này trong cùng commit. Tab "Host test" chạy lại test_ink_scene.c
+  Mô phỏng ink_scene trên trình duyệt. Phần "Lõi" chép từng hàm và method của ink_scene.cpp (class SceneStack) sang JS, cùng tên;
+  sửa ink_scene.cpp hoặc ink_scene.hpp thì sửa phần này trong cùng commit. Tab "Host test" chạy lại test_ink_scene.cpp
   trên bản JS: qua ở đây và qua ở ctest thì bản JS khớp bản C ở các ca đó.
 -->
 <html lang="vi" data-preset="editorial" data-theme="light">
@@ -576,19 +576,19 @@
                 <div class="button-grid">
                     <button class="btn primary" id="btnPush">
                         Push
-                        <span>ink_scene_push()</span>
+                        <span>SceneStack::push()</span>
                     </button>
                     <button class="btn" id="btnPop">
                         Pop
-                        <span>ink_scene_pop()</span>
+                        <span>SceneStack::pop()</span>
                     </button>
                     <button class="btn" id="btnReplace">
                         Replace
-                        <span>ink_scene_replace()</span>
+                        <span>SceneStack::replace()</span>
                     </button>
                     <button class="btn" id="btnReset">
                         Reset
-                        <span>ink_scene_reset()</span>
+                        <span>SceneStack::reset()</span>
                     </button>
                 </div>
             </div>
@@ -603,11 +603,11 @@
                 <div class="button-grid">
                     <button class="btn" id="btnSaveSnapshot">
                         Save Snapshot
-                        <span>ink_scene_save()</span>
+                        <span>SceneStack::save()</span>
                     </button>
                     <button class="btn" id="btnRestoreSnapshot">
                         Restore
-                        <span>ink_scene_restore()</span>
+                        <span>SceneStack::restore()</span>
                     </button>
                 </div>
 
@@ -653,7 +653,7 @@
             <div class="card">
                 <h2>Nhật ký Thao tác (Execution Log)</h2>
                 <div class="log-box" id="logBox">
-                    <div class="log-entry log-step">[Khởi động] Đã khởi tạo ink_scene_stack với root_id = 0.</div>
+                    <div class="log-entry log-step">[Khởi động] Đã gọi SceneStack::init(root_id = 0).</div>
                 </div>
             </div>
         </div>
@@ -661,7 +661,7 @@
         <!-- Cột phải: Inspector & Giải thích -->
         <div class="column">
             <div class="card">
-                <h2>Trạng thái Nội bộ (stack.priv)</h2>
+                <h2>Trạng thái Nội bộ (SceneStack)</h2>
                 <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--text-muted);">
                     <span>Stack Depth</span>
                     <span id="depthText">1 / 4</span>
@@ -671,19 +671,19 @@
                 </div>
 
                 <table class="data-table">
-                    <tr><th>priv.depth:</th><td id="privDepth">1</td></tr>
+                    <tr><th>depth_:</th><td id="privDepth">1</td></tr>
                     <tr><th>Top Scene ID:</th><td id="topSceneId">0</td></tr>
                     <tr><th>Top Scene State:</th><td id="topSceneState">00 00 00...</td></tr>
-                    <tr><th>Mã lỗi gần nhất:</th><td id="lastError" style="color:var(--brand-green); font-weight:700;">INK_SCENE_OK (0)</td></tr>
+                    <tr><th>Mã lỗi gần nhất:</th><td id="lastError" style="color:var(--brand-green); font-weight:700;">SceneError::Ok (0)</td></tr>
                 </table>
             </div>
 
             <div class="card">
                 <h2>Đặc tả Khối ink_scene</h2>
                 <div style="font-size:12px; line-height:1.55; color:var(--text-muted)">
-                    <p style="margin:0 0 6px"><strong style="color:var(--text)">Stack độ sâu tối đa 4</strong> (<code>INK_SCENE_STACK_MAX = 4</code>): Đủ cho flow lồng nhau của app.</p>
-                    <p style="margin:0 0 6px"><strong style="color:var(--text)">State 8 bytes</strong> (<code>INK_SCENE_STATE_BYTES = 8</code>): Số nguyên thuần (plain numbers, không con trỏ).</p>
-                    <p style="margin:0 0 6px"><strong style="color:var(--text)">Root scene không bị pop</strong>: Khi chỉ còn root (depth = 1), <code>ink_scene_pop()</code> trả về <code>INK_SCENE_ERROR_EMPTY</code>. Thoát app thực hiện qua phím Home ở shell hệ thống.</p>
+                    <p style="margin:0 0 6px"><strong style="color:var(--text)">Stack độ sâu tối đa 4</strong> (<code>kSceneStackMax = 4</code>): Đủ cho flow lồng nhau của app.</p>
+                    <p style="margin:0 0 6px"><strong style="color:var(--text)">State 8 bytes</strong> (<code>kSceneStateBytes = 8</code>): Số nguyên thuần (plain numbers, không con trỏ).</p>
+                    <p style="margin:0 0 6px"><strong style="color:var(--text)">Root scene không bị pop</strong>: Khi chỉ còn root (depth = 1), <code>SceneStack::pop()</code> trả về <code>SceneError::Empty</code>. Thoát app thực hiện qua phím Home ở shell hệ thống.</p>
                     <p style="margin:0 0 6px"><strong style="color:var(--text)">Snapshot trong RTC slot</strong>: Cấu trúc snapshot gói gọn trong 37 bytes (&le; 40 bytes quy định của RTC slot), lưu qua deep sleep.</p>
                     <p style="margin:0"><strong style="color:var(--text)">Bảo vệ nguyên vẹn</strong>: Khi <code>restore</code> thất bại do snapshot hỏng, stack hiện tại được giữ nguyên vẹn 100%.</p>
                 </div>
@@ -698,7 +698,7 @@
                 <h2>Điều khiển Kiểm thử</h2>
                 <button class="btn primary" id="btnRunTests" style="width:100%; margin-bottom:12px;">Chạy lại toàn bộ kiểm thử</button>
                 <div style="font-size:12px; line-height:1.5; color:var(--text-muted)">
-                    Chạy lại 11 ca kiểm thử từ <code>test/test_ink_scene.c</code> được chuyển thể 1:1 sang JavaScript.
+                    Chạy lại 12 ca kiểm thử từ <code>test/test_ink_scene.cpp</code> được chuyển thể 1:1 sang JavaScript.
                 </div>
             </div>
         </div>
@@ -707,7 +707,7 @@
             <div class="card">
                 <div class="test-summary">
                     <span class="test-badge pass" id="testBadge">PASS</span>
-                    <span id="testSummaryText" style="font-weight:600;">11 / 11 tests passed</span>
+                    <span id="testSummaryText" style="font-weight:600;">12 / 12 tests passed</span>
                 </div>
                 <div class="test-list" id="testList"></div>
             </div>
@@ -717,169 +717,154 @@
 
 <script>
 /* =========================================================================================
- * PHẦN 1: LÕI ink_scene CHÉP 1:1 TỪ C SANG JS (components/core/ink_scene/ink_scene.c)
- * Sửa ink_scene.c thì sửa phần này trong cùng commit.
+ * PHẦN 1: LÕI SceneStack CHÉP 1:1 TỪ C++ SANG JS (components/core/ink_scene/ink_scene.cpp, include/ink_scene.hpp)
+ * Sửa ink_scene.cpp hoặc ink_scene.hpp thì sửa phần này trong cùng commit.
+ * Quy ước: std::expected / mã lỗi -> SceneError; con trỏ nullptr -> null; tham chiếu -> object JS.
  * ========================================================================================= */
 
-const INK_SCENE_STACK_MAX = 4;
-const INK_SCENE_STATE_BYTES = 8;
+const kSceneStackMax = 4; /* depth of the stack, root included */
+const kSceneStateBytes = 8; /* scene state bytes in one entry */
 
-const INK_SCENE_OK = 0;
-const INK_SCENE_ERROR_ARGUMENT = 1;
-const INK_SCENE_ERROR_FULL = 2;
-const INK_SCENE_ERROR_EMPTY = 3;
-const INK_SCENE_ERROR_SNAPSHOT = 4;
+/* ---- Errors ---- */
 
-const ERROR_NAMES = [
-    "INK_SCENE_OK",
-    "INK_SCENE_ERROR_ARGUMENT",
-    "INK_SCENE_ERROR_FULL",
-    "INK_SCENE_ERROR_EMPTY",
-    "INK_SCENE_ERROR_SNAPSHOT"
-];
+const SceneError = Object.freeze({
+    Ok: 0,
+    Uninitialized: 1, /* replace before init() */
+    Full: 2,          /* push at kSceneStackMax */
+    Empty: 3,         /* pop with only the root left */
+    Snapshot: 4       /* snapshot depth is not 1..kSceneStackMax, or a scene id is out of range */
+});
 
 function u32(v) { return v >>> 0; }
 function i32(v) { return v | 0; }
 
+/* ---- Data ---- */
+
+/* SceneEntry{} : value-initialized, all zero. */
+function make_entry() {
+    return {
+        scene_id: 0,
+        state: new Uint8Array(kSceneStateBytes)
+    };
+}
+
+/* SceneSnapshot{} : value-initialized, all zero. */
+function make_snapshot() {
+    return {
+        depth: 0,
+        entries: Array.from({ length: kSceneStackMax }, () => make_entry())
+    };
+}
+
+/* Copy assignment of a SceneEntry (trivially copyable struct). */
 function entry_copy(dst, src) {
     dst.scene_id = src.scene_id;
     dst.state.set(src.state);
 }
 
-/* ---- Leaf functions ---- */
+/* ---- Leaf functions (anonymous namespace in ink_scene.cpp) ---- */
 
-/* Set one entry to `scene_id` and a copy of `state`; a NULL `state` zeroes the state bytes. */
+/* Set one entry to `scene_id` and a copy of `state`; a nullptr `state` zeroes the state bytes. */
 function entry_write(entry, scene_id, state) {
-    if (entry == null) { return; }
     entry.scene_id = scene_id & 0xFF;
     if (state != null) {
-        for (let i = 0; i < INK_SCENE_STATE_BYTES; i++) {
-            entry.state[i] = state[i] !== undefined ? (state[i] & 0xFF) : 0;
-        }
+        for (let i = 0; i < kSceneStateBytes; i++) { entry.state[i] = state[i] & 0xFF; }
     } else {
         entry.state.fill(0);
     }
 }
 
-/* True when the snapshot depth is 1..INK_SCENE_STACK_MAX and every scene id of the used entries is below scene_count. */
+/* True when the snapshot depth is 1..kSceneStackMax and every scene id of the used entries is below scene_count. */
 function snapshot_valid(snapshot, scene_count) {
-    if (snapshot == null) { return false; }
-    if (snapshot.depth < 1 || snapshot.depth > INK_SCENE_STACK_MAX) { return false; }
+    if (snapshot.depth < 1 || snapshot.depth > kSceneStackMax) { return false; }
     for (let i = 0; i < snapshot.depth; i++) {
         if (snapshot.entries[i].scene_id >= scene_count) { return false; }
     }
     return true;
 }
 
-/* ---- Public leaves ---- */
+/* ---- Stack ---- */
 
-function ink_scene_init(stack, root_id) {
-    if (stack == null) { return; }
-    /* memset(stack, 0, sizeof(*stack)); unused entries are zero, so a saved snapshot has no stale bytes */
-    stack.priv = {
-        depth: 0,
-        entries: Array.from({ length: INK_SCENE_STACK_MAX }, () => ({
-            scene_id: 0,
-            state: new Uint8Array(INK_SCENE_STATE_BYTES)
-        }))
-    };
-    stack.priv.depth = 1;
-    entry_write(stack.priv.entries[0], root_id, null);
-}
+/* Scene stack; depth 0 until init() or restore(). */
+class SceneStack {
+    depth_ = 0;
+    entries_ = Array.from({ length: kSceneStackMax }, () => make_entry());
 
-function ink_scene_pop(stack) {
-    if (stack == null || stack.priv == null) { return INK_SCENE_ERROR_ARGUMENT; }
-    if (stack.priv.depth <= 1) { return INK_SCENE_ERROR_EMPTY; }
-    stack.priv.depth--;
-    return INK_SCENE_OK;
-}
-
-function ink_scene_reset(stack) {
-    if (stack == null || stack.priv == null) { return; }
-    stack.priv.depth = 1;
-}
-
-function ink_scene_top(stack) {
-    if (stack == null || stack.priv == null || stack.priv.depth === 0) { return null; }
-    return stack.priv.entries[stack.priv.depth - 1];
-}
-
-function ink_scene_depth(stack) {
-    if (stack == null || stack.priv == null) { return 0; }
-    return stack.priv.depth;
-}
-
-function ink_scene_entry_at(stack, index) {
-    if (stack == null || stack.priv == null || index >= stack.priv.depth) { return null; }
-    return stack.priv.entries[index];
-}
-
-function ink_scene_save(stack, out) {
-    if (stack == null || stack.priv == null || out == null) { return; }
-    /* memset(out, 0, sizeof(*out)); unused entries are zero, so the bytes depend only on the used entries */
-    out.depth = 0;
-    if (!out.entries) {
-        out.entries = Array.from({ length: INK_SCENE_STACK_MAX }, () => ({
-            scene_id: 0,
-            state: new Uint8Array(INK_SCENE_STATE_BYTES)
-        }));
-    } else {
-        for (let i = 0; i < INK_SCENE_STACK_MAX; i++) {
-            if (!out.entries[i]) {
-                out.entries[i] = { scene_id: 0, state: new Uint8Array(INK_SCENE_STATE_BYTES) };
-            } else {
-                out.entries[i].scene_id = 0;
-                out.entries[i].state.fill(0);
-            }
-        }
+    /* Start over with only the root scene, its state zeroed. */
+    init(root_id) {
+        this.entries_ = Array.from({ length: kSceneStackMax }, () => make_entry()); /* unused entries are zero, so a saved snapshot has no stale bytes */
+        this.depth_ = 1;
+        entry_write(this.entries_[0], root_id, null);
     }
-    out.depth = stack.priv.depth;
-    for (let i = 0; i < stack.priv.depth && i < INK_SCENE_STACK_MAX; i++) {
-        entry_copy(out.entries[i], stack.priv.entries[i]);
+
+    /* Push a scene on top; Full when the stack is at kSceneStackMax (unchanged). */
+    push(scene_id, state) {
+        if (this.depth_ >= kSceneStackMax) { return SceneError.Full; }
+        entry_write(this.entries_[this.depth_], scene_id, state);
+        this.depth_++;
+        return SceneError.Ok;
     }
-}
 
-/* ---- Step lists ---- */
-
-function ink_scene_push(stack, scene_id, state) {
-    if (stack == null || stack.priv == null) { return INK_SCENE_ERROR_ARGUMENT; }
-    if (stack.priv.depth >= INK_SCENE_STACK_MAX) { return INK_SCENE_ERROR_FULL; }
-    entry_write(stack.priv.entries[stack.priv.depth], scene_id, state);
-    stack.priv.depth++;
-    return INK_SCENE_OK;
-}
-
-function ink_scene_replace(stack, scene_id, state) {
-    const top = ink_scene_top(stack);
-    if (top == null) { return INK_SCENE_ERROR_ARGUMENT; }
-    entry_write(top, scene_id, state);
-    return INK_SCENE_OK;
-}
-
-function ink_scene_restore(stack, in_snapshot, scene_count) {
-    if (stack == null || stack.priv == null || in_snapshot == null) { return INK_SCENE_ERROR_ARGUMENT; }
-    if (!snapshot_valid(in_snapshot, scene_count)) { return INK_SCENE_ERROR_SNAPSHOT; }
-    stack.priv.depth = in_snapshot.depth;
-    for (let i = 0; i < in_snapshot.depth; i++) {
-        entry_copy(stack.priv.entries[i], in_snapshot.entries[i]);
+    /* Remove the scene on top; Empty when only the root is left. */
+    pop() {
+        if (this.depth_ <= 1) { return SceneError.Empty; }
+        this.depth_--;
+        return SceneError.Ok;
     }
-    return INK_SCENE_OK;
-}
 
-/* Helper tạo snapshot rỗng */
-function make_snapshot() {
-    return {
-        depth: 0,
-        entries: Array.from({ length: INK_SCENE_STACK_MAX }, () => ({
-            scene_id: 0,
-            state: new Uint8Array(INK_SCENE_STATE_BYTES)
-        }))
-    };
+    /* Overwrite the scene on top; the depth stays. */
+    replace(scene_id, state) {
+        const entry = this.top();
+        if (entry == null) { return SceneError.Uninitialized; }
+        entry_write(entry, scene_id, state);
+        return SceneError.Ok;
+    }
+
+    /* Drop every entry above the root; the root entry and its state are kept. */
+    reset() {
+        this.depth_ = 1;
+    }
+
+    /* Get the entry on top; null when depth is 0. */
+    top() {
+        if (this.depth_ === 0) { return null; }
+        return this.entries_[this.depth_ - 1];
+    }
+
+    /* Number of entries; 0 before init(). */
+    depth() {
+        return this.depth_;
+    }
+
+    /* Get the entry at `index`, counted from the root; null if index is not below the depth. */
+    at(index) {
+        if (index >= this.depth_) { return null; }
+        return this.entries_[index];
+    }
+
+    /* Copy the stack into a snapshot; unused entries are zero, so the bytes depend only on the used entries. */
+    save() {
+        const snapshot = make_snapshot(); /* unused entries are zero, so the bytes depend only on the used entries */
+        snapshot.depth = this.depth_;
+        for (let i = 0; i < this.depth_ && i < kSceneStackMax; i++) { entry_copy(snapshot.entries[i], this.entries_[i]); }
+        return snapshot;
+    }
+
+    /* Rebuild the stack from a snapshot; Snapshot when depth or a scene id is out of range (stack unchanged). */
+    restore(snapshot, scene_count) {
+        if (!snapshot_valid(snapshot, scene_count)) { return SceneError.Snapshot; }
+        this.depth_ = snapshot.depth;
+        for (let i = 0; i < snapshot.depth; i++) { entry_copy(this.entries_[i], snapshot.entries[i]); }
+        return SceneError.Ok;
+    }
 }
 
 /* =========================================================================================
  * PHẦN 2: ĐIỀU KHIỂN GIAO DIỆN VÀ MÔ PHỎNG TƯƠNG TÁC
  * ========================================================================================= */
+
+/* Chỉ có ở bản JS: tên enumerator để in log và bảng trạng thái. */
+const SCENE_ERROR_NAMES = Object.keys(SceneError).map(name => `SceneError::${name}`);
 
 const SCENE_NAMES = {
     0: "Home",
@@ -889,9 +874,9 @@ const SCENE_NAMES = {
     4: "Stats"
 };
 
-let liveStack = {};
+const liveStack = new SceneStack();
 let liveSnapshot = null;
-let lastResultCode = INK_SCENE_OK;
+let lastResultCode = SceneError.Ok;
 let stepCounter = 1;
 
 function getSceneName(id) {
@@ -904,8 +889,8 @@ function parseStateInput() {
         return null;
     }
     const parts = val.split(/[\s,]+/).filter(Boolean);
-    const arr = new Uint8Array(INK_SCENE_STATE_BYTES);
-    for (let i = 0; i < INK_SCENE_STATE_BYTES && i < parts.length; i++) {
+    const arr = new Uint8Array(kSceneStateBytes);
+    for (let i = 0; i < kSceneStateBytes && i < parts.length; i++) {
         arr[i] = parseInt(parts[i], 16) || 0;
     }
     return arr;
@@ -920,8 +905,8 @@ function logAction(fnName, detail, result) {
     const box = document.getElementById("logBox");
     const div = document.createElement("div");
     div.className = "log-entry";
-    const ok = result === INK_SCENE_OK;
-    const resText = ERROR_NAMES[result] || `CODE_${result}`;
+    const ok = result === SceneError.Ok;
+    const resText = SCENE_ERROR_NAMES[result] || `CODE_${result}`;
     div.innerHTML = `
         <span class="log-step">[#${stepCounter++}]</span>
         <span class="log-fn">${fnName}</span>(${detail}) &rarr;
@@ -932,14 +917,14 @@ function logAction(fnName, detail, result) {
 }
 
 function updateUI() {
-    const depth = ink_scene_depth(liveStack);
-    const top = ink_scene_top(liveStack);
+    const depth = liveStack.depth();
+    const top = liveStack.top();
 
     // Inspector
     document.getElementById("privDepth").textContent = depth;
-    document.getElementById("depthText").textContent = `${depth} / ${INK_SCENE_STACK_MAX}`;
-    document.getElementById("capacityFill").style.width = `${(depth / INK_SCENE_STACK_MAX) * 100}%`;
-    if (depth >= INK_SCENE_STACK_MAX) {
+    document.getElementById("depthText").textContent = `${depth} / ${kSceneStackMax}`;
+    document.getElementById("capacityFill").style.width = `${(depth / kSceneStackMax) * 100}%`;
+    if (depth >= kSceneStackMax) {
         document.getElementById("capacityFill").classList.add("full");
     } else {
         document.getElementById("capacityFill").classList.remove("full");
@@ -954,18 +939,18 @@ function updateUI() {
     }
 
     const errSpan = document.getElementById("lastError");
-    errSpan.textContent = `${ERROR_NAMES[lastResultCode]} (${lastResultCode})`;
-    errSpan.style.color = lastResultCode === INK_SCENE_OK ? "var(--brand-green)" : "var(--error)";
+    errSpan.textContent = `${SCENE_ERROR_NAMES[lastResultCode]} (${lastResultCode})`;
+    errSpan.style.color = lastResultCode === SceneError.Ok ? "var(--brand-green)" : "var(--error)";
 
     // Render 4-level visual stack (Level 3 xuống Level 0)
     const container = document.getElementById("stackDisplay");
     container.innerHTML = "";
 
-    for (let lvl = INK_SCENE_STACK_MAX - 1; lvl >= 0; lvl--) {
+    for (let lvl = kSceneStackMax - 1; lvl >= 0; lvl--) {
         const isActive = lvl < depth;
         const isTop = isActive && (lvl === depth - 1);
         const isRoot = lvl === 0;
-        const entry = isActive ? liveStack.priv.entries[lvl] : null;
+        const entry = isActive ? liveStack.at(lvl) : null;
 
         const slot = document.createElement("div");
         slot.className = `stack-slot ${isActive ? 'active' : 'empty'} ${isTop ? 'top' : ''}`;
@@ -978,7 +963,7 @@ function updateUI() {
         let bodyHtml = "";
         if (isActive && entry) {
             let bytesBoxes = "";
-            for (let b = 0; b < INK_SCENE_STATE_BYTES; b++) {
+            for (let b = 0; b < kSceneStateBytes; b++) {
                 const byteVal = entry.state[b];
                 const hexStr = byteVal.toString(16).padStart(2, "0").toUpperCase();
                 bytesBoxes += `<span class="byte-box ${byteVal > 0 ? 'non-zero' : ''}">${hexStr}</span>`;
@@ -1022,7 +1007,7 @@ function updateUI() {
         const scCount = parseInt(document.getElementById("inputSceneCount").value, 10) || 5;
         const valid = snapshot_valid(liveSnapshot, scCount);
         let entriesHtml = "";
-        const maxDisplay = Math.min(liveSnapshot.depth, INK_SCENE_STACK_MAX);
+        const maxDisplay = Math.min(liveSnapshot.depth, kSceneStackMax);
         for (let i = 0; i < maxDisplay; i++) {
             const e = liveSnapshot.entries[i];
             if (!e) continue;
@@ -1033,10 +1018,10 @@ function updateUI() {
                 </div>
             `;
         }
-        if (liveSnapshot.depth > INK_SCENE_STACK_MAX) {
+        if (liveSnapshot.depth > kSceneStackMax) {
             entriesHtml += `
                 <div class="snapshot-row" style="color:var(--error); font-weight:600;">
-                    <span>[Lỗi] depth (${liveSnapshot.depth}) vượt quá STACK_MAX (${INK_SCENE_STACK_MAX})</span>
+                    <span>[Lỗi] depth (${liveSnapshot.depth}) vượt quá STACK_MAX (${kSceneStackMax})</span>
                     <span>KHÔNG HỢP LỆ</span>
                 </div>
             `;
@@ -1096,17 +1081,17 @@ document.getElementById("btnPresetNull").onclick = () => {
 document.getElementById("btnPush").onclick = () => {
     const id = getSelectedSceneId();
     const st = parseStateInput();
-    const res = ink_scene_push(liveStack, id, st);
+    const res = liveStack.push(id, st);
     lastResultCode = res;
-    logAction("ink_scene_push", `id=${id}, state=${st ? formatBytesHex(st) : 'NULL'}`, res);
+    logAction("SceneStack::push", `id=${id}, state=${st ? formatBytesHex(st) : 'NULL'}`, res);
     updateUI();
 };
 
 // Pop
 document.getElementById("btnPop").onclick = () => {
-    const res = ink_scene_pop(liveStack);
+    const res = liveStack.pop();
     lastResultCode = res;
-    logAction("ink_scene_pop", "", res);
+    logAction("SceneStack::pop", "", res);
     updateUI();
 };
 
@@ -1114,52 +1099,49 @@ document.getElementById("btnPop").onclick = () => {
 document.getElementById("btnReplace").onclick = () => {
     const id = getSelectedSceneId();
     const st = parseStateInput();
-    const res = ink_scene_replace(liveStack, id, st);
+    const res = liveStack.replace(id, st);
     lastResultCode = res;
-    logAction("ink_scene_replace", `id=${id}, state=${st ? formatBytesHex(st) : 'NULL'}`, res);
+    logAction("SceneStack::replace", `id=${id}, state=${st ? formatBytesHex(st) : 'NULL'}`, res);
     updateUI();
 };
 
 // Reset
 document.getElementById("btnReset").onclick = () => {
-    ink_scene_reset(liveStack);
-    lastResultCode = INK_SCENE_OK;
-    logAction("ink_scene_reset", "", INK_SCENE_OK);
+    liveStack.reset();
+    lastResultCode = SceneError.Ok;
+    logAction("SceneStack::reset", "", SceneError.Ok);
     updateUI();
 };
 
 // Init
 document.getElementById("btnInitStack").onclick = () => {
     const rootId = parseInt(document.getElementById("initRootId").value, 10) || 0;
-    ink_scene_init(liveStack, rootId);
-    lastResultCode = INK_SCENE_OK;
-    logAction("ink_scene_init", `root_id=${rootId}`, INK_SCENE_OK);
+    liveStack.init(rootId);
+    lastResultCode = SceneError.Ok;
+    logAction("SceneStack::init", `root_id=${rootId}`, SceneError.Ok);
     updateUI();
 };
 
 // Save Snapshot
 document.getElementById("btnSaveSnapshot").onclick = () => {
-    if (!liveSnapshot) {
-        liveSnapshot = make_snapshot();
-    }
-    ink_scene_save(liveStack, liveSnapshot);
-    lastResultCode = INK_SCENE_OK;
-    logAction("ink_scene_save", `saved depth=${liveSnapshot.depth}`, INK_SCENE_OK);
+    liveSnapshot = liveStack.save();
+    lastResultCode = SceneError.Ok;
+    logAction("SceneStack::save", `saved depth=${liveSnapshot.depth}`, SceneError.Ok);
     updateUI();
 };
 
 // Restore Snapshot
 document.getElementById("btnRestoreSnapshot").onclick = () => {
     if (!liveSnapshot) {
-        logAction("ink_scene_restore", "chưa có snapshot", INK_SCENE_ERROR_SNAPSHOT);
-        lastResultCode = INK_SCENE_ERROR_SNAPSHOT;
+        logAction("SceneStack::restore", "chưa có snapshot", SceneError.Snapshot);
+        lastResultCode = SceneError.Snapshot;
         updateUI();
         return;
     }
     const scCount = parseInt(document.getElementById("inputSceneCount").value, 10) || 5;
-    const res = ink_scene_restore(liveStack, liveSnapshot, scCount);
+    const res = liveStack.restore(liveSnapshot, scCount);
     lastResultCode = res;
-    logAction("ink_scene_restore", `scene_count=${scCount}`, res);
+    logAction("SceneStack::restore", `scene_count=${scCount}`, res);
     updateUI();
 };
 
@@ -1167,8 +1149,8 @@ document.getElementById("btnRestoreSnapshot").onclick = () => {
 document.getElementById("btnCorruptDepth").onclick = () => {
     if (!liveSnapshot) liveSnapshot = make_snapshot();
     liveSnapshot.depth = 5;
-    lastResultCode = INK_SCENE_ERROR_SNAPSHOT;
-    logAction("corrupt_depth", "set snapshot.depth = 5", INK_SCENE_ERROR_SNAPSHOT);
+    lastResultCode = SceneError.Snapshot;
+    logAction("corrupt_depth", "set snapshot.depth = 5", SceneError.Snapshot);
     updateUI();
 };
 
@@ -1177,8 +1159,8 @@ document.getElementById("btnCorruptSceneId").onclick = () => {
     if (!liveSnapshot) liveSnapshot = make_snapshot();
     if (liveSnapshot.depth === 0) liveSnapshot.depth = 1;
     liveSnapshot.entries[0].scene_id = 99;
-    lastResultCode = INK_SCENE_ERROR_SNAPSHOT;
-    logAction("corrupt_scene_id", "set entries[0].scene_id = 99", INK_SCENE_ERROR_SNAPSHOT);
+    lastResultCode = SceneError.Snapshot;
+    logAction("corrupt_scene_id", "set entries[0].scene_id = 99", SceneError.Snapshot);
     updateUI();
 };
 
@@ -1215,35 +1197,49 @@ try {
 } catch(e) {}
 
 /* =========================================================================================
- * PHẦN 3: BỘ HOST TEST (Chép y nguyên 11 ca test từ test/test_ink_scene.c)
+ * PHẦN 3: BỘ HOST TEST (Chép 12 ca test từ test/test_ink_scene.cpp, cùng tên và cùng thứ tự bước)
  * ========================================================================================= */
 
-function memcmp_bytes(a, b, len) {
-    for (let i = 0; i < len; i++) {
-        if (a[i] !== b[i]) return a[i] - b[i];
+const kState7 = new Uint8Array([7, 0, 0, 0, 0, 0, 0, 0]);
+const kZeroes = new Uint8Array(kSceneStateBytes);
+
+/* expect_error: true khi hai SceneError bằng nhau. */
+function expect_error(expected, actual) {
+    return expected === actual;
+}
+
+/* expect_state: true khi hai mảng state bằng nhau. */
+function expect_state(expected, actual) {
+    for (let i = 0; i < kSceneStateBytes; i++) {
+        if (expected[i] !== actual[i]) return false;
     }
-    return 0;
+    return true;
 }
 
-function clone_stack(stack) {
-    if (stack == null || stack.priv == null) return null;
-    return {
-        priv: {
-            depth: stack.priv.depth,
-            entries: stack.priv.entries.map(e => ({
-                scene_id: e.scene_id,
-                state: new Uint8Array(e.state)
-            }))
-        }
-    };
+/* Copy of a SceneStack (trivially copyable in C++). */
+function copy_stack(stack) {
+    const copy = new SceneStack();
+    copy.depth_ = stack.depth_;
+    for (let i = 0; i < kSceneStackMax; i++) { entry_copy(copy.entries_[i], stack.entries_[i]); }
+    return copy;
 }
 
-function compare_stacks(s1, s2) {
-    if (!s1 || !s2 || !s1.priv || !s2.priv) return false;
-    if (s1.priv.depth !== s2.priv.depth) return false;
-    for (let i = 0; i < INK_SCENE_STACK_MAX; i++) {
-        if (s1.priv.entries[i].scene_id !== s2.priv.entries[i].scene_id) return false;
-        if (memcmp_bytes(s1.priv.entries[i].state, s2.priv.entries[i].state, INK_SCENE_STATE_BYTES) !== 0) return false;
+/* Byte compare of two stacks; SceneStack is trivially copyable. */
+function same_bytes(a, b) {
+    if (a.depth_ !== b.depth_) return false;
+    for (let i = 0; i < kSceneStackMax; i++) {
+        if (a.entries_[i].scene_id !== b.entries_[i].scene_id) return false;
+        if (!expect_state(a.entries_[i].state, b.entries_[i].state)) return false;
+    }
+    return true;
+}
+
+/* Byte compare of two snapshots (memcmp in C++). */
+function same_snapshot(a, b) {
+    if (a.depth !== b.depth) return false;
+    for (let i = 0; i < kSceneStackMax; i++) {
+        if (a.entries[i].scene_id !== b.entries[i].scene_id) return false;
+        if (!expect_state(a.entries[i].state, b.entries[i].state)) return false;
     }
     return true;
 }
@@ -1252,28 +1248,26 @@ const hostTests = [
     {
         name: "test_snapshot_fits_rtc_slot",
         fn: () => {
-            // sizeof(ink_scene_snapshot_t) <= 40
-            // depth: 1 byte, entries: 4 * (1 byte scene_id + 8 bytes state) = 36 bytes. Total = 37 bytes.
-            const sizeof_snapshot = 1 + INK_SCENE_STACK_MAX * (1 + INK_SCENE_STATE_BYTES);
+            /* sizeof(SceneSnapshot) = depth 1 byte + kSceneStackMax * (scene_id 1 byte + kSceneStateBytes) = 37 */
+            const sizeof_snapshot = 1 + kSceneStackMax * (1 + kSceneStateBytes);
             return sizeof_snapshot <= 40;
         }
     },
     {
         name: "test_push_up_to_max_depth_and_full",
         fn: () => {
-            const stack = {};
-            ink_scene_init(stack, 0);
+            const stack = new SceneStack();
+            stack.init(0);
 
-            const state1 = new Uint8Array([7, 0, 0, 0, 0, 0, 0, 0]);
-            if (ink_scene_push(stack, 1, state1) !== INK_SCENE_OK) return false;
-            if (ink_scene_push(stack, 2, null) !== INK_SCENE_OK) return false;
-            if (ink_scene_push(stack, 3, null) !== INK_SCENE_OK) return false;
-            if (ink_scene_depth(stack) !== 4) return false;
+            if (!expect_error(SceneError.Ok, stack.push(1, kState7))) return false;
+            if (!expect_error(SceneError.Ok, stack.push(2, null))) return false;
+            if (!expect_error(SceneError.Ok, stack.push(3, null))) return false;
+            if (stack.depth() !== 4) return false;
 
-            if (ink_scene_push(stack, 4, null) !== INK_SCENE_ERROR_FULL) return false;
-            if (ink_scene_depth(stack) !== 4) return false;
+            if (!expect_error(SceneError.Full, stack.push(4, null))) return false;
+            if (stack.depth() !== 4) return false;
 
-            const top = ink_scene_top(stack);
+            const top = stack.top();
             if (top == null) return false;
             if (top.scene_id !== 3) return false;
             return true;
@@ -1282,18 +1276,18 @@ const hostTests = [
     {
         name: "test_pop_stops_at_root",
         fn: () => {
-            const stack = {};
-            ink_scene_init(stack, 0);
-            if (ink_scene_push(stack, 1, null) !== INK_SCENE_OK) return false;
-            if (ink_scene_depth(stack) !== 2) return false;
+            const stack = new SceneStack();
+            stack.init(0);
+            if (!expect_error(SceneError.Ok, stack.push(1, null))) return false;
+            if (stack.depth() !== 2) return false;
 
-            if (ink_scene_pop(stack) !== INK_SCENE_OK) return false;
-            if (ink_scene_depth(stack) !== 1) return false;
+            if (!expect_error(SceneError.Ok, stack.pop())) return false;
+            if (stack.depth() !== 1) return false;
 
-            if (ink_scene_pop(stack) !== INK_SCENE_ERROR_EMPTY) return false;
-            if (ink_scene_depth(stack) !== 1) return false;
+            if (!expect_error(SceneError.Empty, stack.pop())) return false;
+            if (stack.depth() !== 1) return false;
 
-            const top = ink_scene_top(stack);
+            const top = stack.top();
             if (top == null) return false;
             if (top.scene_id !== 0) return false;
             return true;
@@ -1302,210 +1296,206 @@ const hostTests = [
     {
         name: "test_replace_overwrites_top_state_and_scene",
         fn: () => {
-            const stack = {};
-            ink_scene_init(stack, 0);
-            const state1 = new Uint8Array([7, 0, 0, 0, 0, 0, 0, 0]);
-            if (ink_scene_push(stack, 1, state1) !== INK_SCENE_OK) return false;
-            if (ink_scene_depth(stack) !== 2) return false;
+            const stack = new SceneStack();
+            stack.init(0);
+            if (!expect_error(SceneError.Ok, stack.push(1, kState7))) return false;
+            if (stack.depth() !== 2) return false;
 
-            if (ink_scene_replace(stack, 2, null) !== INK_SCENE_OK) return false;
-            if (ink_scene_depth(stack) !== 2) return false;
+            if (!expect_error(SceneError.Ok, stack.replace(2, null))) return false;
+            if (stack.depth() !== 2) return false;
 
-            const top = ink_scene_top(stack);
+            const top = stack.top();
             if (top == null) return false;
             if (top.scene_id !== 2) return false;
-            const zeroes = new Uint8Array(INK_SCENE_STATE_BYTES);
-            if (memcmp_bytes(zeroes, top.state, INK_SCENE_STATE_BYTES) !== 0) return false;
+            if (!expect_state(kZeroes, top.state)) return false;
             return true;
         }
     },
     {
         name: "test_reset_drops_above_root_and_keeps_root_state",
         fn: () => {
-            const stack = {};
-            ink_scene_init(stack, 0);
+            const stack = new SceneStack();
+            stack.init(0);
             const state0 = new Uint8Array([5, 0, 0, 0, 0, 0, 0, 0]);
-            if (ink_scene_replace(stack, 0, state0) !== INK_SCENE_OK) return false;
-            if (ink_scene_push(stack, 1, null) !== INK_SCENE_OK) return false;
-            if (ink_scene_push(stack, 2, null) !== INK_SCENE_OK) return false;
-            if (ink_scene_depth(stack) !== 3) return false;
+            if (!expect_error(SceneError.Ok, stack.replace(0, state0))) return false;
+            if (!expect_error(SceneError.Ok, stack.push(1, null))) return false;
+            if (!expect_error(SceneError.Ok, stack.push(2, null))) return false;
+            if (stack.depth() !== 3) return false;
 
-            ink_scene_reset(stack);
-            if (ink_scene_depth(stack) !== 1) return false;
+            stack.reset();
+            if (stack.depth() !== 1) return false;
 
-            const top = ink_scene_top(stack);
+            const top = stack.top();
             if (top == null) return false;
             if (top.scene_id !== 0) return false;
-            if (memcmp_bytes(state0, top.state, INK_SCENE_STATE_BYTES) !== 0) return false;
+            if (!expect_state(state0, top.state)) return false;
             return true;
         }
     },
     {
         name: "test_save_and_restore_round_trip",
         fn: () => {
-            const stack = {};
-            ink_scene_init(stack, 0);
-            const state1 = new Uint8Array([7, 0, 0, 0, 0, 0, 0, 0]);
-            if (ink_scene_push(stack, 1, state1) !== INK_SCENE_OK) return false;
+            const stack = new SceneStack();
+            stack.init(0);
+            if (!expect_error(SceneError.Ok, stack.push(1, kState7))) return false;
 
-            const snapshot = make_snapshot();
-            ink_scene_save(stack, snapshot);
+            const snapshot = stack.save();
             if (snapshot.depth !== 2) return false;
             if (snapshot.entries[0].scene_id !== 0) return false;
             if (snapshot.entries[1].scene_id !== 1) return false;
-            if (memcmp_bytes(state1, snapshot.entries[1].state, INK_SCENE_STATE_BYTES) !== 0) return false;
+            if (!expect_state(kState7, snapshot.entries[1].state)) return false;
 
-            const restored = {};
-            ink_scene_init(restored, 99);
-            if (ink_scene_restore(restored, snapshot, 2) !== INK_SCENE_OK) return false;
-            if (ink_scene_depth(restored) !== 2) return false;
+            const restored = new SceneStack();
+            restored.init(99);
+            if (!expect_error(SceneError.Ok, restored.restore(snapshot, 2))) return false;
+            if (restored.depth() !== 2) return false;
 
-            const entry0 = ink_scene_entry_at(restored, 0);
+            const entry0 = restored.at(0);
             if (entry0 == null) return false;
             if (entry0.scene_id !== 0) return false;
 
-            const entry1 = ink_scene_entry_at(restored, 1);
+            const entry1 = restored.at(1);
             if (entry1 == null) return false;
             if (entry1.scene_id !== 1) return false;
-            if (memcmp_bytes(state1, entry1.state, INK_SCENE_STATE_BYTES) !== 0) return false;
+            if (!expect_state(kState7, entry1.state)) return false;
 
-            const backup = clone_stack(restored);
-            if (ink_scene_restore(restored, snapshot, 1) !== INK_SCENE_ERROR_SNAPSHOT) return false;
-            if (!compare_stacks(backup, restored)) return false;
+            const backup = copy_stack(restored);
+            if (!expect_error(SceneError.Snapshot, restored.restore(snapshot, 1))) return false;
+            if (!same_bytes(backup, restored)) return false;
             return true;
         }
     },
     {
-        name: "test_null_arguments_handled_safely",
+        /* The old test passed nullptr stacks and snapshots; what is left is the depth 0 (uninitialized) stack. */
+        name: "test_uninitialized_stack_handled_safely",
         fn: () => {
-            ink_scene_init(null, 0);
+            const stack = new SceneStack();
+            if (stack.depth() !== 0) return false;
+            if (stack.top() !== null) return false;
+            if (stack.at(0) !== null) return false;
+            if (!expect_error(SceneError.Uninitialized, stack.replace(1, null))) return false;
+            if (!expect_error(SceneError.Empty, stack.pop())) return false;
+            if (stack.depth() !== 0) return false;
 
-            if (ink_scene_push(null, 1, null) !== INK_SCENE_ERROR_ARGUMENT) return false;
-            if (ink_scene_pop(null) !== INK_SCENE_ERROR_ARGUMENT) return false;
-            if (ink_scene_replace(null, 1, null) !== INK_SCENE_ERROR_ARGUMENT) return false;
+            /* An uninitialized stack saves to an all-zero snapshot. */
+            const snapshot = stack.save();
+            if (snapshot.depth !== 0) return false;
+            const zero = make_snapshot();
+            if (!same_snapshot(snapshot, zero)) return false;
 
-            ink_scene_reset(null);
-
-            if (ink_scene_top(null) !== null) return false;
-            if (ink_scene_depth(null) !== 0) return false;
-            if (ink_scene_entry_at(null, 0) !== null) return false;
-
-            const snapshot = {
-                depth: 0xAA,
-                entries: Array.from({ length: INK_SCENE_STACK_MAX }, () => ({
-                    scene_id: 0xAA,
-                    state: new Uint8Array(INK_SCENE_STATE_BYTES).fill(0xAA)
-                }))
-            };
-            const snapshot_copy = {
-                depth: snapshot.depth,
-                entries: snapshot.entries.map(e => ({
-                    scene_id: e.scene_id,
-                    state: new Uint8Array(e.state)
-                }))
-            };
-
-            ink_scene_save(null, snapshot);
-            if (snapshot.depth !== snapshot_copy.depth) return false;
-            for (let i = 0; i < INK_SCENE_STACK_MAX; i++) {
-                if (snapshot.entries[i].scene_id !== snapshot_copy.entries[i].scene_id) return false;
-                if (memcmp_bytes(snapshot.entries[i].state, snapshot_copy.entries[i].state, INK_SCENE_STATE_BYTES) !== 0) return false;
-            }
-
-            const stack = {};
-            ink_scene_init(stack, 0);
-            ink_scene_save(stack, null);
-
-            if (ink_scene_restore(null, snapshot, 2) !== INK_SCENE_ERROR_ARGUMENT) return false;
-            if (ink_scene_restore(stack, null, 2) !== INK_SCENE_ERROR_ARGUMENT) return false;
+            stack.reset(); /* gives the root entry */
+            if (stack.depth() !== 1) return false;
             return true;
         }
     },
     {
         name: "test_push_state_copy",
         fn: () => {
-            const stack = {};
-            ink_scene_init(stack, 0);
+            const stack = new SceneStack();
+            stack.init(0);
 
-            if (ink_scene_push(stack, 1, null) !== INK_SCENE_OK) return false;
-            const entry1 = ink_scene_entry_at(stack, 1);
+            if (!expect_error(SceneError.Ok, stack.push(1, null))) return false;
+            const entry1 = stack.at(1);
             if (entry1 == null) return false;
             if (entry1.scene_id !== 1) return false;
-            const zeroes = new Uint8Array(INK_SCENE_STATE_BYTES);
-            if (memcmp_bytes(zeroes, entry1.state, INK_SCENE_STATE_BYTES) !== 0) return false;
+            if (!expect_state(kZeroes, entry1.state)) return false;
 
             const sample_state = new Uint8Array([0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88]);
-            if (ink_scene_push(stack, 2, sample_state) !== INK_SCENE_OK) return false;
-            const entry2 = ink_scene_entry_at(stack, 2);
+            if (!expect_error(SceneError.Ok, stack.push(2, sample_state))) return false;
+            const entry2 = stack.at(2);
             if (entry2 == null) return false;
             if (entry2.scene_id !== 2) return false;
-            if (memcmp_bytes(sample_state, entry2.state, INK_SCENE_STATE_BYTES) !== 0) return false;
+            if (!expect_state(sample_state, entry2.state)) return false;
             return true;
         }
     },
     {
         name: "test_entry_at_beyond_depth_returns_null",
         fn: () => {
-            const stack = {};
-            ink_scene_init(stack, 0);
-            if (ink_scene_depth(stack) !== 1) return false;
+            const stack = new SceneStack();
+            stack.init(0);
+            if (stack.depth() !== 1) return false;
 
-            if (ink_scene_entry_at(stack, 0) == null) return false;
-            if (ink_scene_entry_at(stack, 1) !== null) return false;
-            if (ink_scene_entry_at(stack, 2) !== null) return false;
-            if (ink_scene_entry_at(stack, INK_SCENE_STACK_MAX) !== null) return false;
-            if (ink_scene_entry_at(stack, 255) !== null) return false;
+            if (stack.at(0) == null) return false;
+            if (stack.at(1) !== null) return false;
+            if (stack.at(2) !== null) return false;
+            if (stack.at(kSceneStackMax) !== null) return false;
+            if (stack.at(255) !== null) return false;
+
+            const const_stack = stack; /* const overload: the same method in JS */
+            if (const_stack.at(0) == null) return false;
+            if (const_stack.at(1) !== null) return false;
             return true;
         }
     },
     {
         name: "test_restore_rejects_out_of_range_depth",
         fn: () => {
-            const stack = {};
-            ink_scene_init(stack, 0);
+            const stack = new SceneStack();
+            stack.init(0);
 
-            const snapshot = {
-                depth: 0,
-                entries: [{ scene_id: 0, state: new Uint8Array(INK_SCENE_STATE_BYTES) }]
-            };
-            if (ink_scene_restore(stack, snapshot, 10) !== INK_SCENE_ERROR_SNAPSHOT) return false;
+            const snapshot = make_snapshot();
+            snapshot.depth = 0;
+            if (!expect_error(SceneError.Snapshot, stack.restore(snapshot, 10))) return false;
 
             snapshot.depth = 5;
-            if (ink_scene_restore(stack, snapshot, 10) !== INK_SCENE_ERROR_SNAPSHOT) return false;
+            if (!expect_error(SceneError.Snapshot, stack.restore(snapshot, 10))) return false;
 
             snapshot.depth = 255;
-            if (ink_scene_restore(stack, snapshot, 10) !== INK_SCENE_ERROR_SNAPSHOT) return false;
+            if (!expect_error(SceneError.Snapshot, stack.restore(snapshot, 10))) return false;
             return true;
         }
     },
     {
         name: "test_restore_failure_leaves_stack_unchanged",
         fn: () => {
-            const stack = {};
-            ink_scene_init(stack, 0);
+            const stack = new SceneStack();
+            stack.init(0);
             const sample_state = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
-            if (ink_scene_push(stack, 1, sample_state) !== INK_SCENE_OK) return false;
+            if (!expect_error(SceneError.Ok, stack.push(1, sample_state))) return false;
 
-            const expected = clone_stack(stack);
+            const expected = copy_stack(stack);
 
-            const bad_snap = {
-                depth: 0,
-                entries: [{ scene_id: 0, state: new Uint8Array(INK_SCENE_STATE_BYTES) }]
-            };
-            if (ink_scene_restore(stack, bad_snap, 5) !== INK_SCENE_ERROR_SNAPSHOT) return false;
-            if (!compare_stacks(expected, stack)) return false;
+            const bad_snap = make_snapshot();
+            bad_snap.depth = 0;
+            if (!expect_error(SceneError.Snapshot, stack.restore(bad_snap, 5))) return false;
+            if (!same_bytes(expected, stack)) return false;
 
             bad_snap.depth = 5;
-            if (ink_scene_restore(stack, bad_snap, 5) !== INK_SCENE_ERROR_SNAPSHOT) return false;
-            if (!compare_stacks(expected, stack)) return false;
+            if (!expect_error(SceneError.Snapshot, stack.restore(bad_snap, 5))) return false;
+            if (!same_bytes(expected, stack)) return false;
 
             bad_snap.depth = 1;
             bad_snap.entries[0].scene_id = 5;
-            if (ink_scene_restore(stack, bad_snap, 5) !== INK_SCENE_ERROR_SNAPSHOT) return false;
-            if (!compare_stacks(expected, stack)) return false;
+            if (!expect_error(SceneError.Snapshot, stack.restore(bad_snap, 5))) return false;
+            if (!same_bytes(expected, stack)) return false;
+            return true;
+        }
+    },
+    {
+        /* New: init zeroes unused entries, so save() has no stale bytes after pop or re-init. */
+        name: "test_save_zeroes_unused_entries",
+        fn: () => {
+            const stack = new SceneStack();
+            stack.init(0);
+            const sample_state = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
+            if (!expect_error(SceneError.Ok, stack.push(3, sample_state))) return false;
+            if (!expect_error(SceneError.Ok, stack.pop())) return false;
+            let snapshot = stack.save();
+            if (snapshot.depth !== 1) return false;
+            const zero_entry = make_entry();
+            for (let i = 1; i < kSceneStackMax; i++) {
+                if (snapshot.entries[i].scene_id !== zero_entry.scene_id) return false;
+                if (!expect_state(zero_entry.state, snapshot.entries[i].state)) return false;
+            }
 
-            if (ink_scene_restore(stack, null, 5) !== INK_SCENE_ERROR_ARGUMENT) return false;
-            if (!compare_stacks(expected, stack)) return false;
+            if (!expect_error(SceneError.Ok, stack.push(3, sample_state))) return false;
+            stack.init(0);
+            snapshot = stack.save();
+            for (let i = 1; i < kSceneStackMax; i++) {
+                if (snapshot.entries[i].scene_id !== zero_entry.scene_id) return false;
+                if (!expect_state(zero_entry.state, snapshot.entries[i].state)) return false;
+            }
             return true;
         }
     }
@@ -1541,7 +1531,7 @@ function runAllHostTests() {
 document.getElementById("btnRunTests").onclick = runAllHostTests;
 
 // Khởi tạo ban đầu
-ink_scene_init(liveStack, 0);
+liveStack.init(0);
 updateUI();
 </script>
 </body>

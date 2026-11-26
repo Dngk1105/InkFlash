@@ -205,7 +205,7 @@ def mask1(width, rows):
     return out
 
 
-# ---- Layout math, same integer arithmetic as ink_ui_layout.c ----
+# ---- Layout math, same integer arithmetic as ink_ui_layout.cpp ----
 
 
 def l_inset(r, h, v):

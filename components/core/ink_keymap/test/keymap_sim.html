@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <!-- Thiết kế: docs/design/input/input.md, docs/writing-visualizations.md -->
 <!--
-  Mô phỏng ink_keymap trên trình duyệt. Phần "Lõi" chép từng hàm của ink_keymap.c sang JS, cùng tên;
-  sửa ink_keymap.c thì sửa phần này trong cùng commit. Tab "Host test" chạy lại test_ink_keymap.c
+  Mô phỏng ink_keymap trên trình duyệt. Phần "Lõi" chép từng hàm của ink_keymap.cpp sang JS, cùng tên;
+  sửa ink_keymap.cpp thì sửa phần này trong cùng commit. Tab "Host test" chạy lại test_ink_keymap.c
   trên bản JS: qua ở đây và qua ở ctest thì bản JS khớp bản C ở các ca đó.
 -->
 <html lang="vi" data-preset="editorial" data-theme="light">
@@ -825,7 +825,7 @@
 
 <script>
 /* =========================================================================================
- * PHẦN 1: BẢN SAO JS CỦA LÕI C (ink_keymap.c & ink_keymap.h)
+ * PHẦN 1: BẢN SAO JS CỦA LÕI C++ (ink_keymap.cpp & ink_keymap.h)
  * Luật từ docs/writing-visualizations.md: cùng tên hàm, cùng tên biến, cùng thứ tự lệnh.
  * ========================================================================================= */
 
@@ -882,7 +882,13 @@ function ink_gesture_index_of_button(button) {
     return -1;
 }
 
-/* ---- Compare gestures (ink_keymap.c: line 9) ---- */
+/* Entries of a table, clamped to INK_KEYMAP_ENTRY_MAX; empty for a null table. */
+function entries_of(table) {
+    if (table == null) { return []; }
+    return table.entries.slice(0, Math.min(table.count, INK_KEYMAP_ENTRY_MAX));
+}
+
+/* ---- Compare gestures ---- */
 
 function gesture_equal(a, b) {
     if (a == null || b == null) { return false; }
@@ -894,15 +900,13 @@ function gesture_is_reserved(g) {
         && (g.type === INK_GESTURE_TYPE_HOLD_AB_SHORT || g.type === INK_GESTURE_TYPE_HOLD_AB_LONG);
 }
 
-/* ---- Lookup (ink_keymap.c: line 20) ---- */
+/* ---- Lookup ---- */
 
+/* out_command là tham chiếu của C: JS ghi vào out_command.command. */
 function table_find(table, gesture, out_command) {
-    if (table == null) { return false; }
-    for (let i = 0; i < table.count && i < INK_KEYMAP_ENTRY_MAX; i++) {
-        if (gesture_equal(table.entries[i].gesture, gesture)) {
-            if (out_command != null) {
-                out_command.command = table.entries[i].command;
-            }
+    for (const entry of entries_of(table)) {
+        if (gesture_equal(entry.gesture, gesture)) {
+            out_command.command = entry.command;
             return true;
         }
     }
@@ -914,14 +918,15 @@ function ink_keymap_lookup(scene, app, gesture, out_command) {
     return table_find(scene, gesture, out_command) || table_find(app, gesture, out_command);
 }
 
-/* ---- Validate (ink_keymap.c: line 39) ---- */
+/* ---- Validate ---- */
 
 function validate_table(table) {
     if (table.count > INK_KEYMAP_ENTRY_MAX) { return INK_KEYMAP_ERROR_COUNT; }
-    for (let i = 0; i < table.count; i++) {
-        if (gesture_is_reserved(table.entries[i].gesture)) { return INK_KEYMAP_ERROR_RESERVED; }
-        for (let j = 0; j < i; j++) {
-            if (gesture_equal(table.entries[i].gesture, table.entries[j].gesture)) { return INK_KEYMAP_ERROR_DUPLICATE; }
+    const entries = entries_of(table);
+    for (let i = 0; i < entries.length; i++) {
+        if (gesture_is_reserved(entries[i].gesture)) { return INK_KEYMAP_ERROR_RESERVED; }
+        for (const earlier of entries.slice(0, i)) {
+            if (gesture_equal(entries[i].gesture, earlier.gesture)) { return INK_KEYMAP_ERROR_DUPLICATE; }
         }
     }
     return INK_KEYMAP_OK;
@@ -938,40 +943,30 @@ function ink_keymap_validate(scene, app) {
 
     /* BACK must be reachable: a BACK entry of the scene table, or a BACK entry of the app table the scene does
      * not override. */
-    for (let i = 0; i < app.count; i++) {
+    for (const entry of entries_of(app)) {
         const effective = { command: 0 };
-        if (ink_keymap_lookup(scene, app, app.entries[i].gesture, effective) && effective.command === INK_KEYMAP_COMMAND_BACK) {
-            return INK_KEYMAP_OK;
-        }
+        if (ink_keymap_lookup(scene, app, entry.gesture, effective) && effective.command === INK_KEYMAP_COMMAND_BACK) { return INK_KEYMAP_OK; }
     }
-    if (scene != null) {
-        for (let i = 0; i < scene.count; i++) {
-            if (scene.entries[i].command === INK_KEYMAP_COMMAND_BACK) { return INK_KEYMAP_OK; }
-        }
+    for (const entry of entries_of(scene)) {
+        if (entry.command === INK_KEYMAP_COMMAND_BACK) { return INK_KEYMAP_OK; }
     }
     return INK_KEYMAP_ERROR_NO_BACK;
 }
 
 function ink_keymap_reset(table, defaults) {
     if (table == null || defaults == null) { return INK_KEYMAP_ERROR_ARGUMENT; }
+    /* memcpy của C: JS sao chép sâu từng entry, để hai bảng không dùng chung object. */
     table.count = defaults.count;
-    table.entries = [];
-    for (let i = 0; i < defaults.count; i++) {
-        table.entries[i] = {
-            gesture: { ...defaults.entries[i].gesture },
-            command: defaults.entries[i].command
-        };
-    }
+    table.entries = defaults.entries.map((entry) => ({ gesture: { ...entry.gesture }, command: entry.command }));
     return INK_KEYMAP_OK;
 }
 
-/* ---- Wait mask (ink_keymap.c: line 83) ---- */
+/* ---- Wait mask ---- */
 
 function table_wait_mask(table, button) {
     let mask = INK_GESTURE_WAIT_NONE;
-    if (table == null) { return mask; }
-    for (let i = 0; i < table.count && i < INK_KEYMAP_ENTRY_MAX; i++) {
-        const g = table.entries[i].gesture;
+    for (const entry of entries_of(table)) {
+        const g = entry.gesture;
         if (g.source !== INK_GESTURE_SOURCE_BUTTON) { continue; }
         if (g.type === INK_GESTURE_TYPE_DOUBLE_PRESS && g.button === button) { mask |= INK_GESTURE_WAIT_DOUBLE; }
         if ((g.modifier & button) !== 0) { mask |= INK_GESTURE_WAIT_MODIFIER; }

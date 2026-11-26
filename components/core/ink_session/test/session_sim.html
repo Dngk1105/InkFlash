@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!-- Thiết kế: docs/design/wake-session.md, docs/writing-visualizations.md -->
 <!--
-  Mô phỏng ink_session trên trình duyệt. Phần "Lõi" chép từng hàm của ink_session.c sang JS, cùng tên;
-  sửa ink_session.c thì sửa phần này trong cùng commit. Tab "Host test" chạy lại test_ink_session.c
+  Mô phỏng ink_session trên trình duyệt. Phần "Lõi" chép từng hàm và method của ink_session.cpp (class Session,
+  slot_payload, slot_seal, slot_check) sang JS, cùng tên; sửa ink_session.cpp hoặc ink_session.hpp thì sửa phần này
+  trong cùng commit. Tab "Host test" chạy lại test_ink_session.cpp
   trên bản JS: qua ở đây và qua ở ctest thì bản JS khớp bản C ở các ca đó.
 -->
 <html lang="vi" data-preset="editorial" data-theme="light">
@@ -300,7 +301,7 @@
         <div class="column">
             <div class="card">
                 <h2>1. Kích hoạt Event</h2>
-                <div class="hint" style="margin-bottom:8px">Mô phỏng tín hiệu đưa vào <code>ink_session_handle()</code>:</div>
+                <div class="hint" style="margin-bottom:8px">Mô phỏng tín hiệu đưa vào <code>Session::handle()</code>:</div>
 
                 <div style="font-weight:600; font-size:12px; color:var(--text-muted); margin-bottom:4px">BOOT & RESTORE</div>
                 <div class="button-grid">
@@ -313,7 +314,7 @@
                 <div class="button-grid">
                     <button class="btn" id="btnActivity">Bấm nút (Activity)<span>Dời hạn idle_ms</span></button>
                     <button class="btn" id="btnKeepAwake">Keep Awake<span>Giữ thức (+15s)</span></button>
-                    <button class="btn" id="btnTimer">Timer hết hạn<span>Bắn EVENT_TIMER</span></button>
+                    <button class="btn" id="btnTimer">Timer hết hạn<span>Bắn SessionEventType::Timer</span></button>
                     <button class="btn" id="btnSleep">Lệnh ngủ<span>HOLD_AB_LONG</span></button>
                 </div>
 
@@ -413,7 +414,7 @@
             <div class="card">
                 <h2>Nhật ký Thực thi (Console Log)</h2>
                 <div class="log-box" id="logBox">
-                    <div class="log-entry log-time">[00:00.000] Session initialized. Phase = BOOT, idle_ms = 60000 ms</div>
+                    <div class="log-entry log-time">[00:00.000] Session::init(60000): phase_ = SessionPhase::Boot, idle_ms_ = 60000 ms</div>
                 </div>
             </div>
         </div>
@@ -429,23 +430,23 @@
             </div>
 
             <div class="card">
-                <h2>5. Trạng thái Nội bộ (state.priv)</h2>
+                <h2>5. Trạng thái Nội bộ (Session)</h2>
                 <table class="data-table">
-                    <tr><th>phase:</th><td id="privPhase">INK_SESSION_PHASE_BOOT</td></tr>
-                    <tr><th>idle_ms:</th><td id="privIdle">60000</td></tr>
-                    <tr><th>activity_ms:</th><td id="privActivity">0</td></tr>
-                    <tr><th>has_keep:</th><td id="privHasKeep">false</td></tr>
-                    <tr><th>keep_until:</th><td id="privKeepUntil">0</td></tr>
+                    <tr><th>phase_:</th><td id="privPhase">SessionPhase::Boot (0)</td></tr>
+                    <tr><th>has_keep_:</th><td id="privHasKeep">false</td></tr>
+                    <tr><th>idle_ms_:</th><td id="privIdle">60000</td></tr>
+                    <tr><th>activity_ms_:</th><td id="privActivity">0</td></tr>
+                    <tr><th>keep_until_:</th><td id="privKeepUntil">0</td></tr>
                 </table>
             </div>
 
             <div class="card">
                 <h2>Ý nghĩa các Action</h2>
                 <div style="font-size:12px; line-height:1.5; color:var(--text-muted)">
-                    <p style="margin:0 0 6px"><strong style="color:var(--text)">ARM_TIMER</strong>: (Re)arm timer cho <code>delay_ms</code>.</p>
-                    <p style="margin:0 0 6px"><strong style="color:var(--text)">SAVE</strong>: Ghi RTC slot, vẽ background frame có cờ BEFORE_SLEEP.</p>
-                    <p style="margin:0 0 6px"><strong style="color:var(--text)">DEEP_SLEEP</strong>: Display đã tắt analog power, an toàn vào deep sleep.</p>
-                    <p style="margin:0"><strong style="color:var(--text)">RESTORE / COLD_BOOT</strong>: Quyết định có đọc snapshot sau khi boot.</p>
+                    <p style="margin:0 0 6px"><strong style="color:var(--text)">ArmTimer</strong>: (Re)arm timer cho <code>delay_ms</code>.</p>
+                    <p style="margin:0 0 6px"><strong style="color:var(--text)">Save</strong>: Ghi RTC slot, vẽ background frame có cờ BEFORE_SLEEP.</p>
+                    <p style="margin:0 0 6px"><strong style="color:var(--text)">DeepSleep</strong>: Display đã tắt analog power, an toàn vào deep sleep.</p>
+                    <p style="margin:0"><strong style="color:var(--text)">Restore / ColdBoot</strong>: Quyết định có đọc snapshot sau khi boot.</p>
                 </div>
             </div>
         </div>
@@ -459,8 +460,8 @@
                 <div class="test-summary">
                     <div class="test-badge pass" id="testBadge">PASS</div>
                     <div>
-                        <div style="font-weight:600" id="testSummaryText">16 / 16 tests passed</div>
-                        <div style="font-size:12px; color:var(--text-muted)">Khớp hoàn toàn với test_ink_session.c</div>
+                        <div style="font-weight:600" id="testSummaryText">17 / 17 tests passed</div>
+                        <div style="font-size:12px; color:var(--text-muted)">Khớp hoàn toàn với test_ink_session.cpp</div>
                     </div>
                 </div>
                 <button class="btn primary" id="btnRunTests" style="width:100%">Chạy lại tất cả tests</button>
@@ -478,189 +479,220 @@
 
 <script>
 /* =========================================================================================
- * PHẦN 1: BẢN SAO JS CỦA LÕI C (ink_session.c)
+ * PHẦN 1: BẢN SAO JS CỦA LÕI C++ (ink_session.cpp, include/ink_session.hpp)
  * Luật từ docs/writing-visualizations.md: cùng tên hàm, cùng tên biến, cùng thứ tự lệnh.
+ * Quy ước: std::expected<T, E> -> { value, error } (error = null khi có giá trị); std::optional -> null khi rỗng;
+ * std::span<uint8_t> -> Uint8Array (subarray dùng chung bộ nhớ); con trỏ hàm SlotCrc nullptr -> null.
  * ========================================================================================= */
 
-const INK_SESSION_OK = 0;
-const INK_SESSION_ERROR_ARGUMENT = 1;
+const kSessionKeepAwakeMaxMs = 30000; /* longest stay-awake of one KeepAwake event */
 
-const INK_SESSION_PHASE_BOOT = 0;
-const INK_SESSION_PHASE_RESTORE = 1;
-const INK_SESSION_PHASE_ACTIVE = 2;
-const INK_SESSION_PHASE_SAVE = 3;
-const INK_SESSION_PHASE_SLEEP = 4;
+/* ---- Errors ---- */
 
-const INK_SESSION_EVENT_BOOT = 0;
-const INK_SESSION_EVENT_RESTORED = 1;
-const INK_SESSION_EVENT_ACTIVITY = 2;
-const INK_SESSION_EVENT_KEEP_AWAKE = 3;
-const INK_SESSION_EVENT_TIMER = 4;
-const INK_SESSION_EVENT_SLEEP = 5;
-const INK_SESSION_EVENT_POWER_OFF = 6;
-const INK_SESSION_EVENT_COUNT = 7;
+const SessionError = Object.freeze({
+    Ok: 0,
+    InvalidArgument: 1
+});
 
-const INK_SESSION_ACTION_NONE = 0;
-const INK_SESSION_ACTION_RESTORE = 1;
-const INK_SESSION_ACTION_COLD_BOOT = 2;
-const INK_SESSION_ACTION_ARM_TIMER = 3;
-const INK_SESSION_ACTION_SAVE = 4;
-const INK_SESSION_ACTION_DEEP_SLEEP = 5;
+/* ---- Phases ---- */
 
-const INK_SESSION_KEEP_AWAKE_MAX_MS = 30000;
-const INK_SESSION_SLOT_MAGIC = 0x534B4E49; // "INKS" little-endian
+/* Phase of the wake session; one row of the state table in docs/design/wake-session.md. */
+const SessionPhase = Object.freeze({
+    Boot: 0,    /* chip just booted; waits for Boot */
+    Restore: 1, /* snapshots being read (or cold boot); waits for Restored */
+    Active: 2,  /* in use; the idle timer runs */
+    Save: 3,    /* snapshots written, background frame drawing; waits for PowerOff */
+    Sleep: 4    /* deep sleep asked; no event changes anything */
+});
+
+/* ---- Events in, actions out ---- */
+
+const SessionEventType = Object.freeze({
+    Boot: 0,      /* `value` = 1 when the reset reason is deep sleep wake, 0 for cold boot */
+    Restored: 1,  /* snapshots read (or cold boot handled); the first screen is on its way */
+    Activity: 2,  /* a button was pressed or released */
+    KeepAwake: 3, /* app asks to stay awake `value` ms from `time_ms`; capped at kSessionKeepAwakeMaxMs */
+    Timer: 4,     /* the idle timer fired */
+    Sleep: 5,     /* sleep asked now: HOLD_AB_LONG or the Sleep item in Home */
+    PowerOff: 6   /* display reported analog power off */
+});
+
+const SessionAction = Object.freeze({
+    None: 0,
+    Restore: 1,   /* deep sleep wake: read RTC slots, rebuild the background frame, then send Restored */
+    ColdBoot: 2,  /* ignore RTC slots, open Home, then send Restored */
+    ArmTimer: 3,  /* (re)start the idle timer for `delay_ms` */
+    Save: 4,      /* stop the idle timer, write snapshots, draw the background frame with BEFORE_SLEEP */
+    DeepSleep: 5  /* enter deep sleep */
+});
 
 function u32(v) { return v >>> 0; }
 function i32(v) { return v | 0; }
 
-function ink_session_init(state, idle_ms) {
-    if (state == null || idle_ms === 0) { return INK_SESSION_ERROR_ARGUMENT; }
-    state.priv = {
-        phase: INK_SESSION_PHASE_BOOT,
-        idle_ms: u32(idle_ms),
-        activity_ms: 0,
-        keep_until: 0,
-        has_keep: false
-    };
-    return INK_SESSION_OK;
+/* std::expected<SessionOutput, SessionError>: a value, or std::unexpected(error). */
+function expected(value) { return { value: value, error: null }; }
+function unexpected(error) { return { value: null, error: error }; }
+
+/* SessionOutput{} with designated initializers: unnamed fields keep their defaults (None, 0). */
+function make_output(action = SessionAction.None, delay_ms = 0) {
+    return { action: action, delay_ms: delay_ms };
 }
 
-function ink_session_phase(state) {
-    return state != null ? state.priv.phase : INK_SESSION_PHASE_BOOT;
-}
+/* ---- Leaf functions (anonymous namespace in ink_session.cpp) ---- */
 
+/* True when time a is later than time b; works across the 32-bit wrap. */
 function is_after(a, b) {
-    return i32(u32(a) - u32(b)) > 0;
+    return i32(u32(a - b)) > 0;
 }
 
-function sleep_deadline(state) {
-    const idle_end = u32(state.priv.activity_ms + state.priv.idle_ms);
-    if (state.priv.has_keep && is_after(state.priv.keep_until, idle_end)) {
-        return state.priv.keep_until;
+/* ---- Session ---- */
+
+/* State machine of one wake session. */
+class Session {
+    phase_ = SessionPhase.Boot;
+    has_keep_ = false;
+    idle_ms_ = 0;
+    activity_ms_ = 0; /* time of the last activity (or of Restored) */
+    keep_until_ = 0;  /* end of the latest keep awake; valid when has_keep_ */
+
+    /* Reset the state to Boot; InvalidArgument when idle_ms is 0 (the state is unchanged). */
+    init(idle_ms) {
+        if (idle_ms === 0) { return SessionError.InvalidArgument; }
+        /* *this = Session{}; */
+        this.phase_ = SessionPhase.Boot;
+        this.has_keep_ = false;
+        this.idle_ms_ = 0;
+        this.activity_ms_ = 0;
+        this.keep_until_ = 0;
+        this.idle_ms_ = idle_ms;
+        return SessionError.Ok;
     }
-    return idle_end;
-}
 
-function arm_or_save(state, now_ms, out) {
-    const deadline = sleep_deadline(state);
-    if (!is_after(deadline, now_ms)) {
-        state.priv.phase = INK_SESSION_PHASE_SAVE;
-        out.action = INK_SESSION_ACTION_SAVE;
-        return;
+    /* Time the machine may sleep: idle_ms after the last activity, or the end of keep awake if later. */
+    sleep_deadline() {
+        const idle_end = u32(this.activity_ms_ + this.idle_ms_);
+        if (this.has_keep_ && is_after(this.keep_until_, idle_end)) { return this.keep_until_; }
+        return idle_end;
     }
-    out.action = INK_SESSION_ACTION_ARM_TIMER;
-    out.delay_ms = u32(deadline - now_ms);
-}
 
-function ink_session_handle(state, event, out) {
-    if (state == null || event == null || out == null) { return INK_SESSION_ERROR_ARGUMENT; }
-    if (event.type >= INK_SESSION_EVENT_COUNT) { return INK_SESSION_ERROR_ARGUMENT; }
-    out.action = INK_SESSION_ACTION_NONE;
-    out.delay_ms = 0;
-    const phase = state.priv.phase;
-    const now = u32(event.time_ms);
-
-    switch (event.type) {
-        case INK_SESSION_EVENT_BOOT:
-            if (phase !== INK_SESSION_PHASE_BOOT) { break; }
-            state.priv.phase = INK_SESSION_PHASE_RESTORE;
-            out.action = event.value !== 0 ? INK_SESSION_ACTION_RESTORE : INK_SESSION_ACTION_COLD_BOOT;
-            break;
-        case INK_SESSION_EVENT_RESTORED:
-            if (phase !== INK_SESSION_PHASE_RESTORE) { break; }
-            state.priv.phase = INK_SESSION_PHASE_ACTIVE;
-            state.priv.activity_ms = now;
-            arm_or_save(state, now, out);
-            break;
-        case INK_SESSION_EVENT_ACTIVITY:
-            if (phase !== INK_SESSION_PHASE_ACTIVE) { break; }
-            state.priv.activity_ms = now;
-            arm_or_save(state, now, out);
-            break;
-        case INK_SESSION_EVENT_KEEP_AWAKE: {
-            if (phase !== INK_SESSION_PHASE_ACTIVE) { break; }
-            const ms = event.value < INK_SESSION_KEEP_AWAKE_MAX_MS ? event.value : INK_SESSION_KEEP_AWAKE_MAX_MS;
-            const end = u32(now + ms);
-            if (!state.priv.has_keep || is_after(end, state.priv.keep_until)) {
-                state.priv.keep_until = end;
-                state.priv.has_keep = true;
-            }
-            arm_or_save(state, now, out);
-            break;
+    /* Arm the timer for the rest of the wait; time already past the deadline means save now. */
+    arm_or_save(now_ms) {
+        const deadline = this.sleep_deadline();
+        if (!is_after(deadline, now_ms)) {
+            this.phase_ = SessionPhase.Save;
+            return make_output(SessionAction.Save, 0);
         }
-        case INK_SESSION_EVENT_TIMER:
-            if (phase !== INK_SESSION_PHASE_ACTIVE) { break; }
-            arm_or_save(state, now, out);
-            break;
-        case INK_SESSION_EVENT_SLEEP:
-            if (phase !== INK_SESSION_PHASE_ACTIVE) { break; }
-            state.priv.phase = INK_SESSION_PHASE_SAVE;
-            out.action = INK_SESSION_ACTION_SAVE;
-            break;
-        case INK_SESSION_EVENT_POWER_OFF:
-            if (phase !== INK_SESSION_PHASE_SAVE) { break; }
-            state.priv.phase = INK_SESSION_PHASE_SLEEP;
-            out.action = INK_SESSION_ACTION_DEEP_SLEEP;
-            break;
-        case INK_SESSION_EVENT_COUNT:
-            return INK_SESSION_ERROR_ARGUMENT;
+        return make_output(SessionAction.ArmTimer, u32(deadline - now_ms));
     }
-    return INK_SESSION_OK;
+
+    /* Handle one event. An event that does not fit the phase gives SessionAction.None. */
+    handle(event) {
+        const now = event.time_ms;
+        switch (event.type) {
+            case SessionEventType.Boot:
+                if (this.phase_ !== SessionPhase.Boot) { return expected(make_output()); }
+                this.phase_ = SessionPhase.Restore;
+                return expected(make_output(event.value !== 0 ? SessionAction.Restore : SessionAction.ColdBoot));
+            case SessionEventType.Restored:
+                if (this.phase_ !== SessionPhase.Restore) { return expected(make_output()); }
+                this.phase_ = SessionPhase.Active;
+                this.activity_ms_ = now;
+                return expected(this.arm_or_save(now));
+            case SessionEventType.Activity:
+                if (this.phase_ !== SessionPhase.Active) { return expected(make_output()); }
+                this.activity_ms_ = now;
+                return expected(this.arm_or_save(now));
+            case SessionEventType.KeepAwake: {
+                if (this.phase_ !== SessionPhase.Active) { return expected(make_output()); }
+                const ms = event.value < kSessionKeepAwakeMaxMs ? event.value : kSessionKeepAwakeMaxMs;
+                const end = u32(now + ms);
+                if (!this.has_keep_ || is_after(end, this.keep_until_)) {
+                    this.keep_until_ = end;
+                    this.has_keep_ = true;
+                }
+                return expected(this.arm_or_save(now));
+            }
+            case SessionEventType.Timer:
+                if (this.phase_ !== SessionPhase.Active) { return expected(make_output()); } /* a timer that fired just before Sleep: already saving */
+                return expected(this.arm_or_save(now));
+            case SessionEventType.Sleep:
+                if (this.phase_ !== SessionPhase.Active) { return expected(make_output()); }
+                this.phase_ = SessionPhase.Save;
+                return expected(make_output(SessionAction.Save));
+            case SessionEventType.PowerOff:
+                /* While Active, display also powers off after power_off_ms without a draw; only the one after Save counts. */
+                if (this.phase_ !== SessionPhase.Save) { return expected(make_output()); }
+                this.phase_ = SessionPhase.Sleep;
+                return expected(make_output(SessionAction.DeepSleep));
+        }
+        return unexpected(SessionError.InvalidArgument); /* type outside the enum; the state is unchanged */
+    }
+
+    /* Current phase. */
+    phase() {
+        return this.phase_;
+    }
 }
 
-/* RTC slot header */
-const SLOT_HEADER_SIZE = 12; // 4 magic + 2 version + 2 length + 4 crc
+/* ---- RTC slot header ---- */
 
-function ink_session_slot_payload(slot, slot_size) {
-    if (slot == null || slot_size <= SLOT_HEADER_SIZE) { return null; }
-    return slot.subarray(SLOT_HEADER_SIZE);
+const kSlotMagic = 0x534B4E49; /* "INKS" in little endian */
+const sizeof_SlotHeader = 12;  /* 4 magic + 2 version + 2 length + 4 crc; offsetof length = 6, crc = 8 */
+
+/* Payload area of a slot: the bytes right after the header; empty if the slot is not larger than the header. */
+function slot_payload(slot) {
+    if (slot == null || slot.length <= sizeof_SlotHeader) { return new Uint8Array(0); }
+    return slot.subarray(sizeof_SlotHeader);
 }
 
-function ink_session_slot_seal(slot, slot_size, version, length, crc) {
-    const payload = ink_session_slot_payload(slot, slot_size);
-    if (payload == null || crc == null) { return INK_SESSION_ERROR_ARGUMENT; }
-    if (length > slot_size - SLOT_HEADER_SIZE || length > 0xFFFF) { return INK_SESSION_ERROR_ARGUMENT; }
+/* Write the header for a payload already written into the slot; InvalidArgument when crc is null or the payload does not fit. */
+function slot_seal(slot, version, length, crc) {
+    const payload = slot_payload(slot);
+    if (payload.length === 0 || crc == null) { return SessionError.InvalidArgument; }
+    if (length > payload.length || length > 0xFFFF) { return SessionError.InvalidArgument; }
     const view = new DataView(slot.buffer, slot.byteOffset, slot.byteLength);
-    view.setUint32(0, INK_SESSION_SLOT_MAGIC, true);
+    view.setUint32(0, kSlotMagic, true);
     view.setUint16(4, version, true);
     view.setUint16(6, length, true);
     view.setUint32(8, crc(payload, length), true);
-    return INK_SESSION_OK;
+    return SessionError.Ok;
 }
 
-function ink_session_slot_check(slot, slot_size, version, crc, out_obj) {
-    if (out_obj) { out_obj.length = 0; }
-    if (slot == null || crc == null || slot_size <= SLOT_HEADER_SIZE) { return false; }
+/* Check magic, version, length and CRC of a slot; payload length, or null (std::nullopt) if the slot is invalid. */
+function slot_check(slot, version, crc) {
+    const payload = slot_payload(slot);
+    if (payload.length === 0 || crc == null) { return null; }
     const view = new DataView(slot.buffer, slot.byteOffset, slot.byteLength);
-    const magic = view.getUint32(0, true);
-    const ver = view.getUint16(4, true);
-    const len = view.getUint16(6, true);
-    const c = view.getUint32(8, true);
-    if (magic !== INK_SESSION_SLOT_MAGIC || ver !== version) { return false; }
-    if (len > slot_size - SLOT_HEADER_SIZE) { return false; }
-    const payload = slot.subarray(SLOT_HEADER_SIZE, SLOT_HEADER_SIZE + len);
-    if (crc(payload, len) !== c) { return false; }
-    if (out_obj) { out_obj.length = len; }
-    return true;
+    const header = {
+        magic: view.getUint32(0, true),
+        version: view.getUint16(4, true),
+        length: view.getUint16(6, true),
+        crc: view.getUint32(8, true)
+    };
+    if (header.magic !== kSlotMagic || header.version !== version) { return null; }
+    if (header.length > payload.length) { return null; }
+    if (crc(payload, header.length) !== header.crc) { return null; }
+    return header.length;
 }
 
 /* =========================================================================================
  * PHẦN 2: ĐIỀU KHIỂN GIAO DIỆN VÀ MÔ PHỎNG THỜI GIAN THỰC
  * ========================================================================================= */
 
-const PHASE_NAMES = ["BOOT", "RESTORE", "ACTIVE", "SAVE", "SLEEP"];
-const ACTION_NAMES = ["NONE", "RESTORE", "COLD_BOOT", "ARM_TIMER", "SAVE", "DEEP_SLEEP"];
-const EVENT_NAMES = ["BOOT", "RESTORED", "ACTIVITY", "KEEP_AWAKE", "TIMER", "SLEEP", "POWER_OFF"];
+/* Chỉ có ở bản JS: tên enumerator để in log và bảng trạng thái. */
+const PHASE_NAMES = Object.keys(SessionPhase);
+const ACTION_NAMES = Object.keys(SessionAction);
+const EVENT_NAMES = Object.keys(SessionEventType);
 
-let simState = {};
+const liveSession = new Session();
 let simClockMs = 0;
 let clockRunning = true;
 let lastRafTime = performance.now();
-let lastOutput = { action: INK_SESSION_ACTION_NONE, delay_ms: 0 };
+let lastOutput = { action: SessionAction.None, delay_ms: 0 };
 
 function initSession() {
-    ink_session_init(simState, 60000);
-    lastOutput = { action: INK_SESSION_ACTION_NONE, delay_ms: 0 };
+    liveSession.init(60000);
+    lastOutput = { action: SessionAction.None, delay_ms: 0 };
     updateUI();
 }
 
@@ -679,15 +711,20 @@ function logMessage(evtName, val, actionName, delay) {
 
 function sendEvent(type, value = 0) {
     const event = { type, time_ms: simClockMs, value };
-    const out = { action: INK_SESSION_ACTION_NONE, delay_ms: 0 };
-    ink_session_handle(simState, event, out);
+    const result = liveSession.handle(event);
+    if (result.error !== null) {
+        logMessage(EVENT_NAMES[type], value, "unexpected(SessionError::InvalidArgument)", 0);
+        updateUI();
+        return;
+    }
+    const out = result.value;
     lastOutput = out;
     logMessage(EVENT_NAMES[type], value, ACTION_NAMES[out.action], out.delay_ms);
     updateUI();
 }
 
 function updateUI() {
-    const p = simState.priv.phase;
+    const p = liveSession.phase_; /* JS only: the drawing reads the private fields of Session */
     // Nodes in SM
     for (let i = 0; i <= 4; i++) {
         const node = document.getElementById(`node-${i}`);
@@ -701,11 +738,11 @@ function updateUI() {
     }
 
     // Table priv
-    document.getElementById("privPhase").textContent = `INK_SESSION_PHASE_${PHASE_NAMES[p]} (${p})`;
-    document.getElementById("privIdle").textContent = simState.priv.idle_ms;
-    document.getElementById("privActivity").textContent = simState.priv.activity_ms;
-    document.getElementById("privHasKeep").textContent = String(simState.priv.has_keep);
-    document.getElementById("privKeepUntil").textContent = simState.priv.keep_until;
+    document.getElementById("privPhase").textContent = `SessionPhase::${PHASE_NAMES[p]} (${p})`;
+    document.getElementById("privIdle").textContent = liveSession.idle_ms_;
+    document.getElementById("privActivity").textContent = liveSession.activity_ms_;
+    document.getElementById("privHasKeep").textContent = String(liveSession.has_keep_);
+    document.getElementById("privKeepUntil").textContent = liveSession.keep_until_;
 
     // Output
     document.getElementById("outAction").textContent = ACTION_NAMES[lastOutput.action];
@@ -716,9 +753,9 @@ function updateUI() {
     const leftText = document.getElementById("timerLeftText");
     const deadlineText = document.getElementById("timerDeadlineText");
 
-    if (p === INK_SESSION_PHASE_ACTIVE) {
-        const dl = sleep_deadline(simState);
-        const total = dl - simState.priv.activity_ms;
+    if (p === SessionPhase.Active) {
+        const dl = liveSession.sleep_deadline();
+        const total = dl - liveSession.activity_ms_;
         const left = Math.max(0, i32(dl - simClockMs));
         const pct = Math.min(100, Math.max(0, (left / (total || 1)) * 100));
 
@@ -728,9 +765,9 @@ function updateUI() {
         if (left <= 0) { fill.classList.add("expired"); }
 
         leftText.textContent = `Thời gian còn lại: ${(left / 1000).toFixed(1)} s`;
-        deadlineText.textContent = `Deadline: ${dl} ms ${simState.priv.has_keep ? "(keep-awake)" : ""}`;
+        deadlineText.textContent = `Deadline: ${dl} ms ${liveSession.has_keep_ ? "(keep-awake)" : ""}`;
     } else {
-        fill.style.width = p === INK_SESSION_PHASE_BOOT || p === INK_SESSION_PHASE_RESTORE ? "100%" : "0%";
+        fill.style.width = p === SessionPhase.Boot || p === SessionPhase.Restore ? "100%" : "0%";
         fill.className = "progress-fill";
         leftText.textContent = `Pha ${PHASE_NAMES[p]}: Timer không chạy`;
         deadlineText.textContent = `Deadline: --`;
@@ -745,11 +782,11 @@ function tickClock(timestamp) {
         document.getElementById("clockText").textContent = `${simClockMs} ms`;
 
         // Check if idle timer expired during ACTIVE
-        if (simState.priv.phase === INK_SESSION_PHASE_ACTIVE) {
-            const dl = sleep_deadline(simState);
+        if (liveSession.phase_ === SessionPhase.Active) {
+            const dl = liveSession.sleep_deadline();
             if (!is_after(dl, simClockMs)) {
                 // Auto trigger timer
-                sendEvent(INK_SESSION_EVENT_TIMER, 0);
+                sendEvent(SessionEventType.Timer, 0);
             } else {
                 updateUI();
             }
@@ -760,14 +797,14 @@ function tickClock(timestamp) {
 }
 
 /* Event listeners */
-document.getElementById("btnBootCold").onclick = () => sendEvent(INK_SESSION_EVENT_BOOT, 0);
-document.getElementById("btnBootWake").onclick = () => sendEvent(INK_SESSION_EVENT_BOOT, 1);
-document.getElementById("btnRestored").onclick = () => sendEvent(INK_SESSION_EVENT_RESTORED, 0);
-document.getElementById("btnActivity").onclick = () => sendEvent(INK_SESSION_EVENT_ACTIVITY, 0);
-document.getElementById("btnKeepAwake").onclick = () => sendEvent(INK_SESSION_EVENT_KEEP_AWAKE, 15000);
-document.getElementById("btnTimer").onclick = () => sendEvent(INK_SESSION_EVENT_TIMER, 0);
-document.getElementById("btnSleep").onclick = () => sendEvent(INK_SESSION_EVENT_SLEEP, 0);
-document.getElementById("btnPowerOff").onclick = () => sendEvent(INK_SESSION_EVENT_POWER_OFF, 0);
+document.getElementById("btnBootCold").onclick = () => sendEvent(SessionEventType.Boot, 0);
+document.getElementById("btnBootWake").onclick = () => sendEvent(SessionEventType.Boot, 1);
+document.getElementById("btnRestored").onclick = () => sendEvent(SessionEventType.Restored, 0);
+document.getElementById("btnActivity").onclick = () => sendEvent(SessionEventType.Activity, 0);
+document.getElementById("btnKeepAwake").onclick = () => sendEvent(SessionEventType.KeepAwake, 15000);
+document.getElementById("btnTimer").onclick = () => sendEvent(SessionEventType.Timer, 0);
+document.getElementById("btnSleep").onclick = () => sendEvent(SessionEventType.Sleep, 0);
+document.getElementById("btnPowerOff").onclick = () => sendEvent(SessionEventType.PowerOff, 0);
 
 document.getElementById("btnReset").onclick = () => {
     initSession();
@@ -793,11 +830,11 @@ document.getElementById("btnSlotSeal").onclick = () => {
     const text = document.getElementById("slotPayload").value;
     const encoder = new TextEncoder();
     const bytes = encoder.encode(text);
-    const payload = ink_session_slot_payload(testSlotBuffer, 64);
+    const payload = slot_payload(testSlotBuffer);
     payload.set(bytes);
-    const err = ink_session_slot_seal(testSlotBuffer, 64, 1, bytes.length, sampleCrc);
+    const err = slot_seal(testSlotBuffer, 1, bytes.length, sampleCrc);
     const st = document.getElementById("slotStatus");
-    if (err === INK_SESSION_OK) {
+    if (err === SessionError.Ok) {
         st.textContent = `Đã seal thành công: version=1, len=${bytes.length}`;
         st.style.color = "var(--brand-green)";
     } else {
@@ -807,13 +844,12 @@ document.getElementById("btnSlotSeal").onclick = () => {
 };
 
 document.getElementById("btnSlotCheck").onclick = () => {
-    const out = { length: 0 };
-    const ok = ink_session_slot_check(testSlotBuffer, 64, 1, sampleCrc, out);
+    const length = slot_check(testSlotBuffer, 1, sampleCrc);
     const st = document.getElementById("slotStatus");
-    if (ok) {
-        const payload = ink_session_slot_payload(testSlotBuffer, 64).subarray(0, out.length);
+    if (length !== null) {
+        const payload = slot_payload(testSlotBuffer).subarray(0, length);
         const text = new TextDecoder().decode(payload);
-        st.textContent = `Check HỢP LỆ! CRC32 khớp, len=${out.length}, nội dung: "${text}"`;
+        st.textContent = `Check HỢP LỆ! CRC32 khớp, len=${length}, nội dung: "${text}"`;
         st.style.color = "var(--brand-green)";
     } else {
         st.textContent = "Check THẤT BẠI: Magic sai, version khác hoặc CRC32 không khớp!";
@@ -822,7 +858,7 @@ document.getElementById("btnSlotCheck").onclick = () => {
 };
 
 document.getElementById("btnSlotCorrupt").onclick = () => {
-    testSlotBuffer[SLOT_HEADER_SIZE + 1] ^= 0x01; // flip 1 bit in payload
+    testSlotBuffer[sizeof_SlotHeader + 1] ^= 0x01; // flip 1 bit in payload
     const st = document.getElementById("slotStatus");
     st.textContent = "Đã đảo 1 bit trong payload để giả lập hỏng dữ liệu.";
     st.style.color = "var(--brand-bronze)";
@@ -861,152 +897,208 @@ try {
 } catch(e) {}
 
 /* =========================================================================================
- * PHẦN 3: BỘ HOST TEST (Chép y nguyên 16 ca test từ test_ink_session.c)
+ * PHẦN 3: BỘ HOST TEST (Chép 17 ca test từ test/test_ink_session.cpp, cùng tên và cùng thứ tự bước)
+ * Chỉ có ở bản JS: TEST_ASSERT_* ném lỗi khi trượt (Unity dừng ca test), runner bắt lỗi và ghi FAIL.
  * ========================================================================================= */
+
+function TEST_ASSERT_TRUE(condition) { if (!condition) { throw new Error("TEST_ASSERT_TRUE"); } }
+function TEST_ASSERT_FALSE(condition) { if (condition) { throw new Error("TEST_ASSERT_FALSE"); } }
+function TEST_ASSERT_EQUAL(expected, actual) {
+    if (expected !== actual) { throw new Error(`TEST_ASSERT_EQUAL expected ${expected} actual ${actual}`); }
+}
+function TEST_ASSERT_EQUAL_UINT32(expected, actual) { TEST_ASSERT_EQUAL(u32(expected), u32(actual)); }
+function TEST_ASSERT_EQUAL_size_t(expected, actual) { TEST_ASSERT_EQUAL(expected, actual); }
+
+const kIdleMs = 60000;
+
+const s_session = new Session();
+
+function send(type, time_ms, value) {
+    const event = { type: type, time_ms: time_ms, value: value };
+    const out = s_session.handle(event);
+    TEST_ASSERT_TRUE(out.error === null); /* out.has_value() */
+    return out.value;
+}
+
+/* Boot (cold) and restore at `time_ms`: the session is Active afterwards. */
+function go_active(time_ms) {
+    TEST_ASSERT_EQUAL(SessionAction.ColdBoot, send(SessionEventType.Boot, time_ms, 0).action);
+    const out = send(SessionEventType.Restored, time_ms, 0);
+    TEST_ASSERT_EQUAL(SessionAction.ArmTimer, out.action);
+    TEST_ASSERT_EQUAL_UINT32(kIdleMs, out.delay_ms);
+    TEST_ASSERT_EQUAL(SessionPhase.Active, s_session.phase());
+}
+
+function expect_action(expected, type, time_ms, value) {
+    TEST_ASSERT_EQUAL(expected, send(type, time_ms, value).action);
+}
+
+function expect_phase(expected) {
+    TEST_ASSERT_EQUAL(expected, s_session.phase());
+}
+
+function setUp() {
+    TEST_ASSERT_EQUAL(SessionError.Ok, s_session.init(kIdleMs));
+}
+
+function tearDown() {
+}
+
+/* ---- RTC slot header (anonymous namespace of the test) ---- */
+
+const kSlotSize = 32;
+
+function sum_crc(data, length) {
+    let sum = 0x1234;
+    for (let i = 0; i < length; i++) { sum = u32(sum * 31 + data[i]); }
+    return sum;
+}
+
+function seal_sample(slot) {
+    slot.fill(0);
+    const payload = slot_payload(slot);
+    TEST_ASSERT_FALSE(payload.length === 0);
+    payload.set([97, 98, 99, 100]); /* memcpy(payload.data(), "abcd", 4) */
+    TEST_ASSERT_EQUAL(SessionError.Ok, slot_seal(slot, 3, 4, sum_crc));
+}
 
 const testCases = [
     { name: "test_init_rejects_bad_arguments", fn: () => {
-        const s = {};
-        if (ink_session_init(s, 0) !== INK_SESSION_ERROR_ARGUMENT) return false;
-        if (ink_session_init(null, 60000) !== INK_SESSION_ERROR_ARGUMENT) return false;
-        return true;
+        const session = new Session();
+        TEST_ASSERT_EQUAL(SessionError.InvalidArgument, session.init(0));
+        /* A rejected init leaves the state unchanged: still Boot, and a good init after a used session resets to Boot. */
+        TEST_ASSERT_EQUAL(SessionPhase.Boot, session.phase());
+        go_active(0);
+        TEST_ASSERT_EQUAL(SessionError.InvalidArgument, s_session.init(0));
+        expect_phase(SessionPhase.Active);
+        TEST_ASSERT_EQUAL(SessionError.Ok, s_session.init(kIdleMs));
+        expect_phase(SessionPhase.Boot);
     }},
     { name: "test_handle_rejects_bad_arguments", fn: () => {
-        const s = {}; ink_session_init(s, 60000);
-        const out = {};
-        if (ink_session_handle(s, null, out) !== INK_SESSION_ERROR_ARGUMENT) return false;
-        if (ink_session_handle(s, { type: INK_SESSION_EVENT_COUNT }, out) !== INK_SESSION_ERROR_ARGUMENT) return false;
-        return true;
+        const bad = { type: 7, time_ms: 0, value: 0 };
+        const out = s_session.handle(bad);
+        TEST_ASSERT_FALSE(out.error === null); /* !out.has_value() */
+        TEST_ASSERT_EQUAL(SessionError.InvalidArgument, out.error);
+        const worse = { type: 255, time_ms: 0, value: 0 };
+        TEST_ASSERT_FALSE(s_session.handle(worse).error === null);
+        expect_phase(SessionPhase.Boot); /* the state is unchanged */
     }},
     { name: "test_deep_sleep_wake_restores", fn: () => {
-        const s = {}; ink_session_init(s, 60000);
-        const out = {};
-        ink_session_handle(s, { type: INK_SESSION_EVENT_BOOT, time_ms: 0, value: 1 }, out);
-        return out.action === INK_SESSION_ACTION_RESTORE && ink_session_phase(s) === INK_SESSION_PHASE_RESTORE;
+        expect_action(SessionAction.Restore, SessionEventType.Boot, 0, 1);
+        expect_phase(SessionPhase.Restore);
     }},
     { name: "test_events_before_restored_are_ignored", fn: () => {
-        const s = {}; ink_session_init(s, 60000);
-        const out = {};
-        ink_session_handle(s, { type: INK_SESSION_EVENT_ACTIVITY, time_ms: 0, value: 0 }, out);
-        if (out.action !== INK_SESSION_ACTION_NONE) return false;
-        ink_session_handle(s, { type: INK_SESSION_EVENT_BOOT, time_ms: 0, value: 0 }, out);
-        if (out.action !== INK_SESSION_ACTION_COLD_BOOT) return false;
-        ink_session_handle(s, { type: INK_SESSION_EVENT_BOOT, time_ms: 0, value: 0 }, out);
-        if (out.action !== INK_SESSION_ACTION_NONE) return false;
-        return true;
+        expect_action(SessionAction.None, SessionEventType.Activity, 0, 0);
+        expect_action(SessionAction.None, SessionEventType.Sleep, 0, 0);
+        expect_action(SessionAction.ColdBoot, SessionEventType.Boot, 0, 0);
+        expect_action(SessionAction.None, SessionEventType.Boot, 0, 0);
+        expect_action(SessionAction.None, SessionEventType.Timer, 0, 0);
     }},
     { name: "test_activity_pushes_deadline", fn: () => {
-        const s = {}; ink_session_init(s, 60000);
-        const out = {};
-        ink_session_handle(s, { type: INK_SESSION_EVENT_BOOT, time_ms: 1000, value: 0 }, out);
-        ink_session_handle(s, { type: INK_SESSION_EVENT_RESTORED, time_ms: 1000, value: 0 }, out);
-        ink_session_handle(s, { type: INK_SESSION_EVENT_ACTIVITY, time_ms: 21000, value: 0 }, out);
-        if (out.action !== INK_SESSION_ACTION_ARM_TIMER || out.delay_ms !== 60000) return false;
-        ink_session_handle(s, { type: INK_SESSION_EVENT_TIMER, time_ms: 61000, value: 0 }, out);
-        return out.action === INK_SESSION_ACTION_ARM_TIMER && out.delay_ms === 20000;
+        go_active(1000);
+        const out = send(SessionEventType.Activity, 21000, 0);
+        TEST_ASSERT_EQUAL(SessionAction.ArmTimer, out.action);
+        TEST_ASSERT_EQUAL_UINT32(kIdleMs, out.delay_ms);
+        /* The timer armed at Restored fires at 61000: 20 s are still left. */
+        const early = send(SessionEventType.Timer, 61000, 0);
+        TEST_ASSERT_EQUAL(SessionAction.ArmTimer, early.action);
+        TEST_ASSERT_EQUAL_UINT32(20000, early.delay_ms);
     }},
     { name: "test_timer_at_deadline_saves_then_sleeps", fn: () => {
-        const s = {}; ink_session_init(s, 60000);
-        const out = {};
-        ink_session_handle(s, { type: INK_SESSION_EVENT_BOOT, time_ms: 0, value: 0 }, out);
-        ink_session_handle(s, { type: INK_SESSION_EVENT_RESTORED, time_ms: 0, value: 0 }, out);
-        ink_session_handle(s, { type: INK_SESSION_EVENT_TIMER, time_ms: 60000, value: 0 }, out);
-        if (out.action !== INK_SESSION_ACTION_SAVE || ink_session_phase(s) !== INK_SESSION_PHASE_SAVE) return false;
-        ink_session_handle(s, { type: INK_SESSION_EVENT_POWER_OFF, time_ms: 60500, value: 0 }, out);
-        return out.action === INK_SESSION_ACTION_DEEP_SLEEP && ink_session_phase(s) === INK_SESSION_PHASE_SLEEP;
+        go_active(0);
+        expect_action(SessionAction.Save, SessionEventType.Timer, kIdleMs, 0);
+        expect_phase(SessionPhase.Save);
+        expect_action(SessionAction.DeepSleep, SessionEventType.PowerOff, kIdleMs + 500, 0);
+        expect_phase(SessionPhase.Sleep);
     }},
     { name: "test_events_while_saving_are_ignored", fn: () => {
-        const s = {}; ink_session_init(s, 60000);
-        const out = {};
-        ink_session_handle(s, { type: INK_SESSION_EVENT_BOOT, time_ms: 0, value: 0 }, out);
-        ink_session_handle(s, { type: INK_SESSION_EVENT_RESTORED, time_ms: 0, value: 0 }, out);
-        ink_session_handle(s, { type: INK_SESSION_EVENT_SLEEP, time_ms: 100, value: 0 }, out);
-        if (out.action !== INK_SESSION_ACTION_SAVE) return false;
-        ink_session_handle(s, { type: INK_SESSION_EVENT_ACTIVITY, time_ms: 200, value: 0 }, out);
-        if (out.action !== INK_SESSION_ACTION_NONE) return false;
-        ink_session_handle(s, { type: INK_SESSION_EVENT_TIMER, time_ms: 300, value: 0 }, out);
-        return out.action === INK_SESSION_ACTION_NONE;
+        go_active(0);
+        expect_action(SessionAction.Save, SessionEventType.Sleep, 100, 0);
+        expect_action(SessionAction.None, SessionEventType.Activity, 200, 0);
+        expect_action(SessionAction.None, SessionEventType.Timer, 300, 0);
+        expect_action(SessionAction.None, SessionEventType.KeepAwake, 300, 1000);
+        expect_action(SessionAction.None, SessionEventType.Sleep, 300, 0);
     }},
     { name: "test_power_off_while_active_is_ignored", fn: () => {
-        const s = {}; ink_session_init(s, 60000);
-        const out = {};
-        ink_session_handle(s, { type: INK_SESSION_EVENT_BOOT, time_ms: 0, value: 0 }, out);
-        ink_session_handle(s, { type: INK_SESSION_EVENT_RESTORED, time_ms: 0, value: 0 }, out);
-        ink_session_handle(s, { type: INK_SESSION_EVENT_POWER_OFF, time_ms: 100, value: 0 }, out);
-        return out.action === INK_SESSION_ACTION_NONE && ink_session_phase(s) === INK_SESSION_PHASE_ACTIVE;
+        go_active(0);
+        expect_action(SessionAction.None, SessionEventType.PowerOff, 100, 0);
+        expect_phase(SessionPhase.Active);
     }},
     { name: "test_keep_awake_is_capped", fn: () => {
-        const s = {}; ink_session_init(s, 60000);
-        const out = {};
-        ink_session_handle(s, { type: INK_SESSION_EVENT_BOOT, time_ms: 0, value: 0 }, out);
-        ink_session_handle(s, { type: INK_SESSION_EVENT_RESTORED, time_ms: 0, value: 0 }, out);
-        ink_session_handle(s, { type: INK_SESSION_EVENT_KEEP_AWAKE, time_ms: 50000, value: 100000 }, out);
-        if (out.action !== INK_SESSION_ACTION_ARM_TIMER || out.delay_ms !== INK_SESSION_KEEP_AWAKE_MAX_MS) return false;
-        ink_session_handle(s, { type: INK_SESSION_EVENT_TIMER, time_ms: 60000, value: 0 }, out);
-        if (out.action !== INK_SESSION_ACTION_ARM_TIMER) return false;
-        ink_session_handle(s, { type: INK_SESSION_EVENT_TIMER, time_ms: 80000, value: 0 }, out);
-        return out.action === INK_SESSION_ACTION_SAVE;
+        go_active(0);
+        /* 50 s after the last activity, ask for 100 s: capped to 30 s, so the deadline moves from 60 s to 80 s. */
+        const out = send(SessionEventType.KeepAwake, 50000, 100000);
+        TEST_ASSERT_EQUAL(SessionAction.ArmTimer, out.action);
+        TEST_ASSERT_EQUAL_UINT32(kSessionKeepAwakeMaxMs, out.delay_ms);
+        expect_action(SessionAction.ArmTimer, SessionEventType.Timer, 60000, 0);
+        expect_action(SessionAction.Save, SessionEventType.Timer, 80000, 0);
     }},
     { name: "test_short_keep_awake_does_not_shorten", fn: () => {
-        const s = {}; ink_session_init(s, 60000);
-        const out = {};
-        ink_session_handle(s, { type: INK_SESSION_EVENT_BOOT, time_ms: 0, value: 0 }, out);
-        ink_session_handle(s, { type: INK_SESSION_EVENT_RESTORED, time_ms: 0, value: 0 }, out);
-        ink_session_handle(s, { type: INK_SESSION_EVENT_KEEP_AWAKE, time_ms: 1000, value: 1000 }, out);
-        return out.delay_ms === 59000;
+        go_active(0);
+        const out = send(SessionEventType.KeepAwake, 1000, 1000);
+        TEST_ASSERT_EQUAL_UINT32(kIdleMs - 1000, out.delay_ms);
     }},
     { name: "test_deadline_across_clock_wrap", fn: () => {
-        const s = {}; ink_session_init(s, 60000);
-        const out = {};
-        ink_session_handle(s, { type: INK_SESSION_EVENT_BOOT, time_ms: 0xFFFFFFFF - 1000, value: 0 }, out);
-        ink_session_handle(s, { type: INK_SESSION_EVENT_RESTORED, time_ms: 0xFFFFFFFF - 1000, value: 0 }, out);
-        ink_session_handle(s, { type: INK_SESSION_EVENT_TIMER, time_ms: 5000, value: 0 }, out);
-        if (out.action !== INK_SESSION_ACTION_ARM_TIMER) return false;
-        ink_session_handle(s, { type: INK_SESSION_EVENT_TIMER, time_ms: 60000 - 1001, value: 0 }, out);
-        return out.action === INK_SESSION_ACTION_SAVE;
+        go_active(0xFFFFFFFF - 1000); /* std::numeric_limits<uint32_t>::max() - 1000 */
+        expect_action(SessionAction.ArmTimer, SessionEventType.Timer, 5000, 0);
+        expect_action(SessionAction.Save, SessionEventType.Timer, kIdleMs - 1001, 0);
     }},
     { name: "test_slot_round_trip", fn: () => {
-        const slot = new Uint8Array(32);
-        const payload = ink_session_slot_payload(slot, 32);
-        payload.set([97, 98, 99, 100]); // "abcd"
-        if (ink_session_slot_seal(slot, 32, 3, 4, sampleCrc) !== INK_SESSION_OK) return false;
-        const out = { length: 99 };
-        if (!ink_session_slot_check(slot, 32, 3, sampleCrc, out) || out.length !== 4) return false;
-        return true;
+        const slot = new Uint8Array(kSlotSize);
+        seal_sample(slot);
+        const length = slot_check(slot, 3, sum_crc);
+        TEST_ASSERT_TRUE(length !== null);
+        TEST_ASSERT_EQUAL_size_t(4, length);
     }},
     { name: "test_slot_rejects_wrong_version", fn: () => {
-        const slot = new Uint8Array(32);
-        const payload = ink_session_slot_payload(slot, 32);
-        payload.set([97, 98, 99, 100]);
-        ink_session_slot_seal(slot, 32, 3, 4, sampleCrc);
-        const out = { length: 99 };
-        return !ink_session_slot_check(slot, 32, 4, sampleCrc, out) && out.length === 0;
+        const slot = new Uint8Array(kSlotSize);
+        seal_sample(slot);
+        TEST_ASSERT_FALSE(slot_check(slot, 4, sum_crc) !== null);
     }},
     { name: "test_slot_rejects_corrupt_payload", fn: () => {
-        const slot = new Uint8Array(32);
-        const payload = ink_session_slot_payload(slot, 32);
-        payload.set([97, 98, 99, 100]);
-        ink_session_slot_seal(slot, 32, 3, 4, sampleCrc);
-        payload[1] ^= 0x01;
-        return !ink_session_slot_check(slot, 32, 3, sampleCrc, null);
+        const slot = new Uint8Array(kSlotSize);
+        seal_sample(slot);
+        slot_payload(slot)[1] ^= 0x01;
+        TEST_ASSERT_FALSE(slot_check(slot, 3, sum_crc) !== null);
     }},
     { name: "test_slot_rejects_bad_magic_and_length", fn: () => {
-        const slot = new Uint8Array(32);
-        const payload = ink_session_slot_payload(slot, 32);
-        payload.set([97, 98, 99, 100]);
-        ink_session_slot_seal(slot, 32, 3, 4, sampleCrc);
+        const slot = new Uint8Array(kSlotSize);
+        seal_sample(slot);
         slot[0] ^= 0xFF;
-        if (ink_session_slot_check(slot, 32, 3, sampleCrc, null)) return false;
-        // restore and set length too large
-        ink_session_slot_seal(slot, 32, 3, 4, sampleCrc);
-        new DataView(slot.buffer).setUint16(6, 32, true); // length = 32 > 32 - 12
-        return !ink_session_slot_check(slot, 32, 3, sampleCrc, null);
+        TEST_ASSERT_FALSE(slot_check(slot, 3, sum_crc) !== null);
+        seal_sample(slot);
+        const view = new DataView(slot.buffer, slot.byteOffset, slot.byteLength); /* SlotHeader header; memcpy out and back */
+        const header = {
+            magic: view.getUint32(0, true),
+            version: view.getUint16(4, true),
+            length: view.getUint16(6, true),
+            crc: view.getUint32(8, true)
+        };
+        header.length = kSlotSize; /* longer than the payload area */
+        view.setUint32(0, header.magic, true);
+        view.setUint16(4, header.version, true);
+        view.setUint16(6, header.length, true);
+        view.setUint32(8, header.crc, true);
+        TEST_ASSERT_FALSE(slot_check(slot, 3, sum_crc) !== null);
     }},
     { name: "test_slot_seal_rejects_oversize", fn: () => {
-        const slot = new Uint8Array(32);
-        if (ink_session_slot_seal(slot, 32, 1, 32, sampleCrc) !== INK_SESSION_ERROR_ARGUMENT) return false;
-        if (ink_session_slot_seal(slot, 32, 1, 4, null) !== INK_SESSION_ERROR_ARGUMENT) return false;
-        return ink_session_slot_payload(slot, 12) === null;
+        const slot = new Uint8Array(kSlotSize);
+        TEST_ASSERT_EQUAL(SessionError.InvalidArgument, slot_seal(slot, 1, kSlotSize, sum_crc));
+        TEST_ASSERT_EQUAL(SessionError.InvalidArgument, slot_seal(slot, 1, 4, null));
+        TEST_ASSERT_TRUE(slot_payload(slot.subarray(0, sizeof_SlotHeader)).length === 0);
+    }},
+    /* New: the old NULL-pointer and UINT16_MAX checks, expressed through spans. */
+    { name: "test_slot_rejects_empty_and_huge", fn: () => {
+        TEST_ASSERT_EQUAL(SessionError.InvalidArgument, slot_seal(new Uint8Array(0), 1, 0, sum_crc));
+        TEST_ASSERT_FALSE(slot_check(new Uint8Array(0), 1, sum_crc) !== null);
+        const slot = new Uint8Array(kSlotSize);
+        TEST_ASSERT_FALSE(slot_check(slot, 1, null) !== null);
+        const big = new Uint8Array(sizeof_SlotHeader + 70000);
+        TEST_ASSERT_EQUAL(SessionError.InvalidArgument, slot_seal(big, 1, 65536, sum_crc));
+        TEST_ASSERT_EQUAL(SessionError.Ok, slot_seal(big, 1, 65535, sum_crc));
+        const length = slot_check(big, 1, sum_crc);
+        TEST_ASSERT_TRUE(length !== null);
+        TEST_ASSERT_EQUAL_size_t(65535, length);
     }}
 ];
 
@@ -1017,7 +1109,8 @@ function runAllHostTests() {
 
     testCases.forEach(tc => {
         let ok = false;
-        try { ok = tc.fn(); } catch(e) { ok = false; }
+        try { setUp(); tc.fn(); ok = true; } catch(e) { ok = false; console.error(tc.name, e); } /* Unity: setUp before every test */
+        tearDown();
         if (ok) passCount++;
 
         const div = document.createElement("div");

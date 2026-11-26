@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <!-- Thiết kế: docs/design/display/display.md, docs/writing-visualizations.md -->
 <!--
-  Mô phỏng ink_frame_slots trên trình duyệt. Phần "Lõi" chép từng hàm của ink_frame_slots.c sang JS, cùng tên;
-  sửa ink_frame_slots.c thì sửa phần này trong cùng commit. Tab "Host test" chạy lại test_ink_frame_slots.c
+  Mô phỏng ink_frame_slots trên trình duyệt. Phần "Lõi" chép từng hàm của ink_frame_slots.cpp sang JS, cùng tên;
+  sửa ink_frame_slots.cpp thì sửa phần này trong cùng commit. Tab "Host test" chạy lại test_ink_frame_slots.c
   trên bản JS: qua ở đây và qua ở ctest thì bản JS khớp bản C ở các ca đó.
 -->
 <html lang="vi" data-preset="editorial" data-theme="light">
@@ -410,6 +410,10 @@
                         Submit Frame
                         <span>ink_frame_slots_submit()</span>
                     </button>
+                    <button class="btn" id="btnCancel">
+                        Cancel Frame (Bỏ frame đang vẽ)
+                        <span>ink_frame_slots_cancel()</span>
+                    </button>
                 </div>
                 <div style="font-size:12px; margin-top:4px">
                     Đang acquire: <code id="txtAcquiredStatus">NONE</code>
@@ -664,7 +668,7 @@
                 <div class="test-summary">
                     <div class="test-badge pass" id="testBadge">PASS</div>
                     <div>
-                        <div style="font-weight:600" id="testSummaryText">10 / 10 tests passed</div>
+                        <div style="font-weight:600" id="testSummaryText">15 / 15 tests passed</div>
                         <div style="font-size:12px; color:var(--text-muted)">Khớp hoàn toàn với test_ink_frame_slots.c</div>
                     </div>
                 </div>
@@ -683,7 +687,7 @@
 
 <script>
 /* =========================================================================================
- * PHẦN 1: BẢN SAO JS CỦA LÕI C (ink_frame_slots.c)
+ * PHẦN 1: BẢN SAO JS CỦA LÕI C++ (ink_frame_slots.cpp)
  * Luật từ docs/writing-visualizations.md: cùng tên hàm, cùng tên biến, cùng thứ tự lệnh.
  * ========================================================================================= */
 
@@ -716,6 +720,30 @@ function find_free(state) {
     return INK_FRAME_SLOTS_NONE;
 }
 
+/* Lease of a free frame: what the main task must do first to bring it up to the latest image. */
+function lease_of_free(state, frame) {
+    const latest = state.priv.latest;
+    /* A free frame can still be `latest` after the display task releases it on a policy error: its image is intact. */
+    if (latest === INK_FRAME_SLOTS_NONE) { return { frame: frame, fill: INK_FRAME_SLOTS_FILL_WHITE, copy_from: INK_FRAME_SLOTS_NONE }; }
+    if (latest === frame) { return { frame: frame, fill: INK_FRAME_SLOTS_FILL_KEEP, copy_from: INK_FRAME_SLOTS_NONE }; }
+    return { frame: frame, fill: INK_FRAME_SLOTS_FILL_COPY, copy_from: latest };
+}
+
+/* Newest submitted image still intact: the frame being drawn, else the shown frame, else none. */
+function newest_intact(state) {
+    for (let i = 0; i < INK_FRAME_SLOTS_COUNT; i++) {
+        if (state.priv.owner[i] === OWNER_DISPLAY && i !== state.priv.shown) { return i; }
+    }
+    return state.priv.shown;
+}
+
+/* Taken frame: owned by the display task and not the shown frame. */
+function check_taken(state, frame) {
+    if (!valid_frame(frame)) { return INK_FRAME_SLOTS_ERROR_ARGUMENT; }
+    const taken = state.priv.owner[frame] === OWNER_DISPLAY && frame !== state.priv.shown;
+    return taken ? INK_FRAME_SLOTS_OK : INK_FRAME_SLOTS_ERROR_STATE;
+}
+
 /* ---- Boot ---- */
 
 function ink_frame_slots_init(state) {
@@ -742,35 +770,22 @@ function ink_frame_slots_assume_shown(state, frame) {
 
 /* ---- Main task ---- */
 
+/* out_lease là con trỏ của C: JS ghi từng trường vào object được truyền (Object.assign), không gán lại biến. */
 function ink_frame_slots_acquire(state, out_lease) {
     if (state == null || out_lease == null) { return INK_FRAME_SLOTS_ERROR_ARGUMENT; }
     if (state.priv.acquired !== INK_FRAME_SLOTS_NONE) { return INK_FRAME_SLOTS_ERROR_STATE; }
 
-    let frame = find_free(state);
-    if (frame !== INK_FRAME_SLOTS_NONE) {
-        const latest = state.priv.latest;
-        /* A free frame can still be `latest` after the display task releases it on a policy error: its image is intact. */
-        let fill = INK_FRAME_SLOTS_FILL_COPY;
-        if (latest === INK_FRAME_SLOTS_NONE) {
-            fill = INK_FRAME_SLOTS_FILL_WHITE;
-        } else if (latest === frame) {
-            fill = INK_FRAME_SLOTS_FILL_KEEP;
-        }
-
-        out_lease.frame     = frame;
-        out_lease.fill      = fill;
-        out_lease.copy_from = fill === INK_FRAME_SLOTS_FILL_COPY ? latest : INK_FRAME_SLOTS_NONE;
+    const free_frame = find_free(state);
+    if (free_frame !== INK_FRAME_SLOTS_NONE) {
+        Object.assign(out_lease, lease_of_free(state, free_frame));
     } else {
         /* A frame is always pending here: the display task holds at most two frames. */
-        frame               = state.priv.pending;
+        Object.assign(out_lease, { frame: state.priv.pending, fill: INK_FRAME_SLOTS_FILL_KEEP, copy_from: INK_FRAME_SLOTS_NONE });
         state.priv.pending  = INK_FRAME_SLOTS_NONE;
         state.priv.dropped += 1;
-        out_lease.frame     = frame;
-        out_lease.fill      = INK_FRAME_SLOTS_FILL_KEEP;
-        out_lease.copy_from = INK_FRAME_SLOTS_NONE;
     }
-    state.priv.owner[frame] = OWNER_MAIN;
-    state.priv.acquired     = frame;
+    state.priv.owner[out_lease.frame] = OWNER_MAIN;
+    state.priv.acquired               = out_lease.frame;
     return INK_FRAME_SLOTS_OK;
 }
 
@@ -794,6 +809,18 @@ function ink_frame_slots_submit(state) {
     return INK_FRAME_SLOTS_OK;
 }
 
+function ink_frame_slots_cancel(state) {
+    if (state == null) { return INK_FRAME_SLOTS_ERROR_ARGUMENT; }
+    const frame = state.priv.acquired;
+    if (frame === INK_FRAME_SLOTS_NONE) { return INK_FRAME_SLOTS_ERROR_STATE; }
+
+    state.priv.owner[frame] = OWNER_FREE;
+    state.priv.acquired     = INK_FRAME_SLOTS_NONE;
+    /* The caller may have drawn over it, so a later acquire must not start from its image. */
+    if (state.priv.latest === frame) { state.priv.latest = newest_intact(state); }
+    return INK_FRAME_SLOTS_OK;
+}
+
 /* ---- Display task ---- */
 
 function ink_frame_slots_take(state) {
@@ -805,14 +832,8 @@ function ink_frame_slots_take(state) {
     return frame;
 }
 
-/* Taken frame: owned by the display task and not the shown frame. */
-function check_taken(state, frame) {
-    if (state == null || !valid_frame(frame)) { return INK_FRAME_SLOTS_ERROR_ARGUMENT; }
-    const taken = state.priv.owner[frame] === OWNER_DISPLAY && frame !== state.priv.shown;
-    return taken ? INK_FRAME_SLOTS_OK : INK_FRAME_SLOTS_ERROR_STATE;
-}
-
 function ink_frame_slots_show(state, frame) {
+    if (state == null) { return INK_FRAME_SLOTS_ERROR_ARGUMENT; }
     const error = check_taken(state, frame);
     if (error !== INK_FRAME_SLOTS_OK) { return error; }
     if (state.priv.shown !== INK_FRAME_SLOTS_NONE) { state.priv.owner[state.priv.shown] = OWNER_FREE; }
@@ -821,6 +842,7 @@ function ink_frame_slots_show(state, frame) {
 }
 
 function ink_frame_slots_release(state, frame) {
+    if (state == null) { return INK_FRAME_SLOTS_ERROR_ARGUMENT; }
     const error = check_taken(state, frame);
     if (error !== INK_FRAME_SLOTS_OK) { return error; }
     state.priv.owner[frame] = OWNER_FREE;
@@ -829,6 +851,10 @@ function ink_frame_slots_release(state, frame) {
 
 function ink_frame_slots_shown(state) {
     return state == null ? INK_FRAME_SLOTS_NONE : state.priv.shown;
+}
+
+function ink_frame_slots_pending(state) {
+    return state == null ? INK_FRAME_SLOTS_NONE : state.priv.pending;
 }
 
 function ink_frame_slots_dropped(state) {
@@ -1052,6 +1078,21 @@ document.getElementById("btnSubmit").onclick = () => {
     updateUI();
 };
 
+document.getElementById("btnCancel").onclick = () => {
+    simStep++;
+    const acq = simState.priv.acquired;
+    const err = ink_frame_slots_cancel(simState);
+    if (err === INK_FRAME_SLOTS_OK) {
+        slotImageDesc[acq] = `Vùng nhớ tự do (vừa cancel)`;
+        slotImageSub[acq] = `Đã cancel, ảnh bị bỏ`;
+        const latest = simState.priv.latest;
+        logAction("log-main", `ink_frame_slots_cancel() &rarr; Slot ${acq} về FREE, latest=${latest === INK_FRAME_SLOTS_NONE ? "NONE" : latest}`, err);
+    } else {
+        logAction("log-main", `ink_frame_slots_cancel() (không có frame acquired)`, err);
+    }
+    updateUI();
+};
+
 document.getElementById("btnTake").onclick = () => {
     simStep++;
     const frame = ink_frame_slots_take(simState);
@@ -1207,7 +1248,7 @@ try {
 } catch(e) {}
 
 /* =========================================================================================
- * PHẦN 3: BỘ HOST TEST (Chép y nguyên 10 ca test từ test_ink_frame_slots.c)
+ * PHẦN 3: BỘ HOST TEST (Chép y nguyên 15 ca test từ test_ink_frame_slots.c)
  * ========================================================================================= */
 
 let s_state = {};
@@ -1399,6 +1440,86 @@ const testCases = [
             const lease = acquire();
             TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_FILL_COPY, lease.fill);
             TEST_ASSERT_EQUAL(0, lease.copy_from);
+            return currentTestPassed;
+        }
+    },
+    {
+        name: "test_pending_until_taken",
+        desc: "Pending trả NONE khi chưa submit; trả frame đã submit tới khi display task take",
+        fn: () => {
+            setUp();
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_NONE, ink_frame_slots_pending(null));
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_NONE, ink_frame_slots_pending(s_state));
+            const frame = acquire_and_submit();
+            TEST_ASSERT_EQUAL(frame, ink_frame_slots_pending(s_state));
+            TEST_ASSERT_EQUAL(frame, ink_frame_slots_take(s_state));
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_NONE, ink_frame_slots_pending(s_state));
+            return currentTestPassed;
+        }
+    },
+    {
+        name: "test_cancel_frees_frame_and_keeps_latest",
+        desc: "Cancel từ chối con trỏ null và khi chưa acquire (ERROR_STATE); sau cancel frame về FREE, chưa có latest nên acquire kế là FILL_WHITE",
+        fn: () => {
+            setUp();
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_ERROR_ARGUMENT, ink_frame_slots_cancel(null));
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_ERROR_STATE, ink_frame_slots_cancel(s_state));
+            acquire();
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_OK, ink_frame_slots_cancel(s_state));
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_NONE, ink_frame_slots_acquired(s_state));
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_FILL_WHITE, acquire().fill);
+            return currentTestPassed;
+        }
+    },
+    {
+        name: "test_cancel_reclaimed_pending_falls_back_to_taken",
+        desc: "Frame thu hồi từ pending là latest và có thể đã vẽ dở: cancel xong latest lùi về frame đang được display vẽ (FILL_COPY)",
+        fn: () => {
+            setUp();
+            acquire_and_submit();
+            take_and_show();
+            acquire_and_submit();
+            const drawing = ink_frame_slots_take(s_state);
+            const pending = acquire_and_submit();
+            TEST_ASSERT_EQUAL(pending, acquire().frame);
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_OK, ink_frame_slots_cancel(s_state));
+
+            const lease = acquire();
+            TEST_ASSERT_EQUAL(pending, lease.frame);
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_FILL_COPY, lease.fill);
+            TEST_ASSERT_EQUAL(drawing, lease.copy_from);
+            return currentTestPassed;
+        }
+    },
+    {
+        name: "test_cancel_kept_latest_falls_back_to_shown",
+        desc: "Frame FILL_KEEP (latest sau release) bị cancel: latest lùi về frame đang shown (FILL_COPY)",
+        fn: () => {
+            setUp();
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_OK, ink_frame_slots_assume_shown(s_state, 1));
+            const frame = acquire_and_submit();
+            TEST_ASSERT_EQUAL(frame, ink_frame_slots_take(s_state));
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_OK, ink_frame_slots_release(s_state, frame));
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_FILL_KEEP, acquire().fill);
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_OK, ink_frame_slots_cancel(s_state));
+
+            const lease = acquire();
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_FILL_COPY, lease.fill);
+            TEST_ASSERT_EQUAL(1, lease.copy_from);
+            return currentTestPassed;
+        }
+    },
+    {
+        name: "test_cancel_keeps_newer_pending",
+        desc: "Cancel frame không phải latest thì giữ nguyên pending và latest; không tính dropped",
+        fn: () => {
+            setUp();
+            const pending = acquire_and_submit();
+            acquire();
+            TEST_ASSERT_EQUAL(INK_FRAME_SLOTS_OK, ink_frame_slots_cancel(s_state));
+            TEST_ASSERT_EQUAL(pending, ink_frame_slots_pending(s_state));
+            TEST_ASSERT_EQUAL(pending, acquire().copy_from);
+            TEST_ASSERT_EQUAL(0, ink_frame_slots_dropped(s_state));
             return currentTestPassed;
         }
     }

@@ -288,7 +288,7 @@ terms:
     avoid: [bảng chân]
   - id: raii
     term: RAII
-    meaning: 'Resource Acquisition Is Initialization: giữ tài nguyên (như FrameLease, CanvasScope) trong object C++23 trên stack, tự nhả khi ra khỏi scope.'
+    meaning: 'Resource Acquisition Is Initialization: giữ tài nguyên (như FrameLease) trong object C++23 trên stack, tự nhả khi ra khỏi scope.'
     avoid: []
   - id: port
     term: port

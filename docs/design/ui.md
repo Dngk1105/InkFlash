@@ -36,7 +36,7 @@ Canvas là một frame kèm ba thứ: frame info (rộng, cao, pixel format), g�
 | Việc | Cách làm |
 |---|---|
 | Khởi tạo | Một lần, từ frame info do `display` trả về và góc xoay do app chọn |
-| Bind | Mỗi lần acquire: gắn canvas vào frame vừa acquire. Canvas không cấp phát bộ nhớ ảnh; ở tầng C++23 dùng RAII `CanvasScope` gắn vào `FrameLease` |
+| Bind | Mỗi lần acquire: gắn canvas vào frame vừa acquire. Canvas không cấp phát bộ nhớ ảnh; ở tầng C++23 `FrameLease` tự bind và unbind |
 | Toạ độ | App vẽ theo toạ độ sau khi xoay. Canvas đổi sang chiều gốc của panel lúc ghi pixel, nên frame luôn đúng layout mà `display` nhận |
 | Clip | Lệnh vẽ ngoài vùng clip không ghi pixel nào |
 | Truy cập thẳng | App lấy được con trỏ frame và frame info từ canvas để tự ghi pixel khi họa cụ không đủ |

@@ -43,7 +43,7 @@ Tên thư mục của component chính là tên component (luật của ESP-IDF)
 |---|---|---|---|
 | Component | Tiền tố `ink_` | Tiền tố `ink_` | `ink_display`, `ink_hal` |
 | File và namespace | `.c`, `.h` | `.cpp`, `.hpp`, namespace `ink` (hoặc `ink::<khối>`) | `ink_cpp_example.hpp`, `ink::Example` |
-| Kiểu dữ liệu / class | `ink_<khối>_<tên>_t` | PascalCase trong namespace `ink`; symbol C dùng `ink_<khối>_<tên>_t` | `ink_gesture_event_t`, `FrameLease`, `CanvasScope` |
+| Kiểu dữ liệu / class | `ink_<khối>_<tên>_t` | PascalCase trong namespace `ink`; symbol C dùng `ink_<khối>_<tên>_t` | `ink_gesture_event_t`, `FrameLease` |
 | Hàm public / method | `ink_<khối>_<động từ>` | Method trong class hoặc hàm trong `ink`; symbol xuất sang C dùng `extern "C"` và tiền tố `ink_` | `ink_study_next_card`, `ink_app_cpp_example` |
 | Hàm, biến nội bộ | `static`, không tiền tố; biến bắt đầu `s_` | `private` của class hoặc anonymous namespace trong `.cpp` | `choose_mode`, `s_state` |
 | Hàm nội bộ dùng chung trong component | `<khối>_<động từ>`, khai báo trong `<component>_internal.h` đặt cạnh `.c` (ngoài `include/`) | `<component>_internal.hpp` hoặc `.h` đặt cạnh `.cpp` (ngoài `include/`) | `input_log_gestures` trong `ink_input_internal.h` |
@@ -64,7 +64,7 @@ Ví dụ: `refresh` trong `ink_drv_uc8253.c` đọc như danh sách bước: và
 |---|---|
 | Hàm cấp trên đọc như danh sách bước; mỗi hàm khoảng 30 dòng trở xuống, không cứng | Code mới và `ink_display`; code cũ sửa khi đụng tới |
 | State và quyết định nằm trong core module có host test; shell module chỉ giữ lock, task, queue | Mọi module |
-| Điều kiện dài thì đặt tên bằng biến `bool` (ví dụ `other_fresh`, `held` trong `ink_gesture.c`) | Mọi khối |
+| Điều kiện dài thì đặt tên bằng biến `bool` (ví dụ `other_fresh`, `held` trong `ink_gesture.cpp`) | Mọi khối |
 | Driver không viết byte lệnh trần trong luồng chính: mỗi chuỗi lệnh gửi controller là một hàm hoặc hằng có tên theo datasheet, comment ghi mã lệnh | Driver |
 | `if (...) { return ...; }` một dòng dùng cho điều kiện thoát sớm ở đầu hàm; giữa hàm viết khối nhiều dòng | Hướng dẫn, không kiểm |
 
@@ -101,13 +101,26 @@ Mỗi luật viết một lần trong hàm CMake chung (ví dụ `ink_core_compo
 ### Chuẩn C23 và C++23
 
 - **C23 (`-std=c23`):** giữ ở `ink_hal/`, `drivers/`, `ink_bsp/`, `ink_platform/`, `ink_u8g2/`, `ink_display/`, `ink_input/` và view sinh từ Figma (`*.gen.c`). Trên máy, ESP-IDF v6.1 biên dịch bằng `gnu23` (mặc định). Host test biên dịch khối C trong `core/` bằng `-std=c23 -pedantic`, nên không dùng phần mở rộng GNU.
-- **C++23 (`-std=c++23 -fno-exceptions -fno-rtti`):** dùng cho `components/core/`, `components/ink_system/`, `components/apps/`. Trên ESP-IDF tắt exception và RTTI (`CONFIG_COMPILER_CXX_EXCEPTIONS=n`, `CONFIG_COMPILER_CXX_RTTI=n`). Trên PC, `ink_core_component()` biên dịch `.cpp` với `-std=c++23 -fno-exceptions -fno-rtti -Wall -Wextra -Werror -pedantic`.
+- **C++23 (`-fno-exceptions -fno-rtti`):** dùng cho `components/core/`, `components/ink_system/`, `components/apps/`. `core/` biên dịch bằng `-std=c++23`; `ink_system/` và `apps/` bằng `-std=gnu++23`, vì macro của ESP-IDF cần phần mở rộng GNU. Vẫn không dùng cú pháp ngoài C++23 trong code của repo: array designator `[X] = ...` bị `tools/check.py` chặn. Trên ESP-IDF tắt exception và RTTI (`CONFIG_COMPILER_CXX_EXCEPTIONS=n`, `CONFIG_COMPILER_CXX_RTTI=n`). Trên PC, `ink_core_component()` biên dịch `.cpp` với `-std=c++23 -fno-exceptions -fno-rtti -Wall -Wextra -Werror -pedantic`.
+
+Core module có code C gọi thì giữ header `.h` (API C), chỉ phần trong `.cpp` viết theo C++23:
+
+| Core module | API | Ai gọi |
+|---|---|---|
+| `bar`, `scene`, `session` | Class trong namespace `ink`, header `.hpp` | `ink_system` (C++23) |
+| `gesture` | C, `.h` | `ink_input.c` |
+| `frame_slots`, `display_policy` | C, `.h` | `ink_display.c` |
+| `keymap` | C, `.h` | Kiểu nằm trong `ink_system_app.h`, `main.c` include |
+| `ui` | C, `.h` | View sinh từ Figma (`*.gen.c`) |
+
+App khai báo scene bằng bảng con trỏ hàm `const` (`ink_system_scene_t`), không dùng hàm `virtual`: bảng nằm trong flash,
+không cần static constructor.
 
 App điện thoại và Kindle tự viết lại logic và chạy chung bộ test vector, không biên dịch lại code của máy, nên
 không cần giữ chuẩn cũ hơn.
 
 - **Nên dùng ở C23:** `nullptr` thay `NULL`; `bool`, `true`, `false` không cần `<stdbool.h>`; `[[nodiscard]]` cho hàm trả mã lỗi; enum có kiểu nền (`enum : uint8_t`) cho dữ liệu lưu xuống flash hay RTC memory.
-- **Nên dùng ở C++23:** RAII trên stack (`FrameLease`, `CanvasScope`), static pool, STL không cấp phát heap (`<expected>` với `std::expected`, `std::to_underlying`, `std::array`, `std::span`, `std::optional`, `std::string_view`), `[[nodiscard]]`, `enum class : uint8_t`. `third_party/etl` chỉ nạp khi `study/` hoặc `storage/` cần.
+- **Nên dùng ở C++23:** RAII trên stack (`FrameLease`), static pool, STL không cấp phát heap (`<expected>` với `std::expected`, `std::to_underlying`, `std::array`, `std::span`, `std::optional`, `std::string_view`), `[[nodiscard]]`, `enum class : uint8_t`. `third_party/etl` chỉ nạp khi `study/` hoặc `storage/` cần.
 
 ### Mã lỗi
 

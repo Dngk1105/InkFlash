@@ -202,7 +202,7 @@ def build(source, family, dst):
     if len(data) not in (size, size - 1):
         sys.exit(f"make_u8g2_ttf.py: đọc được {len(data)} byte, mảng khai báo {size}")
     h, glyphs = decode_font(data)
-    # u8g2_SetFontRefHeightAll, as ink_ui_text.c uses.
+    # u8g2_SetFontRefHeightAll, as ink_ui_text.cpp uses.
     ascent = max(h["ascent_A"], h["max_h"] + h["y_offset"])
     descent = min(h["descent_g"], h["y_offset"])
     px_size = ascent - descent

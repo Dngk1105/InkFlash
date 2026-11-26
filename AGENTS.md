@@ -18,7 +18,7 @@ Không đọc hết `docs/`. Bắt đầu từ `docs/architecture.md`: toàn c�
 - Thông số phần cứng chưa có trong `docs/hardware/` thì hỏi, không đoán.
 - Viết code ESP-IDF: chép từ `templates/`, không viết API theo trí nhớ. Tra thêm: docs offline v6.1 → MCP
   `espressif-docs` (bản mới nhất, phải đối chiếu lại v6.1) → web.
-- Ngôn ngữ và ranh giới C23 / C++23: giữ C23 (`-std=c23`) cho HAL, driver, `platform`, `u8g2`, `display`, `input` và view Figma (`*.gen.c`); dùng C++23 (`-std=c++23 -fno-exceptions -fno-rtti`) cho `components/core/`, `components/ink_system/`, `components/apps/`.
+- Ngôn ngữ và ranh giới C23 / C++23: giữ C23 (`-std=c23`) cho HAL, driver, `platform`, `u8g2`, `display`, `input` và view Figma (`*.gen.c`); dùng C++23 (`-fno-exceptions -fno-rtti`; `-std=c++23` cho core, `-std=gnu++23` cho hai thư mục còn lại) cho `components/core/`, `components/ink_system/`, `components/apps/`.
 - Bộ nhớ: không cấp phát heap sau boot trong `core/` và `apps/` (cấm `malloc`/`free`/`new`/`delete` và STL cấp phát heap); dùng RAII, static pool và `<expected>` (`std::expected`), `std::to_underlying`, `std::array`/`std::span`/`std::optional`/`std::string_view`.
 - Tạo khối mới bằng `tools/new.py`; `tools/check.py` phải qua trước khi báo xong.
 - Build và kiểm tra toàn bộ: `python tools/build_all.py` trong terminal ESP-IDF.

@@ -90,7 +90,7 @@ typedef struct {
 
 /* ---- Canvas ---- */
 
-#define INK_UI_CANVAS_SCREEN_BYTES 512 /**< room for the drawing backend; checked by static_assert in ink_ui_canvas.c */
+#define INK_UI_CANVAS_SCREEN_BYTES 512 /**< room for the drawing backend; checked by static_assert in ink_ui_canvas.cpp */
 
 /** One canvas. The caller owns the struct but must not touch `priv`.
  * WARN: do not copy or move after ink_ui_canvas_init(); the backend keeps pointers into the struct. */

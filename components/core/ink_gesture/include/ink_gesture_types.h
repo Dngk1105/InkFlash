@@ -28,7 +28,7 @@ typedef enum : uint8_t {
 } ink_gesture_button_t;
 
 /* Number of buttons gesture handles; the button codes above use exactly this many bits.
- * WARN: ink_gesture.c pairs buttons as `1 - index` (static_assert there); a third button needs that code rewritten. */
+ * WARN: ink_gesture.cpp pairs buttons as `1 - index` (static_assert there); a third button needs that code rewritten. */
 #define INK_GESTURE_BUTTON_COUNT 2
 
 typedef enum : uint8_t {

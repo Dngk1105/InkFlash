@@ -66,7 +66,7 @@ Firmware có năm font. Text style trong Figma đặt tên đúng tên font củ
 | Fill xám | Hiện trên panel thành dither 4 × 4 Bayer neo tại gốc canvas (`ink_ui_fill()`); fill dither bỏ qua corner radius |
 
 Tạo Local styles màu cho từng mức xám dùng trong thiết kế, đặt tên `gray_<level>` với `level` là giá trị R (0 đến 255).
-Mức xám ra mẫu dither nào xem `fill_dither()` trong `components/core/ink_ui/ink_ui_canvas.c`.
+Mức xám ra mẫu dither nào xem `fill_dither()` trong `components/core/ink_ui/ink_ui_canvas.cpp`.
 
 Figma vẽ xám thật (liên tục), panel vẽ dither. Để xem đúng màn: chạy `python tools/render_view.py <view> --compare
 figma.png`, hoặc xem `<output>_diff.pbm`. Khi cần xem ngay trong Figma, import ảnh PNG 1 bit của host renderer và đặt làm

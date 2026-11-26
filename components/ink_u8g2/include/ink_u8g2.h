@@ -9,6 +9,10 @@
 #include "u8g2.h"
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /* ---- Types ---- */
 
 /** One virtual screen.
@@ -34,3 +38,7 @@ typedef struct {
  *         (65 535 bytes, 2 040 px per side).
  */
 bool ink_u8g2_screen_init(ink_u8g2_screen_t *screen, uint16_t width, uint16_t height, uint8_t quarter_turns);
+
+#ifdef __cplusplus
+}
+#endif

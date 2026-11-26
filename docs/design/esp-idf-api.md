@@ -43,8 +43,8 @@ cần sửa trước khi code thật bị ảnh hưởng. Trong `templates/` có
 ### Dùng C++23 với ESP-IDF v6.1
 
 - Các module gọi thẳng driver và API ESP-IDF (`platform/`, `drivers/`, `bsp/`, `display/`, `input/`) viết bằng C23; các mẫu trong `templates/components/ink_periph_examples/` vẫn dùng C23.
-- `core/`, `ink_system/`, `apps/` dùng `-std=c++23 -fno-exceptions -fno-rtti` (`CONFIG_COMPILER_CXX_EXCEPTIONS=n`, `CONFIG_COMPILER_CXX_RTTI=n` trong `sdkconfig.defaults`).
-- Khi file `.cpp` include header C nội bộ hoặc header ESP-IDF chưa có guard, bọc `#include` trong `extern "C" { ... }` hoặc bổ sung `#ifdef __cplusplus extern "C"` vào header nội bộ.
+- `core/` biên dịch bằng `-std=c++23`; `ink_system/` và `apps/` bằng `-std=gnu++23`, vì macro của ESP-IDF cần phần mở rộng GNU. Cả ba dùng `-fno-exceptions -fno-rtti` (`CONFIG_COMPILER_CXX_EXCEPTIONS=n`, `CONFIG_COMPILER_CXX_RTTI=n` trong `sdkconfig.defaults`).
+- Header C nội bộ có khai báo hàm tự mang guard `#ifdef __cplusplus extern "C"`, đặt sau các dòng `#include`. File `.cpp` không bọc `#include` trong `extern "C" { ... }`.
 
 ### Thứ tự tra cứu
 

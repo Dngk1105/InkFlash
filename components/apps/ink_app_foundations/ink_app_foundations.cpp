@@ -1,22 +1,23 @@
 /* Design: docs/design/figma-to-code.md */
-extern "C" {
+#include "ink_app_foundations.h"
+
 #include "esp_log.h"
 #include "ink_display_frame.h"
-#include "ink_platform.h"
+#include "ink_system_app.h"
+#include "ink_system_frame.hpp"
 #include "ink_ui.h"
 #include "views/foundations_2_landscape_view.gen.h"
 #include "views/foundations_2_portrait_view.gen.h"
 #include "views/foundations_landscape_view.gen.h"
 #include "views/foundations_portrait_view.gen.h"
-}
 
-#include "ink_app_foundations.h"
-#include "ink_system_app.h"
-#include "ink_system_frame.hpp"
-
+#include <array>
+#include <cstddef>
 #include <cstdint>
 
-static const char *TAG = "ink_app_foundations";
+namespace {
+
+constexpr const char *TAG = "ink_app_foundations";
 
 /* ---- Scenes ---- */
 
@@ -35,71 +36,54 @@ enum : uint8_t {
 
 /* ---- Shared resources (created in start) ---- */
 
-static ink_ui_canvas_t s_portrait;
-static ink_ui_canvas_t s_landscape;
+ink_ui_canvas_t s_portrait;
+ink_ui_canvas_t s_landscape;
 
-/* ---- Page draw context (main task only) ---- */
-
-struct PageDrawCtx {
-    ink_ui_canvas_t *canvas;
-    uint8_t          page;
-};
-
-static PageDrawCtx s_page_ctx;
-
-/* Draw the current page into the canvas already bound to a frame. */
-static void draw_page_into_canvas(void) {
-    switch (s_page_ctx.page) {
+/* Draw the page into the canvas bound to a frame. */
+void draw_page_view(ink_ui_canvas_t &canvas, uint8_t page) {
+    switch (page) {
         case PAGE_LANDSCAPE: {
             foundations_landscape_view_data_t data{};
-            foundations_landscape_view_draw(s_page_ctx.canvas, &data);
+            foundations_landscape_view_draw(&canvas, &data);
             break;
         }
         case PAGE_2_PORTRAIT: {
             foundations_2_portrait_view_data_t data{};
-            foundations_2_portrait_view_draw(s_page_ctx.canvas, &data);
+            foundations_2_portrait_view_draw(&canvas, &data);
             break;
         }
         case PAGE_2_LANDSCAPE: {
             foundations_2_landscape_view_data_t data{};
-            foundations_2_landscape_view_draw(s_page_ctx.canvas, &data);
+            foundations_2_landscape_view_draw(&canvas, &data);
             break;
         }
         default: {
             foundations_portrait_view_data_t data{};
-            foundations_portrait_view_draw(s_page_ctx.canvas, &data);
+            foundations_portrait_view_draw(&canvas, &data);
             break;
         }
     }
 }
 
 /* Draw page `page` over the whole screen: intent PAGE, every pixel may change. */
-static void draw_page(uint8_t page) {
+void draw_page(uint8_t page) {
     const bool       landscape = page == PAGE_LANDSCAPE || page == PAGE_2_LANDSCAPE;
-    ink_ui_canvas_t *canvas    = landscape ? &s_landscape : &s_portrait;
-    s_page_ctx                 = {.canvas = canvas, .page = page};
-    ink::FrameLease lease(*canvas);
-    if (!lease) {
-        ESP_LOGE(TAG, "acquire");
-        return;
-    }
-    draw_page_into_canvas();
-    const esp_err_t err = lease.submit(ink_platform_now_ms(), INK_DISPLAY_INTENT_PAGE, 0);
-    if (err != ESP_OK) { ESP_LOGE(TAG, "submit: %s", esp_err_to_name(err)); }
+    ink_ui_canvas_t &canvas    = landscape ? s_landscape : s_portrait;
+    ink::draw_frame(canvas, TAG, INK_DISPLAY_INTENT_PAGE, 0, [&] { draw_page_view(canvas, page); });
 }
 
 /* ---- Scene main ---- */
 
-static void main_enter(uint8_t *state, bool restored) {
+void main_enter(uint8_t *state, bool restored) {
     if (!restored || state[0] >= PAGE_COUNT) { state[0] = PAGE_PORTRAIT; }
 }
 
-static void main_draw(const uint8_t *state) {
+void main_draw(const uint8_t *state) {
     draw_page(state[0]);
 }
 
 /* NEXT and SELECT show the next page, wrapping after the last one. */
-static bool main_command(uint8_t *state, ink_keymap_command_t command) {
+bool main_command(uint8_t *state, ink_keymap_command_t command) {
     switch (command) {
         case INK_KEYMAP_COMMAND_NEXT:
         case INK_KEYMAP_COMMAND_SELECT:
@@ -111,14 +95,17 @@ static bool main_command(uint8_t *state, ink_keymap_command_t command) {
     }
 }
 
-static const ink_system_scene_t s_scenes[SCENE_COUNT] = {
-    [SCENE_MAIN] = {.enter = main_enter, .command = main_command, .draw = main_draw, .keymap = nullptr},
+/* Indexed by SCENE_*: same order as the enum. */
+constexpr std::array<ink_system_scene_t, SCENE_COUNT> s_scenes{
+    {
+     {.enter = main_enter, .command = main_command, .draw = main_draw, .keymap = nullptr}, /* SCENE_MAIN */
+    }
 };
 
 /* ---- App ---- */
 
 /* A PRESS next page, B PRESS next page, B HOLD back to Home. */
-static const ink_keymap_table_t s_app_table = {
+constexpr ink_keymap_table_t s_app_table = {
     .count = 3,
     .entries =
         {
@@ -132,7 +119,7 @@ static const ink_keymap_table_t s_app_table = {
 };
 
 /* Create one canvas per orientation; runs on the main task, after the display started. */
-static esp_err_t app_start(const uint8_t *snapshot, size_t length) {
+esp_err_t app_start(const uint8_t *snapshot, size_t length) {
     (void)snapshot; /* no app-level state */
     (void)length;
     ink_display_frame_info_t info;
@@ -143,13 +130,15 @@ static esp_err_t app_start(const uint8_t *snapshot, size_t length) {
     return ESP_OK;
 }
 
+} // namespace
+
 extern "C" const ink_system_app_t ink_app_foundations = {
     .name          = "Foundations",
     .start         = app_start,
     .save          = nullptr,
     .stop          = nullptr,
     .app_table     = &s_app_table,
-    .scenes        = s_scenes,
+    .scenes        = s_scenes.data(),
     .scene_count   = SCENE_COUNT,
     .shows_bar     = false,
     .command_label = nullptr,

@@ -39,8 +39,8 @@ trúc đã chốt, chưa có component trong `components/`. `system/` có code g
 | Khía cạnh | Quy ước | Phạm vi |
 |---|---|---|
 | C23 (`-std=c23`) | Giữ C23 ở tầng gần phần cứng và mã sinh | `hal/`, `drivers/`, `bsp/`, `platform/`, `u8g2/`, `display/`, `input/`, view Figma (`*.gen.c`, `*.gen.h` có `extern "C"`) |
-| C++23 (`-std=c++23 -fno-exceptions -fno-rtti`) | Chuyển logic, hệ thống và app sang C++23 không exception, không RTTI | `components/core/`, `components/ink_system/`, `components/apps/` |
-| Bộ nhớ | Không cấp phát heap sau boot; cấm `malloc`/`free`/`new`/`delete` và STL cấp phát heap (`<vector>`, `<string>`, `<map>`, `<unordered_map>`, `<memory>` heap). Dùng RAII (`FrameLease`, `CanvasScope`), static pool và `<expected>` (`std::expected`), `std::to_underlying`, `std::array`/`std::span`/`std::optional`/`std::string_view`. `third_party/etl` chỉ nạp khi `study/` hoặc `storage/` cần | `core/`, `apps/` |
+| C++23 (`-fno-exceptions -fno-rtti`; `-std=c++23` cho `core/`, `-std=gnu++23` cho phần còn lại) | Chuyển logic, hệ thống và app sang C++23 không exception, không RTTI | `components/core/`, `components/ink_system/`, `components/apps/` |
+| Bộ nhớ | Không cấp phát heap sau boot; cấm `malloc`/`free`/`new`/`delete` và STL cấp phát heap (`<vector>`, `<string>`, `<map>`, `<unordered_map>`, `<memory>` heap). Dùng RAII (`FrameLease`), static pool và `<expected>` (`std::expected`), `std::to_underlying`, `std::array`/`std::span`/`std::optional`/`std::string_view`. `third_party/etl` chỉ nạp khi `study/` hoặc `storage/` cần | `core/`, `apps/` |
 | DI | C++23 interface + constructor injection cho port; link-time DI cho dịch vụ một thực thể (`storage`, đồng hồ); giữ C `operations` + `device` cho HAL đa thực thể (`ink_hal_button`) | Từng tầng tương ứng |
 
 ## Task

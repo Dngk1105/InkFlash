@@ -21,7 +21,7 @@ extern "C" {
 
 /* ---- Declared by the app ---- */
 
-/** One scene: three functions over the 8 byte state of its stack entry (INK_SCENE_STATE_BYTES). */
+/** One scene: three functions over the 8 byte state of its stack entry (ink::kSceneStateBytes). */
 typedef struct {
     /** Scene was pushed or replaced in (restored = false) or rebuilt from a snapshot after wake (restored = true).
      * `state` holds what the caller of push/replace gave, or zeros. Must not draw. */
@@ -53,7 +53,7 @@ typedef struct {
  * @brief Push a scene on the stack, call its enter() with restored = false, then its draw().
  * @par Called from
  * Main task, from a scene function.
- * @param state INK_SCENE_STATE_BYTES bytes copied into the new entry; NULL = zeros.
+ * @param state ink::kSceneStateBytes bytes copied into the new entry; NULL = zeros.
  * @retval ESP_ERR_INVALID_STATE no app is open.
  * @retval ESP_ERR_INVALID_ARG scene_id is not a scene of the open app.
  * @retval ESP_ERR_NO_MEM the stack is full; it is unchanged and the caller handles the error.
@@ -72,7 +72,7 @@ typedef struct {
  * @brief Replace the scene on top (same depth), call its enter() with restored = false, then its draw().
  * @par Called from
  * Main task, from a scene function.
- * @param state INK_SCENE_STATE_BYTES bytes copied into the entry; NULL = zeros.
+ * @param state ink::kSceneStateBytes bytes copied into the entry; NULL = zeros.
  * @retval ESP_ERR_INVALID_STATE no app is open.
  * @retval ESP_ERR_INVALID_ARG scene_id is not a scene of the open app.
  */

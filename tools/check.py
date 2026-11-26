@@ -246,6 +246,15 @@ def check_core_includes(path, hint):
             err(path, lineno, f"khối core không được include '{inc}' (chỉ thư viện chuẩn không heap và khối ink_*; mẫu: {hint})")
 
 
+def check_cpp_syntax(path, text):
+    """Array designators ([X] = ...) are C99, not C++23; gnu++23 accepts them silently."""
+    if not path.endswith((".cpp", ".hpp")):
+        return
+    for lineno, line in enumerate(strip_comments(text).splitlines(), 1):
+        if re.match(r"\s*\[\s*\w[\w:]*\s*\]\s*=", line):
+            err(path, lineno, "array designator '[X] =' là C99, không thuộc C++23 (dùng std::array theo thứ tự)")
+
+
 def check_no_heap(path, text, core_dirs):
     """Ban dynamic allocation and heap-allocating STL headers in core/ and apps/ C++23 files."""
     if not path.endswith((".cpp", ".hpp")):
@@ -318,6 +327,7 @@ def main():
             check_priv(path, text, core_dirs)
             check_view(path, text)
             check_no_heap(path, text, core_dirs)
+            check_cpp_syntax(path, text)
     for comp in component_dirs():
         check_component(comp)
     check_format(code_files)

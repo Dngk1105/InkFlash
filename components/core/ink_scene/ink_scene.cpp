@@ -1,95 +1,89 @@
 /* Design: docs/design/app-framework.md */
-#include "ink_scene.h"
+#include "ink_scene.hpp"
 
-#include <cstring>
+#include <algorithm>
 
-/* ---- Leaf functions ---- */
+namespace ink {
+namespace {
 
-/* Set one entry to `scene_id` and a copy of `state`; a NULL `state` zeroes the state bytes. */
-static void entry_write(ink_scene_entry_t *entry, uint8_t scene_id, const uint8_t *state) {
-    if (entry == nullptr) { return; }
-    entry->scene_id = scene_id;
+/* Set one entry to `scene_id` and a copy of `state`; a nullptr `state` zeroes the state bytes. */
+void entry_write(SceneEntry &entry, uint8_t scene_id, const uint8_t *state) noexcept {
+    entry.scene_id = scene_id;
     if (state != nullptr) {
-        std::memcpy(entry->state, state, INK_SCENE_STATE_BYTES);
+        std::copy_n(state, kSceneStateBytes, entry.state.begin());
     } else {
-        std::memset(entry->state, 0, INK_SCENE_STATE_BYTES);
+        entry.state.fill(0);
     }
 }
 
-/* True when the snapshot depth is 1..INK_SCENE_STACK_MAX and every scene id of the used entries is below scene_count. */
-static bool snapshot_valid(const ink_scene_snapshot_t *snapshot, uint8_t scene_count) {
-    if (snapshot == nullptr) { return false; }
-    if (snapshot->depth < 1 || snapshot->depth > INK_SCENE_STACK_MAX) { return false; }
-    for (uint8_t i = 0; i < snapshot->depth; i++) {
-        if (snapshot->entries[i].scene_id >= scene_count) { return false; }
+/* True when the snapshot depth is 1..kSceneStackMax and every scene id of the used entries is below scene_count. */
+bool snapshot_valid(const SceneSnapshot &snapshot, uint8_t scene_count) noexcept {
+    if (snapshot.depth < 1 || snapshot.depth > kSceneStackMax) { return false; }
+    for (uint8_t i = 0; i < snapshot.depth; i++) {
+        if (snapshot.entries[i].scene_id >= scene_count) { return false; }
     }
     return true;
 }
 
-/* ---- Public leaves ---- */
+} // namespace
 
-void ink_scene_init(ink_scene_stack_t *stack, uint8_t root_id) {
-    if (stack == nullptr) { return; }
-    std::memset(stack, 0, sizeof(*stack)); /* unused entries are zero, so a saved snapshot has no stale bytes */
-    stack->priv.depth = 1;
-    entry_write(&stack->priv.entries[0], root_id, nullptr);
+void SceneStack::init(uint8_t root_id) noexcept {
+    entries_ = {}; /* unused entries are zero, so a saved snapshot has no stale bytes */
+    depth_   = 1;
+    entry_write(entries_[0], root_id, nullptr);
 }
 
-ink_scene_error_t ink_scene_pop(ink_scene_stack_t *stack) {
-    if (stack == nullptr) { return INK_SCENE_ERROR_ARGUMENT; }
-    if (stack->priv.depth <= 1) { return INK_SCENE_ERROR_EMPTY; }
-    stack->priv.depth--;
-    return INK_SCENE_OK;
+SceneError SceneStack::push(uint8_t scene_id, const uint8_t *state) noexcept {
+    if (depth_ >= kSceneStackMax) { return SceneError::Full; }
+    entry_write(entries_[depth_], scene_id, state);
+    depth_++;
+    return SceneError::Ok;
 }
 
-void ink_scene_reset(ink_scene_stack_t *stack) {
-    if (stack == nullptr) { return; }
-    stack->priv.depth = 1;
+SceneError SceneStack::pop() noexcept {
+    if (depth_ <= 1) { return SceneError::Empty; }
+    depth_--;
+    return SceneError::Ok;
 }
 
-ink_scene_entry_t *ink_scene_top(ink_scene_stack_t *stack) {
-    if (stack == nullptr || stack->priv.depth == 0) { return nullptr; }
-    return &stack->priv.entries[stack->priv.depth - 1];
+SceneError SceneStack::replace(uint8_t scene_id, const uint8_t *state) noexcept {
+    SceneEntry *entry = top();
+    if (entry == nullptr) { return SceneError::Uninitialized; }
+    entry_write(*entry, scene_id, state);
+    return SceneError::Ok;
 }
 
-uint8_t ink_scene_depth(const ink_scene_stack_t *stack) {
-    if (stack == nullptr) { return 0; }
-    return stack->priv.depth;
+void SceneStack::reset() noexcept {
+    depth_ = 1;
 }
 
-const ink_scene_entry_t *ink_scene_entry_at(const ink_scene_stack_t *stack, uint8_t index) {
-    if (stack == nullptr || index >= stack->priv.depth) { return nullptr; }
-    return &stack->priv.entries[index];
+SceneEntry *SceneStack::top() noexcept {
+    if (depth_ == 0) { return nullptr; }
+    return &entries_[depth_ - 1];
 }
 
-void ink_scene_save(const ink_scene_stack_t *stack, ink_scene_snapshot_t *out) {
-    if (stack == nullptr || out == nullptr) { return; }
-    std::memset(out, 0, sizeof(*out)); /* unused entries are zero, so the bytes depend only on the used entries */
-    out->depth = stack->priv.depth;
-    for (uint8_t i = 0; i < stack->priv.depth && i < INK_SCENE_STACK_MAX; i++) { out->entries[i] = stack->priv.entries[i]; }
+SceneEntry *SceneStack::at(uint8_t index) noexcept {
+    if (index >= depth_) { return nullptr; }
+    return &entries_[index];
 }
 
-/* ---- Step lists ---- */
-
-ink_scene_error_t ink_scene_push(ink_scene_stack_t *stack, uint8_t scene_id, const uint8_t *state) {
-    if (stack == nullptr) { return INK_SCENE_ERROR_ARGUMENT; }
-    if (stack->priv.depth >= INK_SCENE_STACK_MAX) { return INK_SCENE_ERROR_FULL; }
-    entry_write(&stack->priv.entries[stack->priv.depth], scene_id, state);
-    stack->priv.depth++;
-    return INK_SCENE_OK;
+const SceneEntry *SceneStack::at(uint8_t index) const noexcept {
+    if (index >= depth_) { return nullptr; }
+    return &entries_[index];
 }
 
-ink_scene_error_t ink_scene_replace(ink_scene_stack_t *stack, uint8_t scene_id, const uint8_t *state) {
-    ink_scene_entry_t *top = ink_scene_top(stack);
-    if (top == nullptr) { return INK_SCENE_ERROR_ARGUMENT; }
-    entry_write(top, scene_id, state);
-    return INK_SCENE_OK;
+SceneSnapshot SceneStack::save() const noexcept {
+    SceneSnapshot snapshot{}; /* unused entries are zero, so the bytes depend only on the used entries */
+    snapshot.depth = depth_;
+    for (uint8_t i = 0; i < depth_ && i < kSceneStackMax; i++) { snapshot.entries[i] = entries_[i]; }
+    return snapshot;
 }
 
-ink_scene_error_t ink_scene_restore(ink_scene_stack_t *stack, const ink_scene_snapshot_t *in, uint8_t scene_count) {
-    if (stack == nullptr || in == nullptr) { return INK_SCENE_ERROR_ARGUMENT; }
-    if (!snapshot_valid(in, scene_count)) { return INK_SCENE_ERROR_SNAPSHOT; }
-    stack->priv.depth = in->depth;
-    for (uint8_t i = 0; i < in->depth; i++) { stack->priv.entries[i] = in->entries[i]; }
-    return INK_SCENE_OK;
+SceneError SceneStack::restore(const SceneSnapshot &snapshot, uint8_t scene_count) noexcept {
+    if (!snapshot_valid(snapshot, scene_count)) { return SceneError::Snapshot; }
+    depth_ = snapshot.depth;
+    for (uint8_t i = 0; i < snapshot.depth; i++) { entries_[i] = snapshot.entries[i]; }
+    return SceneError::Ok;
 }
+
+} // namespace ink

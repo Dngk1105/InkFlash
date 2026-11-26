@@ -50,7 +50,7 @@ sau. Capabilities của driver chỉ khai báo khả năng đang được dùng.
 
 **Vấn đề:** cấp phát heap động làm phân mảnh RAM nội, dễ rò rỉ bộ nhớ, và deep sleep xoá sạch RAM nên state dài hạn phải qua RTC slot hoặc flash.
 
-**Cách xử lý:** cấm `malloc`, `free`, `new`, `delete` và STL cấp phát heap (`<vector>`, `<string>`, `<map>`, `<unordered_map>`, `<memory>` heap) trong `core/` và `apps/`. Dùng RAII trên stack (`FrameLease`, `CanvasScope`), static pool cỡ cố định và STL không cấp phát heap (`<expected>` với `std::expected`, `std::to_underlying`, `std::array`, `std::span`, `std::optional`, `std::string_view`). `third_party/etl` chỉ nạp khi `study/` hoặc `storage/` cần.
+**Cách xử lý:** cấm `malloc`, `free`, `new`, `delete` và STL cấp phát heap (`<vector>`, `<string>`, `<map>`, `<unordered_map>`, `<memory>` heap) trong `core/` và `apps/`. Dùng RAII trên stack (`FrameLease`), static pool cỡ cố định và STL không cấp phát heap (`<expected>` với `std::expected`, `std::to_underlying`, `std::array`, `std::span`, `std::optional`, `std::string_view`). `third_party/etl` chỉ nạp khi `study/` hoặc `storage/` cần.
 
 ## 7. Chọn cách nối phụ thuộc (DI) theo tầng
 

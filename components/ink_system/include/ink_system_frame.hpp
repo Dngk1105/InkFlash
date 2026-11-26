@@ -5,13 +5,14 @@
  * RAII lease over one acquired frame and its bound canvas. Acquires on construction, binds the canvas when acquired,
  * unbinds and gives the frame back on scope exit if it was not submitted. Main task only.
  */
-extern "C" {
 #include "esp_err.h"
+#include "esp_log.h"
 #include "ink_display_frame.h"
+#include "ink_platform.h"
 #include "ink_ui.h"
-}
 
 #include <cstdint>
+#include <utility>
 
 namespace ink {
 
@@ -65,5 +66,25 @@ class FrameLease {
     ink_ui_canvas_t *canvas_;
     uint8_t         *frame_;
 };
+
+/**
+ * @brief Acquire a frame, call `draw()` with `canvas` bound to it, submit. Errors are logged under `tag`.
+ * @par Called from
+ * Main task.
+ * @param draw Callable without arguments; runs before this function returns, so it can capture by reference.
+ * @return ESP_ERR_INVALID_STATE if no frame was acquired (`draw` is not called), else the result of submit.
+ */
+template <class Draw>
+esp_err_t draw_frame(ink_ui_canvas_t &canvas, const char *tag, ink_display_intent_t intent, uint8_t flags, Draw &&draw) noexcept {
+    FrameLease lease{canvas};
+    if (!lease) {
+        ESP_LOGE(tag, "acquire");
+        return ESP_ERR_INVALID_STATE;
+    }
+    std::forward<Draw>(draw)();
+    const esp_err_t error = lease.submit(ink_platform_now_ms(), intent, flags);
+    if (error != ESP_OK) { ESP_LOGE(tag, "submit: %s", esp_err_to_name(error)); }
+    return error;
+}
 
 } // namespace ink

@@ -7,6 +7,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /* ---- Time ---- */
 
 /**
@@ -68,7 +72,7 @@ typedef enum : uint8_t {
 esp_err_t ink_platform_rtc_slot(ink_platform_rtc_slot_t slot, uint8_t **out_bytes, size_t *out_size);
 
 /**
- * @brief CRC32 (little endian, ROM) of `length` bytes; matches ink_session_crc_t.
+ * @brief CRC32 (little endian, ROM) of `length` bytes; matches ink::SlotCrc.
  * @par Called from
  * Main task.
  */
@@ -91,3 +95,7 @@ bool ink_platform_woke_from_deep_sleep(void);
  * @param wake_pin_mask Bit n = GPIOn; every pin must be an RTC GPIO, buttons wired to GND.
  */
 [[noreturn]] void ink_platform_deep_sleep(uint64_t wake_pin_mask);
+
+#ifdef __cplusplus
+}
+#endif

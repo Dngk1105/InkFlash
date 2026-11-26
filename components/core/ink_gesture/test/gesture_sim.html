@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <!-- Thiết kế: docs/design/input/input.md -->
 <!--
-  Mô phỏng ink_gesture trên trình duyệt. Phần "Lõi" chép từng hàm của ink_gesture.c sang JS, cùng tên; sửa
-  ink_gesture.c thì sửa phần này trong cùng commit. Tab "Host test" chạy lại test_ink_gesture.c trên bản JS:
+  Mô phỏng ink_gesture trên trình duyệt. Phần "Lõi" chép từng hàm của ink_gesture.cpp sang JS, cùng tên; sửa
+  ink_gesture.cpp thì sửa phần này trong cùng commit. Tab "Host test" chạy lại test_ink_gesture.c trên bản JS:
   qua ở đây và qua ở ctest thì bản JS khớp bản C ở các ca đó.
 -->
 <html lang="vi" data-preset="editorial" data-theme="light">
@@ -533,7 +533,7 @@ function button_name(button)
     return {[BUTTON_A]: "A", [BUTTON_B]: "B", [BUTTON_AB]: "AB"}[button] ?? "-";
 }
 
-/* ---- Lõi: chép từ ink_gesture.c ---- */
+/* ---- Lõi: chép từ ink_gesture.cpp ---- */
 /* uint32_t của C: mọi phép cộng trừ thời gian bọc qua u32(), phép ép (int32_t) bọc qua i32(). */
 
 const u32 = (value) => value >>> 0;
@@ -553,11 +553,8 @@ const MODE_AB_DONE = 2;
 const MODE_BLOCK   = 3;
 const MODE_NAMES = ["NORMAL", "AB", "AB_DONE", "BLOCK"];
 
-const DEADLINE_DEBOUNCE  = 0;
-const DEADLINE_HOLD      = 1;
-const DEADLINE_DOUBLE    = 2;
-const DEADLINE_AB_LONG   = 3;
-const DEADLINE_HOLD_LONG = 4;
+/* enum class DeadlineKind của C++. */
+const DeadlineKind = {Debounce: 0, Hold: 1, Double: 2, AbLong: 3, HoldLong: 4};
 const DEADLINE_NAMES = ["debounce", "hold", "double", "ab_long", "hold_long"];
 
 function new_button_state()
@@ -615,6 +612,12 @@ function emit(state, out, modifier, button, type)
     }
 }
 
+/* Emit a gesture of one button, with the modifier it latched at press. */
+function emit_for(state, out, button, button_index, type)
+{
+    emit(state, out, button.modifier, button_bit(button_index), type);
+}
+
 function clear_gesture(button)
 {
     button.phase            = button.stable ? PHASE_WAIT_RELEASE : PHASE_IDLE;
@@ -624,7 +627,7 @@ function clear_gesture(button)
 
 function flush_pending_press(state, button, button_index, out)
 {
-    if (button.phase === PHASE_UP_WAIT) { emit(state, out, button.modifier, button_bit(button_index), TYPE_PRESS); }
+    if (button.phase === PHASE_UP_WAIT) { emit_for(state, out, button, button_index, TYPE_PRESS); }
     button.phase    = PHASE_IDLE;
     button.modifier = MODIFIER_NONE;
 }
@@ -632,7 +635,7 @@ function flush_pending_press(state, button, button_index, out)
 function press_single(state, button, button_index, time_ms, modifier, out)
 {
     if (button.phase === PHASE_UP_WAIT) {
-        emit(state, out, button.modifier, button_bit(button_index), TYPE_DOUBLE_PRESS);
+        emit_for(state, out, button, button_index, TYPE_DOUBLE_PRESS);
         button.phase = PHASE_WAIT_RELEASE;
         return;
     }
@@ -668,6 +671,15 @@ function on_press(state, button_index, time_ms, out)
     state.mode = MODE_BLOCK;
 }
 
+/* Gesture a button makes when released after held_ms; nothing (null, std::nullopt của C++) when it is a short press. */
+function held_type(held_ms, config)
+{
+    if (held_ms >= config.hold_long_ms) { return TYPE_HOLD_LONG; }
+    if (held_ms >= config.hold_ms) { return TYPE_HOLD; }
+    if (held_ms >= config.hold_short_ms) { return TYPE_HOLD_SHORT; }
+    return null;
+}
+
 function on_release(state, button_index, time_ms, out)
 {
     const config = state.config;
@@ -689,19 +701,15 @@ function on_release(state, button_index, time_ms, out)
         return;
     }
     if (button.phase === PHASE_DOWN) {
-        const held_ms = u32(time_ms - button.pressed_at_ms);
-        if (held_ms >= config.hold_long_ms) {
-            emit(state, out, button.modifier, button_bit(button_index), TYPE_HOLD_LONG);
-        } else if (held_ms >= config.hold_ms) {
-            emit(state, out, button.modifier, button_bit(button_index), TYPE_HOLD);
-        } else if (held_ms >= config.hold_short_ms) {
-            emit(state, out, button.modifier, button_bit(button_index), TYPE_HOLD_SHORT);
+        const type = held_type(u32(time_ms - button.pressed_at_ms), config);
+        if (type !== null) {
+            emit_for(state, out, button, button_index, type);
         } else if (button.wait_mask & WAIT_DOUBLE) {
             button.phase          = PHASE_UP_WAIT;
             button.released_at_ms = time_ms;
             return;
         } else {
-            emit(state, out, button.modifier, button_bit(button_index), TYPE_PRESS);
+            emit_for(state, out, button, button_index, TYPE_PRESS);
         }
     }
     clear_gesture(button);
@@ -721,31 +729,28 @@ function accept_edge(state, button_index, pressed, time_ms, out)
     }
 }
 
+/* C++ nhận std::optional<Deadline> &; JS không truyền tham chiếu cho null, nên hàm trả giá trị mới: deadline = keep_earlier(deadline, ...). */
 function keep_earlier(deadline, time_ms, kind, button_index)
 {
-    if (!deadline.found || i32(time_ms - deadline.time_ms) < 0) {
-        Object.assign(deadline, {found: true, kind, button_index, time_ms});
-    }
+    if (deadline === null || i32(time_ms - deadline.time_ms) < 0) { return {kind, button_index, time_ms}; }
+    return deadline;
 }
 
+/* Trả null khi C++ trả std::nullopt. */
 function earliest_deadline(state)
 {
-    const config   = state.config;
-    const deadline = {found: false, kind: 0, button_index: 0, time_ms: 0};
+    const config = state.config;
+    let deadline = null;
     for (let i = 0; i < INK_GESTURE_BUTTON_COUNT; i++) {
         const button = state.buttons[i];
-        if (button.locked) { keep_earlier(deadline, button.lock_until_ms, DEADLINE_DEBOUNCE, i); }
+        if (button.locked) { deadline = keep_earlier(deadline, button.lock_until_ms, DeadlineKind.Debounce, i); }
         if (state.mode !== MODE_NORMAL) { continue; }
         if (button.phase === PHASE_DOWN && !button.used_as_modifier && !(button.wait_mask & WAIT_MODIFIER)) {
-            keep_earlier(deadline, u32(button.pressed_at_ms + config.hold_long_ms), DEADLINE_HOLD_LONG, i);
+            deadline = keep_earlier(deadline, u32(button.pressed_at_ms + config.hold_long_ms), DeadlineKind.HoldLong, i);
         }
-        if (button.phase === PHASE_UP_WAIT) {
-            keep_earlier(deadline, u32(button.released_at_ms + config.double_ms), DEADLINE_DOUBLE, i);
-        }
+        if (button.phase === PHASE_UP_WAIT) { deadline = keep_earlier(deadline, u32(button.released_at_ms + config.double_ms), DeadlineKind.Double, i); }
     }
-    if (state.mode === MODE_AB) {
-        keep_earlier(deadline, u32(state.ab_pressed_at_ms + config.ab_long_ms), DEADLINE_AB_LONG, 0);
-    }
+    if (state.mode === MODE_AB) { deadline = keep_earlier(deadline, u32(state.ab_pressed_at_ms + config.ab_long_ms), DeadlineKind.AbLong, 0); }
     return deadline;
 }
 
@@ -754,38 +759,87 @@ function run_deadline(state, deadline, out)
     const button          = state.buttons[deadline.button_index];
     state.current_time_ms = deadline.time_ms;
     switch (deadline.kind) {
-        case DEADLINE_DEBOUNCE:
+        case DeadlineKind.Debounce:
             button.locked = false;
-            if (button.raw !== button.stable) {
-                accept_edge(state, deadline.button_index, button.raw, deadline.time_ms, out);
-            }
+            if (button.raw !== button.stable) { accept_edge(state, deadline.button_index, button.raw, deadline.time_ms, out); }
             break;
-        case DEADLINE_HOLD:
-            emit(state, out, button.modifier, button_bit(deadline.button_index), TYPE_HOLD);
+        case DeadlineKind.Hold:
+            emit_for(state, out, button, deadline.button_index, TYPE_HOLD);
             button.phase = PHASE_WAIT_RELEASE;
             break;
-        case DEADLINE_DOUBLE:
-            emit(state, out, button.modifier, button_bit(deadline.button_index), TYPE_PRESS);
+        case DeadlineKind.Double:
+            emit_for(state, out, button, deadline.button_index, TYPE_PRESS);
             clear_gesture(button);
             break;
-        case DEADLINE_AB_LONG:
+        case DeadlineKind.AbLong:
             emit(state, out, MODIFIER_NONE, BUTTON_AB, TYPE_HOLD_AB_LONG);
             state.mode = MODE_AB_DONE;
             break;
-        case DEADLINE_HOLD_LONG:
-            emit(state, out, button.modifier, button_bit(deadline.button_index), TYPE_HOLD_LONG);
+        case DeadlineKind.HoldLong:
+            emit_for(state, out, button, deadline.button_index, TYPE_HOLD_LONG);
             button.phase = PHASE_WAIT_RELEASE;
             break;
     }
 }
 
+/* Each deadline emits at most one gesture. Stops when out is full; the rest run on the next call. */
 function run_due_deadlines(state, now_ms, out)
 {
     while (out.length < OUTPUT_MAX) {
         const deadline = earliest_deadline(state);
-        if (!deadline.found || !time_reached(now_ms, deadline.time_ms)) { return; }
+        if (deadline === null || !time_reached(now_ms, deadline.time_ms)) { return; }
         run_deadline(state, deadline, out);
     }
+}
+
+/* While A+B is held: PRESS before ab_short_ms, HOLD_AB_SHORT before ab_long_ms. */
+function ab_progress(state, now_ms)
+{
+    const config           = state.config;
+    const ab_pressed_at_ms = state.ab_pressed_at_ms;
+    const past_short       = time_reached(now_ms, u32(ab_pressed_at_ms + config.ab_short_ms));
+    return {
+        modifier: MODIFIER_NONE,
+        button: BUTTON_AB,
+        on_release: past_short ? TYPE_HOLD_AB_SHORT : TYPE_PRESS,
+        has_next: true,
+        next: past_short ? TYPE_HOLD_AB_LONG : TYPE_HOLD_AB_SHORT,
+        start_ms: ab_pressed_at_ms,
+        next_ms: u32(ab_pressed_at_ms + (past_short ? config.ab_long_ms : config.ab_short_ms)),
+    };
+}
+
+/* One pressed button: walk the hold ladder PRESS -> HOLD_SHORT -> HOLD -> HOLD_LONG up to now_ms. */
+function button_progress(state, index, now_ms)
+{
+    const config = state.config;
+    const button = state.buttons[index];
+    const ladder = [
+        {after_ms: config.hold_short_ms, type: TYPE_HOLD_SHORT},
+        {after_ms: config.hold_ms,       type: TYPE_HOLD},
+        {after_ms: config.hold_long_ms,  type: TYPE_HOLD_LONG},
+    ];
+
+    const progress = {
+        modifier: button.modifier,
+        button: button_bit(index),
+        on_release: TYPE_PRESS,
+        has_next: false,
+        next: TYPE_HOLD_LONG,
+        start_ms: button.pressed_at_ms,
+        next_ms: u32(button.pressed_at_ms + config.hold_long_ms),
+    };
+    for (const stage of ladder) {
+        const at_ms = u32(button.pressed_at_ms + stage.after_ms);
+        if (!time_reached(now_ms, at_ms)) {
+            progress.has_next = true;
+            progress.next     = stage.type;
+            progress.next_ms  = at_ms;
+            break;
+        }
+        progress.on_release = stage.type;
+    }
+    return progress;
 }
 
 /* ---- Lõi: API, giống các hàm ink_gesture_* ---- */
@@ -836,7 +890,14 @@ function gesture_feed(state, event)
     const pressed         = event.level === LEVEL_PRESSED;
     button.raw            = pressed;
     state.current_time_ms = event.time_ms;
-    if (!button.locked && pressed !== button.stable) { accept_edge(state, button_index, pressed, event.time_ms, out); }
+    if (button.locked || pressed === button.stable) { return out; }
+    if (out.length === OUTPUT_MAX) {
+        /* No room: let the debounce deadline accept the edge at time_ms on the next tick, after the due deadlines. */
+        button.locked        = true;
+        button.lock_until_ms = event.time_ms;
+        return out;
+    }
+    accept_edge(state, button_index, pressed, event.time_ms, out);
     return out;
 }
 
@@ -847,6 +908,7 @@ function gesture_tick(state, now_ms)
     return out;
 }
 
+/* Trả deadline ({kind, button_index, time_ms}) hoặc null khi C trả false. */
 function gesture_next_deadline(state)
 {
     return earliest_deadline(state);
@@ -855,60 +917,12 @@ function gesture_next_deadline(state)
 /* Trả null khi C trả false. */
 function gesture_progress(state, now_ms)
 {
-    const config = state.config;
-    if (state.mode === MODE_AB) {
-        const ab_pressed_at_ms = state.ab_pressed_at_ms;
-        const past_short       = time_reached(now_ms, u32(ab_pressed_at_ms + config.ab_short_ms));
-        return {
-            modifier: MODIFIER_NONE,
-            button: BUTTON_AB,
-            on_release: past_short ? TYPE_HOLD_AB_SHORT : TYPE_PRESS,
-            has_next: true,
-            next: past_short ? TYPE_HOLD_AB_LONG : TYPE_HOLD_AB_SHORT,
-            start_ms: ab_pressed_at_ms,
-            next_ms: u32(ab_pressed_at_ms + (past_short ? config.ab_long_ms : config.ab_short_ms)),
-        };
-    }
+    if (state.mode === MODE_AB) { return ab_progress(state, now_ms); }
     if (state.mode !== MODE_NORMAL) { return null; }
     for (let i = 0; i < INK_GESTURE_BUTTON_COUNT; i++) {
         const button = state.buttons[i];
         if (button.phase !== PHASE_DOWN || button.used_as_modifier) { continue; }
-        const pressed_at_ms = button.pressed_at_ms;
-        const short_at_ms   = u32(pressed_at_ms + config.hold_short_ms);
-        const hold_at_ms    = u32(pressed_at_ms + config.hold_ms);
-        const long_at_ms    = u32(pressed_at_ms + config.hold_long_ms);
-
-        let on_release, has_next, next, next_ms;
-        if (!time_reached(now_ms, short_at_ms)) {
-            on_release = TYPE_PRESS;
-            has_next   = true;
-            next       = TYPE_HOLD_SHORT;
-            next_ms    = short_at_ms;
-        } else if (!time_reached(now_ms, hold_at_ms)) {
-            on_release = TYPE_HOLD_SHORT;
-            has_next   = true;
-            next       = TYPE_HOLD;
-            next_ms    = hold_at_ms;
-        } else if (!time_reached(now_ms, long_at_ms)) {
-            on_release = TYPE_HOLD;
-            has_next   = true;
-            next       = TYPE_HOLD_LONG;
-            next_ms    = long_at_ms;
-        } else {
-            on_release = TYPE_HOLD_LONG;
-            has_next   = false;
-            next       = TYPE_HOLD_LONG;
-            next_ms    = long_at_ms;
-        }
-        return {
-            modifier: button.modifier,
-            button: button_bit(i),
-            on_release,
-            has_next,
-            next,
-            start_ms: pressed_at_ms,
-            next_ms,
-        };
+        return button_progress(state, i, now_ms);
     }
     return null;
 }
@@ -1155,7 +1169,7 @@ function draw_timeline(canvas, recorder, view)
 /* ---- Thử trực tiếp: giả lập ink_system ---- */
 /* Cùng thứ tự như task main: edge → feed → log gesture → update_gesture_timer; timer hết → tick → ... */
 
-const PROGRESS_LOG_INTERVAL_MS = 1000; /* giống ink_system.c */
+const PROGRESS_LOG_INTERVAL_MS = 1000; /* giống ink_input.c */
 const LIVE_WINDOW_PAST_MS      = 6000;
 const LIVE_WINDOW_FUTURE_MS    = 1500;
 const BOUNCE_GAP_MS            = 2;
@@ -1215,19 +1229,19 @@ function log_progress(progress)
     log_line(text, "progress");
 }
 
-/* Giống update_gesture_timer() trong ink_system.c. */
+/* Giống update_gesture_timer() trong ink_input.c. */
 function live_update_gesture_timer(log = false)
 {
     const now_ms   = live.clock_ms;
     const progress = gesture_progress(live.state, now_ms);
     if (progress && log) { log_progress(progress); }
     const deadline = gesture_next_deadline(live.state);
-    if (!deadline.found && !progress) {
+    if (deadline === null && !progress) {
         live.timer_at_ms = null;
         return;
     }
     let delay_ms = Infinity;
-    if (deadline.found) {
+    if (deadline !== null) {
         const remaining_ms = i32(deadline.time_ms - now_ms);
         delay_ms = remaining_ms > 0 ? remaining_ms : 1;
     }
@@ -1334,7 +1348,7 @@ function render_state_table()
     html += `<tr><th>chung</th><th colspan="2"></th></tr>`;
     html += `<tr><td>mode</td><td colspan="2">${MODE_NAMES[state.mode]}</td></tr>`;
     html += `<tr><td>ab_pressed_at_ms</td><td colspan="2">${state.ab_pressed_at_ms}</td></tr>`;
-    const deadline_text = deadline.found
+    const deadline_text = deadline !== null
         ? `${deadline.time_ms} (${DEADLINE_NAMES[deadline.kind]}, nút ${button_name(button_bit(deadline.button_index))})`
         : "không có";
     html += `<tr><td>next_deadline</td><td colspan="2">${deadline_text}</td></tr>`;
@@ -1346,10 +1360,10 @@ function render_live_timeline()
 {
     const markers  = [];
     const deadline = gesture_next_deadline(live.state);
-    if (deadline.found) {
+    if (deadline !== null) {
         markers.push({time: deadline.time_ms, label: `deadline ${DEADLINE_NAMES[deadline.kind]}`});
     }
-    if (live.timer_at_ms !== null && (!deadline.found || live.timer_at_ms !== deadline.time_ms)) {
+    if (live.timer_at_ms !== null && (deadline === null || live.timer_at_ms !== deadline.time_ms)) {
         markers.push({time: live.timer_at_ms, label: "timer", row: 290 - 26});
     }
     draw_timeline(document.getElementById("liveCanvas"), live.recorder, {
@@ -1583,7 +1597,7 @@ function create_harness(recorder)
         advance(time_ms) {
             for (let guard = 0;; guard++) {
                 const deadline = gesture_next_deadline(state);
-                if (!deadline.found || i32(time_ms - deadline.time_ms) < 0) { break; }
+                if (deadline === null || i32(time_ms - deadline.time_ms) < 0) { break; }
                 if (guard >= 100) { check(false, "tick không tiêu hạn"); }
                 log.push(...gesture_tick(state, deadline.time_ms));
             }
@@ -1618,7 +1632,7 @@ function create_harness(recorder)
                   `gesture[${index}] == ${want} (đang ${got})`);
         },
         expect_no_deadline() {
-            check(!gesture_next_deadline(state).found, "next_deadline == false");
+            check(gesture_next_deadline(state) === null, "next_deadline == false");
         },
         progress_at(time_ms) {
             harness.advance(time_ms);
@@ -1957,6 +1971,11 @@ const TEST_CASES = [
          test.enable(A, WAIT_DOUBLE);
          test.advance(5000);
          test.expect_count(1);
+     }},
+    {group: "Progress", name: "test_progress_none_when_idle", title: "Không có progress khi rảnh",
+     description: "Chưa bấm gì: progress trả false. Hai kiểm tra con trỏ NULL của ca C không vẽ được nên bỏ.",
+     run(test) {
+         test.expect_no_progress(0);
      }},
     {group: "Progress", name: "test_progress_hold", title: "Progress khi giữ một nút",
      description: "Qua 3 khoảng: press -> hold_short -> hold -> hold_long. Sau khi hold_long phát thì hết progress.",

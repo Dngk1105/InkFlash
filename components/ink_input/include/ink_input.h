@@ -12,6 +12,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 typedef enum : uint8_t {
     INK_INPUT_MESSAGE_BUTTON_EDGE = 0,
     INK_INPUT_MESSAGE_TIMER_EXPIRED,
@@ -85,3 +89,7 @@ esp_err_t ink_input_set_gesture_config(const ink_gesture_config_t *config);
  * @retval ESP_ERR_INVALID_ARG button is not A or B, or the mask has unknown bits.
  */
 esp_err_t ink_input_set_wait_mask(ink_gesture_button_t button, ink_gesture_wait_mask_t wait_mask);
+
+#ifdef __cplusplus
+}
+#endif

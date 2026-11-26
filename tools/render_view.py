@@ -275,6 +275,7 @@ def main():
     if not shutil.which("ninja", path=env.get("PATH")) and os.path.isdir(NINJA_FALLBACK):
         env["PATH"] = NINJA_FALLBACK + os.pathsep + env.get("PATH", "")
     run(["cmake", "-S", "tools/render_view", "-B", BUILD_DIR, "-G", "Ninja", "-DCMAKE_C_COMPILER=gcc",
+         "-DCMAKE_CXX_COMPILER=g++",
          f"-DRENDER_MAIN={main_c.replace(os.sep, '/')}", f"-DVIEW_SOURCE={source.replace(os.sep, '/')}"],
         env, "cấu hình CMake")
     run(["cmake", "--build", BUILD_DIR], env,

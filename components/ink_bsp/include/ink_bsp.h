@@ -7,6 +7,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /**
  * @brief Init every driver from the pin map.
  * @par Called from
@@ -50,3 +54,7 @@ uint64_t ink_bsp_wake_pin_mask(void);
  * @retval ESP_ERR_INVALID_STATE not initialized.
  */
 esp_err_t ink_bsp_display(const ink_hal_display_device_t **out_device);
+
+#ifdef __cplusplus
+}
+#endif
