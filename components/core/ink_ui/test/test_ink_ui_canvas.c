@@ -175,6 +175,30 @@ static void test_clip_window(void) {
     TEST_ASSERT_EQUAL_HEX8(0x00, frame[0]);
 }
 
+/* Purpose: a side that is not a multiple of 8 px (U8g2 tiles) must not let text draw past the end of the frame.
+ * Does: draws text at the bottom edge of a 20 x 13 canvas in every rotation and checks the guard bytes after the frame. */
+static void test_text_stays_inside_odd_size_frame(void) {
+    enum {
+        WIDTH  = 20,
+        HEIGHT = 13,
+        BYTES  = (WIDTH + 7) / 8 * HEIGHT,
+        GUARD  = 64
+    };
+
+    const ink_display_frame_info_t info  = {.width = WIDTH, .height = HEIGHT, .format = INK_DISPLAY_PIXEL_FORMAT_K1};
+    const ink_ui_text_style_t      style = {.font = &ink_ui_font_unifont_vi_16};
+    for (int rotation = INK_UI_ROTATION_0; rotation <= INK_UI_ROTATION_270; rotation++) {
+        ink_ui_canvas_t canvas;
+        TEST_ASSERT_EQUAL(INK_UI_OK, ink_ui_canvas_init(&canvas, &info, (ink_ui_rotation_t)rotation));
+        uint8_t buffer[BYTES + GUARD];
+        memset(buffer, 0xAA, sizeof(buffer));
+        ink_ui_canvas_bind(&canvas, buffer);
+        const ink_ui_rect_t bounds = ink_ui_canvas_bounds(&canvas);
+        ink_ui_text_draw(&canvas, (ink_ui_rect_t){0, (int16_t)(bounds.height - 4), bounds.width, 16}, "Wg", &style, INK_UI_PAINT_BLACK);
+        for (size_t i = BYTES; i < sizeof(buffer); i++) { TEST_ASSERT_EQUAL_HEX8(0xAA, buffer[i]); }
+    }
+}
+
 /* Purpose: shapes with negative coordinates or sizes exceeding canvas bounds must clip cleanly without buffer overflow.
  * Does: surrounds a frame with guard bytes, draws fills, strokes, and lines crossing boundaries, and asserts guard bytes remain intact. */
 static void test_overflow_and_negative_coords_guarded(void) {
@@ -339,6 +363,7 @@ int main(void) {
     RUN_TEST(test_pixel_all_four_rotations);
     RUN_TEST(test_clip_window);
     RUN_TEST(test_overflow_and_negative_coords_guarded);
+    RUN_TEST(test_text_stays_inside_odd_size_frame);
     RUN_TEST(test_dither_bayer);
     RUN_TEST(test_stroke_1px_outline_and_xor);
     RUN_TEST(test_bitmap_mask1);

@@ -320,6 +320,9 @@ ink_ui_error_t ink_ui_canvas_init(ink_ui_canvas_t *canvas, const ink_display_fra
     if (!ink_u8g2_screen_init(&ui_screen(*canvas), info->width, info->height, static_cast<uint8_t>(rotation))) {
         return INK_UI_ERROR_FORMAT;
     }
+    /* U8g2 rounds the screen up to whole 8 px tiles and clips to that by default; text relies on the clip, so a side
+     * that is not a multiple of 8 would draw past the end of the frame. */
+    ink_ui_canvas_set_clip(canvas, {});
     return INK_UI_OK;
 }
 
