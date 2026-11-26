@@ -1,3 +1,14 @@
+# Firmware C++: ưu tiên header C++23 của GCC 15.2.0 trước picolibc/C.
+If:
+  PathMatch: .*\.(cpp|hpp)
+  PathExclude: .*/test/.*\.(c|cpp|h|hpp)
+CompileFlags:
+  Add:
+    - -isystemC:/Espressif/tools/xtensa-esp-elf/esp-15.2.0_20251204/xtensa-esp-elf/xtensa-esp-elf/include/c++/15.2.0
+    - -isystemC:/Espressif/tools/xtensa-esp-elf/esp-15.2.0_20251204/xtensa-esp-elf/xtensa-esp-elf/include/c++/15.2.0/xtensa-esp-elf/esp32s3/no-rtti
+    - -Wno-extern-c-compat
+
+---
 # Firmware: cờ build của ESP-IDF (gcc Xtensa), lấy từ build/compile_commands.json.
 If:
   PathExclude: .*/test/.*\.(c|cpp|h|hpp)
