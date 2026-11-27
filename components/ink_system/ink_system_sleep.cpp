@@ -247,6 +247,6 @@ void ink_system_keep_awake(uint32_t ms) {
     ink::system::run_session(ink::SessionEventType::KeepAwake, ms);
 }
 
-void ink_system_sleep(void) {
+void ink_system_sleep() {
     ink::system::run_session(ink::SessionEventType::Sleep, 0);
 }

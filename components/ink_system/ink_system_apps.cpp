@@ -247,7 +247,7 @@ esp_err_t ink_system_scene_push(uint8_t scene_id, const uint8_t *state) {
     return ESP_OK;
 }
 
-esp_err_t ink_system_scene_pop(void) {
+esp_err_t ink_system_scene_pop() {
     if (s_app == nullptr) { return ESP_ERR_INVALID_STATE; }
     const ink::SceneError error = s_stack.pop();
     if (error != ink::SceneError::Ok) { return to_esp_err(error); }
@@ -264,13 +264,13 @@ esp_err_t ink_system_scene_replace(uint8_t scene_id, const uint8_t *state) {
     return ESP_OK;
 }
 
-void ink_system_scene_reset(void) {
+void ink_system_scene_reset() {
     if (s_app == nullptr) { return; }
     s_stack.reset();
     show_top_scene(false);
 }
 
-uint8_t ink_system_app_count(void) {
+uint8_t ink_system_app_count() {
     return app_count();
 }
 
