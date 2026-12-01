@@ -53,7 +53,8 @@ class GestureMachine {
      * @brief Build a machine with every button idle.
      * @par Called from
      * Input, at boot.
-     * @return INK_GESTURE_ERROR_CONFIG if config is invalid.
+     * @return The machine.
+     * @retval INK_GESTURE_ERROR_CONFIG config is invalid.
      */
     [[nodiscard]] static std::expected<GestureMachine, ink_gesture_error_t> create(const ink_gesture_config_t &config) noexcept;
 
@@ -61,7 +62,7 @@ class GestureMachine {
      * @brief Change thresholds at run time; gestures in progress use the new values at once.
      * @par Called from
      * Main task (input, from the Settings app).
-     * @return INK_GESTURE_ERROR_CONFIG if config is invalid; the old config stays.
+     * @retval INK_GESTURE_ERROR_CONFIG config is invalid; the old config stays.
      */
     [[nodiscard]] GestureStatus set_config(const ink_gesture_config_t &config) noexcept;
 
@@ -76,7 +77,7 @@ class GestureMachine {
      * A changed mask drops the gesture in progress on that button; the button must be released before the next gesture.
      * @par Called from
      * Main task (system, when an app opens or the scene changes).
-     * @return INK_GESTURE_ERROR_ARGUMENT if button is not A or B, or wait_mask has unknown bits.
+     * @retval INK_GESTURE_ERROR_ARGUMENT button is not A or B, or wait_mask has unknown bits.
      */
     [[nodiscard]] GestureStatus set_wait_mask(ink_gesture_button_t button, ink_gesture_wait_mask_t wait_mask) noexcept;
 
@@ -86,7 +87,8 @@ class GestureMachine {
      * Runs deadlines due before event.time_ms first, so gestures come out in time order.
      * @par Called from
      * Main task, on every edge.
-     * @return Gestures emitted (count may be 0), or INK_GESTURE_ERROR_ARGUMENT if button is not A or B, or level is unknown.
+     * @return Gestures emitted; count may be 0.
+     * @retval INK_GESTURE_ERROR_ARGUMENT button is not A or B, or level is unknown.
      */
     [[nodiscard]] GestureResult feed(const ink_gesture_event_t &event) noexcept;
 
