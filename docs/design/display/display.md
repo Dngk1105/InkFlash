@@ -95,7 +95,7 @@ Có 3 frame trong RAM nội. Mỗi frame luôn có đúng một owner:
   trong đó bỏ. Nếu đó là frame pending vừa lấy lại, lần acquire sau chép từ frame display task đang vẽ, không có thì từ
   frame đang hiện; app phải vẽ lại.
 
-Việc đổi owner nằm trong khối C thuần `frame_slots`, có host test. Khối này chỉ giữ owner của từng frame, không giữ
+Việc đổi owner nằm trong core module `frame_slots` (C++23, API C), có host test. Khối này chỉ giữ owner của từng frame, không giữ
 bộ nhớ ảnh. Display gọi nó trong lock, rồi chép ảnh vào frame vừa acquire ở ngoài lock. Đọc ngoài lock vẫn an toàn,
 vì frame submit gần nhất chỉ được free khi đã có frame mới hơn.
 
@@ -200,7 +200,7 @@ Không gộp phần đẩy vào cuối sóng cleanup strong: đo trên BB0, các
 
 ## Decide
 
-Phần quyết định nằm trong khối C thuần `display_policy`, có host test. Policy so frame mới với shown frame, lấy changed
+Phần quyết định nằm trong core module `display_policy` (C++23, API C), có host test. Policy so frame mới với shown frame, lấy changed
 window (mép x căn theo `x_align`), rồi xét các điều kiện theo thứ tự. Gặp điều kiện nào đúng trước thì dừng:
 
 | # | Điều kiện | Decision |
