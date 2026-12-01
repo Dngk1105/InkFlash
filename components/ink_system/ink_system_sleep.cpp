@@ -31,17 +31,6 @@ constexpr uint16_t kSystemSlotVersion = 1;    /* layout of SleepMetadata */
 constexpr uint16_t kAppSlotVersion    = 1;    /* layout of the app slot: ink::SceneSnapshot, then app-level state */
 constexpr uint8_t  kBatteryUnknown    = 0xFF; /* battery_percent when the board cannot measure it */
 
-/* What the background frame shows, kept in the system RTC slot; the frame is drawn again from it after wake. */
-struct SleepMetadata {
-    uint8_t  app_index;       /* app open before sleep */
-    uint8_t  battery_percent; /* kBatteryUnknown when not measured */
-    uint16_t due_count;       /* cards due for review */
-};
-
-/* WARN: the bytes of SleepMetadata are stored in the system RTC slot; a change needs a new kSystemSlotVersion. */
-static_assert(std::is_trivially_copyable_v<SleepMetadata> && sizeof(SleepMetadata) == 4);
-static_assert(offsetof(SleepMetadata, battery_percent) == 1 && offsetof(SleepMetadata, due_count) == 2);
-
 ink::Session                 s_session;
 ink_platform_timer_t         s_idle_timer;
 uint64_t                     s_wake_pin_mask;

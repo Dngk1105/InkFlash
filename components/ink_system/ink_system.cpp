@@ -164,6 +164,9 @@ esp_err_t create_queue_task() {
 }
 
 } // namespace
+
+constinit System s_system;
+
 } // namespace ink::system
 
 esp_err_t ink_system_start(const ink_system_config_t *config) {
