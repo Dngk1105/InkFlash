@@ -77,41 +77,65 @@ static setup_t cleanup_setup(ink_display_cleanup_t cleanup) {
     };
 }
 
-/* Profile index for the preset at the current temperature; unknown profile id -> driver default. */
-static size_t profile_for(const setup_t *setup, uint16_t *out_id) {
+typedef struct {
+    size_t   index;
+    uint16_t id;
+} profile_pick_t;
+
+/* Profile index and id for the preset at the current temperature; unknown profile id -> driver default. */
+static profile_pick_t profile_for(const setup_t *setup) {
     const ink_display_preset_t *preset = setup->preset;
-    size_t                      index  = 0;
-    if (band_profile(preset->bands, preset->band_count, s_task_state.celsius, out_id) && index_of(*out_id, &index)) { return index; }
+    profile_pick_t              pick   = {};
+    if (band_profile(preset->bands, preset->band_count, s_task_state.celsius, &pick.id) && index_of(pick.id, &pick.index)) { return pick; }
     const ink_hal_display_preset_default_t *fallback = setup->fallback;
-    if (band_profile(fallback->bands, fallback->band_count, s_task_state.celsius, out_id) && index_of(*out_id, &index)) { return index; }
-    *out_id = display_device()->capabilities.profiles[0].id;
-    return 0;
+    if (band_profile(fallback->bands, fallback->band_count, s_task_state.celsius, &pick.id) && index_of(pick.id, &pick.index)) {
+        return pick;
+    }
+    return (profile_pick_t){.index = 0, .id = display_device()->capabilities.profiles[0].id};
 }
 
-/* Profile index of the push pass at the current temperature; false = no push pass (no band, or no known profile). */
-static bool push_profile(size_t *out_index) {
+typedef struct {
+    bool   found;
+    size_t index;
+} push_pick_t;
+
+/* Profile index of the push pass at the current temperature; found = false: no push pass (no band, or no known profile). */
+static push_pick_t push_profile(void) {
     uint16_t                    id     = 0;
+    push_pick_t                 pick   = {};
     const ink_display_preset_t *preset = &s_task_state.options.strong_push;
-    if (band_profile(preset->bands, preset->band_count, s_task_state.celsius, &id) && index_of(id, out_index)) { return true; }
-    if (preset->band_count == 0) { return false; }
+    if (band_profile(preset->bands, preset->band_count, s_task_state.celsius, &id) && index_of(id, &pick.index)) {
+        pick.found = true;
+        return pick;
+    }
+    if (preset->band_count == 0) { return pick; }
     /* unknown profile id -> driver default; never the first profile: an OTP waveform would shake every pixel */
     const ink_hal_display_preset_default_t *fallback = display_device()->capabilities.strong_push_default;
-    return fallback != nullptr && band_profile(fallback->bands, fallback->band_count, s_task_state.celsius, &id) && index_of(id, out_index);
+    pick.found =
+        fallback != nullptr && band_profile(fallback->bands, fallback->band_count, s_task_state.celsius, &id) && index_of(id, &pick.index);
+    return pick;
 }
 
-static void read_temperature(ink_display_report_t *report) {
-    const esp_err_t error     = display_device()->operations->read_temperature(display_device()->context, &report->temperature_celsius);
-    report->temperature_valid = error == ESP_OK;
-    if (error != ESP_OK) {
-        ESP_LOGW(TAG, "read_temperature: %s", esp_err_to_name(error));
-        return;
-    }
+typedef struct {
+    bool   valid;
+    int8_t celsius;
+} temperature_t;
+
+static temperature_t read_temperature(void) {
+    int8_t          celsius = 0;
+    const esp_err_t error   = display_device()->operations->read_temperature(display_device()->context, &celsius);
+    if (error != ESP_OK) { ESP_LOGW(TAG, "read_temperature: %s", esp_err_to_name(error)); }
+    return (temperature_t){.valid = error == ESP_OK, .celsius = celsius};
+}
+
+static void use_temperature(temperature_t temperature) {
+    if (!temperature.valid) { return; }
     /* a value outside the panel operating range is a bad reading; not used to pick a profile */
-    if (report->temperature_celsius < MIN_TRUSTED_CELSIUS || report->temperature_celsius > MAX_TRUSTED_CELSIUS) {
-        ESP_LOGW(TAG, "temperature %d °C out of trusted range, keeping %d °C", report->temperature_celsius, s_task_state.celsius);
+    if (temperature.celsius < MIN_TRUSTED_CELSIUS || temperature.celsius > MAX_TRUSTED_CELSIUS) {
+        ESP_LOGW(TAG, "temperature %d °C out of trusted range, keeping %d °C", temperature.celsius, s_task_state.celsius);
         return;
     }
-    s_task_state.celsius = report->temperature_celsius;
+    s_task_state.celsius = temperature.celsius;
 }
 
 /* ---- Apply options (display task) ---- */
@@ -145,26 +169,57 @@ static void notify_report(ink_display_report_t *report) {
     display_send_report(report);
 }
 
+/* Result of one drive(): what the report records about the driver call. */
+typedef struct {
+    esp_err_t                error;
+    bool                     read_temperature; /* temperature holds a reading (whole-panel cleanups) */
+    temperature_t            temperature;
+    uint16_t                 profile_id;
+    int64_t                  decide_us;
+    ink_hal_display_timing_t timing; /* timing of the first draw; the push pass timing is dropped, as before */
+} drive_result_t;
+
 /* Read the temperature if needed, pick the profile from the preset, call the driver. */
-static esp_err_t drive(setup_t setup, const uint8_t *plane_new, const uint8_t *plane_old, ink_display_rect_t window,
-                       ink_display_report_t *report) {
-    if (setup.reads_temperature) { read_temperature(report); }
-    report->window     = window;
-    const size_t index = profile_for(&setup, &report->profile_id);
-    report->decide_us  = esp_timer_get_time();
-    esp_err_t error    = display_device()->operations->draw(display_device()->context, plane_new, plane_old, window, index,
-                                                            &setup.preset->config, &report->driver);
+static drive_result_t drive(setup_t setup, const uint8_t *plane_new, const uint8_t *plane_old, ink_display_rect_t window) {
+    drive_result_t result = {};
+    if (setup.reads_temperature) {
+        result.temperature      = read_temperature();
+        result.read_temperature = true;
+        use_temperature(result.temperature);
+    }
+    const profile_pick_t pick = profile_for(&setup);
+    result.profile_id         = pick.id;
+    result.decide_us          = esp_timer_get_time();
+    result.error              = display_device()->operations->draw(display_device()->context, plane_new, plane_old, window, pick.index,
+                                                                   &setup.preset->config, &result.timing);
     /* Push pass (display.md, section on the push pass after cleanup strong): old plane = new plane, so every pixel runs its hold table;
      * the push profile drives only black pixels. One report: timing and profile id stay those of the first draw. */
-    size_t push_index = 0;
-    if (error == ESP_OK && setup.pushes && push_profile(&push_index)) {
-        ink_hal_display_timing_t push_timing;
-        error = display_device()->operations->draw(display_device()->context, plane_new, plane_new, window, push_index,
-                                                   &s_task_state.options.strong_push.config, &push_timing);
+    if (result.error == ESP_OK && setup.pushes) {
+        const push_pick_t push = push_profile();
+        if (push.found) {
+            ink_hal_display_timing_t push_timing;
+            result.error = display_device()->operations->draw(display_device()->context, plane_new, plane_new, window, push.index,
+                                                              &s_task_state.options.strong_push.config, &push_timing);
+        }
     }
+    return result;
+}
+
+/* The panel ran a DRF: power off waits power_off_ms from now. */
+static void note_panel_driven(void) {
     s_task_state.power_on      = true;
     s_task_state.last_drive_ms = ink_platform_now_ms();
-    return error;
+}
+
+static void record_drive(ink_display_report_t *report, ink_display_rect_t window, const drive_result_t *result) {
+    report->window = window;
+    if (result->read_temperature) {
+        report->temperature_valid   = result->temperature.valid;
+        report->temperature_celsius = result->temperature.celsius;
+    }
+    report->profile_id = result->profile_id;
+    report->decide_us  = result->decide_us;
+    report->driver     = result->timing;
 }
 
 static void power_off(ink_display_report_t *report) {
@@ -204,8 +259,11 @@ static bool draw_frame(const frame_t *frame, ink_display_report_t *report) {
         invert_into(frame->buffer, s_task_state.old_plane);
         plane_old = s_task_state.old_plane;
     }
-    const setup_t setup = decision.action == INK_DISPLAY_ACTION_DRAW ? draw_setup(decision.intent) : cleanup_setup(decision.cleanup);
-    report->error       = drive(setup, frame->buffer, plane_old, window, report);
+    const setup_t        setup = decision.action == INK_DISPLAY_ACTION_DRAW ? draw_setup(decision.intent) : cleanup_setup(decision.cleanup);
+    const drive_result_t result = drive(setup, frame->buffer, plane_old, window);
+    note_panel_driven();
+    record_drive(report, window, &result);
+    report->error = result.error;
     if (selected
         && report->error == ESP_OK
         && ink_display_policy_cleanup_done(&s_task_state.policy, decision.cleanup) != INK_DISPLAY_POLICY_OK) {
@@ -258,7 +316,10 @@ static void run_cleanup(ink_display_cleanup_t cleanup) {
         return;
     }
     if (window.width > 0 && window.height > 0) {
-        report.error = drive(cleanup_setup(cleanup), shown, s_task_state.old_plane, window, &report);
+        const drive_result_t result = drive(cleanup_setup(cleanup), shown, s_task_state.old_plane, window);
+        note_panel_driven();
+        record_drive(&report, window, &result);
+        report.error = result.error;
     }
     if (report.error != ESP_OK) {
         ESP_LOGE(TAG, "cleanup: %s", esp_err_to_name(report.error));
