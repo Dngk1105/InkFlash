@@ -7,7 +7,7 @@ Luật chung, áp dụng cho mọi module.
 **Vấn đề:** logic khó (wake session, gesture, chấm điểm, policy vẽ màn) mà dính FreeRTOS hay phần cứng thì chỉ test
 được trên mạch, và lỗi khó tái hiện.
 
-**Cách xử lý:** phần quyết định viết thành core module thuần logic (C23 hoặc C++23 không exception, không RTTI, không heap): nhận event, trả action. Phần đụng tới task,
+**Cách xử lý:** phần quyết định viết thành core module thuần logic (C++23 không exception, không RTTI, không heap): nhận event, trả action. Phần đụng tới task,
 queue, driver là shell module mỏng bọc bên ngoài.
 
 | Core module | Quyết định gì | Shell module |
@@ -54,8 +54,42 @@ sau. Capabilities của driver chỉ khai báo khả năng đang được dùng.
 
 ## 7. Chọn cách nối phụ thuộc (DI) theo tầng
 
+**Vấn đề:** interface viết sẵn cho mọi class thêm một tầng gián tiếp mà không ai thay class thật đứng sau; người đọc
+phải tìm class thật đó.
+
+**Cách xử lý:** chỉ dùng interface khi có từ hai class thật trở lên đứng sau nó (bản chạy trên mạch và bản giả trên
+host, hoặc nhiều app). Chỉ có một class thì gọi thẳng class đó, không qua interface.
+
 | Tầng | Cơ chế DI | Vì sao |
 |---|---|---|
-| `core/`, `ink_system/`, `apps/` (C++23) | C++23 interface + constructor injection | Đổi port khi test trên PC (như `study` nhận port giả) |
+| `core/`, `ink_system/`, `apps/` (C++23), khi có từ hai class thật | C++23 interface + constructor injection | Đổi port khi test trên PC (như `study` nhận port giả) |
 | Dịch vụ một thực thể (`storage`, đồng hồ) | Link-time DI | Chỉ có một bản thật trên mạch, một bản giả trên host |
 | HAL đa thực thể (`ink_hal_button`) | Giữ C23 `operations` + `device` | Driver phần cứng viết bằng C23, tạo nhiều thực thể theo board |
+
+## 8. Nhìn chữ ký hàm biết vai trò của object (C++23)
+
+**Vấn đề:** object truyền vào hàm có thể là dữ liệu đọc, object bị sửa, chỗ ghi kết quả hoặc một phụ thuộc. Viết cùng
+một kiểu (`T &`, `T *`) thì người đọc phải mở thân hàm mới biết hàm đọc hay ghi object nào. Tham số ra (`T &out`,
+`T *out`) khó theo dõi nhất: kết quả không nằm ở dòng gọi.
+
+**Cách xử lý:** mỗi vai trò một cách viết. Áp dụng cho code C++23 (`core/`, `ink_system/`, `apps/`); facade C giữ
+tham số ra vì C không trả được `std::expected`.
+
+| Vai trò | Cách viết C++23 | Ví dụ |
+|---|---|---|
+| Đầu vào | Giá trị, hoặc `const T &` | `bar.on_gesture(const ink_gesture_t &gesture, uint32_t now_ms)` |
+| Bị tác động | Method; object bị sửa là `this` | `bar.tick(now_ms)` đổi state của `bar` |
+| Đầu ra | `return`: `std::expected`, `std::optional` hoặc struct | `const ink::GestureResult result = machine.feed(event);` |
+| Phụ thuộc | Nhận `T &` ở constructor, giữ trong field hậu tố `_` | `FrameLease(canvas)` giữ `canvas_` |
+
+Hàm private cùng gom một kết quả thì ghi vào field của class, không truyền tham số ra giữa chúng. Ví dụ: các bước của
+`GestureMachine::feed()` thêm gesture vào field `pending_`; `feed()` xoá `pending_` lúc bắt đầu và trả nó lúc kết thúc.
+
+Biến nhận kết quả ghi rõ kiểu, để người đọc biết kiểu mà không cần mở header:
+
+| Trường hợp | Cách viết | Ví dụ |
+|---|---|---|
+| Mặc định | Ghi rõ kiểu | `const std::optional<uint8_t> index = gesture_index_of_button(button);` |
+| Kiểu dài, dùng nhiều chỗ | Đặt alias bằng `using` cạnh class, rồi dùng alias | `using GestureResult = std::expected<ink_gesture_output_t, ink_gesture_error_t>;` |
+| Tên kiểu đã có trên cùng dòng | Được dùng `auto` | `const auto bits = static_cast<uint8_t>(mask);` |
+| Lambda | Bắt buộc `auto` (kiểu không có tên) | `const auto keep_earlier = [&deadline](...) { ... };` |

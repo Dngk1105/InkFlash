@@ -14,7 +14,7 @@ CMakeLists.txt         project firmware
 cmake/ink.cmake        hàm CMake chung: ink_core_component, cờ build
 main/                  app_main: chỉ lắp các khối với nhau, không có logic
 components/
-  core/                thuần logic (C23 hoặc C++23 không exception/RTTI/heap), không include gì của ESP-IDF
+  core/                thuần logic C++23 (không exception/RTTI/heap), không include gì của ESP-IDF; module có C gọi giữ thêm header API C
     ink_session/ ink_gesture/ ink_keymap/ ink_scene/ ink_bar/ ink_study/ ink_fsrs/ ink_record/ ink_ui/ ink_display_policy/ ink_frame_slots/
   ink_system/          C++23 (đích)
   ink_display/ ink_input/ ink_storage/ ink_platform/   C23 (trừ storage có thể dùng C++23)
@@ -103,15 +103,20 @@ Mỗi luật viết một lần trong hàm CMake chung (ví dụ `ink_core_compo
 - **C23 (`-std=c23`):** giữ ở `ink_hal/`, `drivers/`, `ink_bsp/`, `ink_platform/`, `ink_u8g2/`, `ink_display/`, `ink_input/` và view sinh từ Figma (`*.gen.c`). Trên máy, ESP-IDF v6.1 biên dịch bằng `gnu23` (mặc định). Host test biên dịch khối C trong `core/` bằng `-std=c23 -pedantic`, nên không dùng phần mở rộng GNU.
 - **C++23 (`-fno-exceptions -fno-rtti`):** dùng cho `components/core/`, `components/ink_system/`, `components/apps/`. `core/` biên dịch bằng `-std=c++23`; `ink_system/` và `apps/` bằng `-std=gnu++23`, vì macro của ESP-IDF cần phần mở rộng GNU. Vẫn không dùng cú pháp ngoài C++23 trong code của repo: array designator `[X] = ...` bị `tools/check.py` chặn. Trên ESP-IDF tắt exception và RTTI (`CONFIG_COMPILER_CXX_EXCEPTIONS=n`, `CONFIG_COMPILER_CXX_RTTI=n`). Trên PC, `ink_core_component()` biên dịch `.cpp` với `-std=c++23 -fno-exceptions -fno-rtti -Wall -Wextra -Werror -pedantic`.
 
-Core module có code C gọi thì giữ header `.h` (API C), chỉ phần trong `.cpp` viết theo C++23:
+Code trong `core/` viết C++23. Core module có code C gọi thì giữ thêm header `.h` (API C) cho phía C:
 
 | Core module | API | Ai gọi |
 |---|---|---|
 | `bar`, `scene`, `session` | Class trong namespace `ink`, header `.hpp` | `ink_system` (C++23) |
-| `gesture` | C, `.h` | `ink_input.c` |
+| `gesture` | Class `ink::GestureMachine` (`.hpp`), facade C (`.h`) | `.hpp`: `keymap`; `.h`: `ink_input.c` |
 | `frame_slots`, `display_policy` | C, `.h` | `ink_display.c` |
 | `keymap` | C, `.h` | Kiểu nằm trong `ink_system_app.h`, `main.c` include |
 | `ui` | C, `.h` | View sinh từ Figma (`*.gen.c`) |
+
+Facade C của `gesture` (`ink_gesture_c.cpp`) giữ object trong vùng byte của caller: `ink_gesture_state_t` là mảng
+`INK_GESTURE_STATE_SIZE` byte, `static_assert` kiểm class chép được (trivially copyable), vừa cỡ và vừa align. Mỗi hàm C
+kiểm con trỏ rồi gọi method. Object được chép vào vùng byte bằng phép gán, không dựng bằng placement new, vì
+`tools/check.py` cấm `new` trong `core/`. Thêm field vào class thì nâng `INK_GESTURE_STATE_SIZE` theo lỗi `static_assert`.
 
 App khai báo scene bằng bảng con trỏ hàm `const` (`ink_system_scene_t`), không dùng hàm `virtual`: bảng nằm trong flash,
 không cần static constructor.

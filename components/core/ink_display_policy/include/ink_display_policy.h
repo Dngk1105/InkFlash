@@ -4,9 +4,9 @@
 /*
  * Decision side of the display: compare the new frame with the shown frame, find the changed window, keep debt
  * and edge flags per pixel, pick the decision, schedule cleanup stages while idle, build the old plane for a
- * cleanup. Pure C (C23). Frame layout follows the display HAL: 1 bit per pixel (1 = white), row by row, leftmost
- * pixel in the most significant bit; each row is (width + 7) / 8 bytes. The caller provides pixel_state memory:
- * width × height bytes.
+ * cleanup. C API of a C++23 module, for its C caller (display). Frame layout follows the display HAL: 1 bit per
+ * pixel (1 = white), row by row, leftmost pixel in the most significant bit; each row is (width + 7) / 8 bytes. The
+ * caller provides pixel_state memory: width × height bytes.
  */
 #include "ink_display_types.h"
 #include <stddef.h>

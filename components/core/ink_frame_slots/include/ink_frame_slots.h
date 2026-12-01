@@ -4,7 +4,7 @@
 /*
  * Owner of the 3 display frames. Tracks only who owns each frame (by index), not the image memory.
  * No internal lock: the caller holds a lock around every call, because the main task and the display
- * task both call it. Pure C (C23).
+ * task both call it. C API of a C++23 module, for its C caller (display).
  */
 #include <stdint.h>
 

@@ -2,8 +2,9 @@
 #pragma once
 
 /*
+ * C facade of ink::GestureMachine (ink_gesture.hpp), for C callers (input). C++ callers use the class directly.
  * Button edges -> gestures. Never reads the clock: the caller passes time in every call and ticks at
- * ink_gesture_next_deadline(). Pure C (C23).
+ * ink_gesture_next_deadline().
  */
 #include "ink_gesture_types.h"
 
@@ -13,28 +14,13 @@ extern "C" {
 
 /* ---- State ---- */
 
-/** State of one button; used only inside ink_gesture_state_t. */
-typedef struct {
-    uint8_t  phase;
-    uint8_t  wait_mask;
-    uint8_t  modifier;         /**< modifier latched at press */
-    bool     stable;           /**< level after debounce; true = pressed */
-    bool     raw;              /**< level of the latest edge */
-    bool     locked;           /**< within debounce_ms after an accepted edge */
-    bool     used_as_modifier; /**< acting as modifier for the other button */
-    uint32_t lock_until_ms;
-    uint32_t pressed_at_ms;
-    uint32_t released_at_ms;
-} ink_gesture_button_state_t;
+/* Bytes of one ink::GestureMachine; ink_gesture_c.cpp checks it with static_assert. */
+#define INK_GESTURE_STATE_SIZE 100
 
-/** The caller owns the struct but must not touch `priv`; tools/check.py rejects `priv` outside the core module. */
+/** Storage of one ink::GestureMachine. The caller owns it but must not touch `priv`; tools/check.py rejects `priv`
+ * outside the core module. */
 typedef struct {
-    struct {
-        ink_gesture_config_t       config;
-        ink_gesture_button_state_t buttons[INK_GESTURE_BUTTON_COUNT];
-        uint8_t                    mode;
-        uint32_t                   ab_pressed_at_ms; /**< press time of the second button of A+B */
-    } priv;
+    alignas(uint32_t) uint8_t priv[INK_GESTURE_STATE_SIZE];
 } ink_gesture_state_t;
 
 /* ---- API ---- */

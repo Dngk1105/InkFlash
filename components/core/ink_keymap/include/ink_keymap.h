@@ -3,7 +3,7 @@
 
 /*
  * Gesture -> command through the scene table and the app table. Stateless: system owns the tables.
- * Pure C (C23).
+ * C API of a C++23 module; C headers (ink_system_app.h) include its table types.
  */
 #include "ink_gesture_types.h"
 

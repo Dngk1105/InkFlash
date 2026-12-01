@@ -31,7 +31,9 @@ Sơ đồ cùng thư mục, vẽ từ code ở commit ghi trong mỗi file, mở
 
 Đầu vào: chuỗi edge "nút X bấm/nhả lúc t" và tín hiệu IMU. Đầu ra: gesture. `gesture` không dính FreeRTOS hay phần
 cứng, nên mọi trường hợp khó đều test được trên PC. Kiểu dữ liệu dùng chung (`ink_gesture_t`, `ink_gesture_type_t`,
-`ink_gesture_config_t`...) nằm riêng trong `ink_gesture_types.h`; `gesture` giữ state machine trong `ink_gesture.h`.
+`ink_gesture_config_t`...) nằm riêng trong `ink_gesture_types.h`. State machine là class `ink::GestureMachine`
+(`ink_gesture.hpp`); `input` viết bằng C23 nên gọi qua facade C `ink_gesture.h`. `feed()` và `tick()` trả gesture
+phát ra trong lần gọi đó (tối đa `INK_GESTURE_OUTPUT_MAX` = 4), không nhận tham số ra.
 
 Mỗi edge mang level của chân sau edge (bấm hay nhả), không chỉ báo "có edge". Debounce làm trong `gesture`: nhận edge
 đầu tiên ngay, bỏ mọi edge trong `debounce_ms` sau đó, hết khoảng này thì so level cuối với level đã nhận.

@@ -4,7 +4,8 @@
 /*
  * Drawing tools for apps: a canvas over one frame, primitives, paint, text and rulers. The app acquires the frame,
  * binds the canvas to it, draws, and submits; ui never acquires or submits and keeps no list of what was drawn.
- * Pure C (C23), no ESP-IDF include. Coordinates are px in the rotated orientation of the canvas, origin top left.
+ * C API of a C++23 module, for C callers (views *.gen.c); no ESP-IDF include. Coordinates are px in the rotated
+ * orientation of the canvas, origin top left.
  */
 #include "ink_display_types.h"
 #include <stddef.h>

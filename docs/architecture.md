@@ -11,15 +11,15 @@ Máy dùng deep sleep gần như cả ngày. Trên ESP32-S3, mỗi lần wake l�
 | `system/` | Nhận message từ main queue, chuyển cho `session` và app, chạy scene stack, đi ngủ | main | | C++23 (đích) | Có | `session`, `input`, `display`, `keymap`, `scene`, `bar`, `ui` (vẽ background frame và bar), `platform`; app qua con trỏ hàm do `main` đưa vào |
 | `study/` | Hàng thẻ đến hạn, chấm điểm | main | Có | C++23 (đích) | Chưa | `fsrs`, `record`; storage và đồng hồ qua port |
 | `display/` | Owner duy nhất của panel: take frame kèm intent, chọn preset và profile, cleanup khi idle, tắt analog power, gọi driver, đo thời gian | display | | C23 | Có | `display_policy`, `frame_slots`, `hal`, `platform` |
-| `display_policy/` | Phần quyết định của `display`: so frame, tìm changed window, giữ debt và edge flag của từng pixel, chọn decision, cleanup stage khi idle, dựng old plane | display | Có | C++23 (đích) | Có | Chỉ thư viện chuẩn (C23 hoặc C++23 không heap) |
-| `frame_slots/` | Owner của 3 frame của `display`: acquire, submit, take, shown frame, đếm frame bị drop | main, display (caller giữ lock) | Có | C++23 (đích) | Có | Chỉ thư viện chuẩn (C23 hoặc C++23 không heap) |
-| `session/` | State machine của wake session, kiểm header của RTC slot | main | Có | C++23 (đích) | Có | Chỉ thư viện chuẩn (C23 hoặc C++23 không heap) |
+| `display_policy/` | Phần quyết định của `display`: so frame, tìm changed window, giữ debt và edge flag của từng pixel, chọn decision, cleanup stage khi idle, dựng old plane | display | Có | C++23 (đích) | Có | Chỉ thư viện chuẩn C++23, không heap |
+| `frame_slots/` | Owner của 3 frame của `display`: acquire, submit, take, shown frame, đếm frame bị drop | main, display (caller giữ lock) | Có | C++23 (đích) | Có | Chỉ thư viện chuẩn C++23, không heap |
+| `session/` | State machine của wake session, kiểm header của RTC slot | main | Có | C++23 (đích) | Có | Chỉ thư viện chuẩn C++23, không heap |
 | `input/` | Shell module của `gesture`: interrupt nút, timestamp, timer theo deadline của `gesture`, resync, nhận gesture config và wait mask | main | | C23 | Có | `gesture`, `hal`, `platform` |
-| `gesture/` | Edge của nút, IMU → gesture | main | Có | C++23 (đích) | Có | Chỉ thư viện chuẩn (C23 hoặc C++23 không heap) |
+| `gesture/` | Edge của nút, IMU → gesture | main | Có | C++23 (đích) | Có | Chỉ thư viện chuẩn C++23, không heap |
 | `keymap/` | Gesture → command theo keymap table của app; kiểm keymap table | main | Có | C++23 (đích) | Có | `gesture` (chỉ dùng kiểu gesture) |
 | `bar/` | Gesture vừa phát và gesture đang giữ → hình của bar; hẹn lúc về hình nghỉ | main | Có | C++23 (đích) | Có | `gesture` (chỉ dùng kiểu gesture) |
-| `scene/` | Scene stack trong app | main | Có | C++23 (đích) | Có | Chỉ thư viện chuẩn (C23 hoặc C++23 không heap) |
-| `fsrs/`, `record/` | Tính lịch ôn, mã hoá bản ghi | main | Có | C++23 (đích) | Chưa | Chỉ thư viện chuẩn (C23 hoặc C++23 không heap) |
+| `scene/` | Scene stack trong app | main | Có | C++23 (đích) | Có | Chỉ thư viện chuẩn C++23, không heap |
+| `fsrs/`, `record/` | Tính lịch ôn, mã hoá bản ghi | main | Có | C++23 (đích) | Chưa | Chỉ thư viện chuẩn C++23, không heap |
 | `ui/` | Họa cụ để app vẽ lên frame: canvas, primitive, paint, chữ, thước | main | Có | C++23 (đích) | Có | `u8g2`; `display_policy` (chỉ dùng kiểu frame info) |
 | `u8g2/` | Component bọc thư viện U8g2 trong `third_party/`: chọn file biên dịch, dựng màn ảo trỏ vào frame | caller | | C23 | Có | U8g2 |
 | `storage/` | Đọc ghi file trên LittleFS | main | | C23 / C++23 | Chưa | `platform` |

@@ -3,7 +3,7 @@
 
 /*
  * Types shared by gesture, keymap, input and callers. Types only, no logic, no ESP-IDF include.
- * Pure C (C23).
+ * C23 header so C code (input) and C++ code include the same types.
  */
 #include <stdbool.h>
 #include <stdint.h>

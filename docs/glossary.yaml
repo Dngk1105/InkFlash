@@ -268,7 +268,7 @@ terms:
   # ---- Kiến trúc chung ----
   - id: core_module
     term: core module
-    meaning: 'module thuần logic trong components/core/ (C23 hoặc C++23 không exception, không RTTI, không heap): không include ESP-IDF, có host test. Nhận event, trả action.'
+    meaning: 'module thuần logic C++23 trong components/core/ (không exception, không RTTI, không heap): không include ESP-IDF, có host test. Nhận event, trả action.'
     avoid: [khối lõi, lõi thuần, lõi]
   - id: shell_module
     term: shell module
@@ -294,6 +294,10 @@ terms:
     term: port
     meaning: 'interface tách core module khỏi dịch vụ ngoài (storage, đồng hồ): C++23 interface với constructor injection hoặc link-time DI.'
     avoid: []
+  - id: facade
+    term: facade
+    meaning: 'API C (header .h, hàm extern "C") bọc class C++23 của core module, cho code C23 gọi (vd. ink_gesture_c.cpp bọc ink::GestureMachine).'
+    avoid: [lớp vỏ, mặt tiền]
 
   # ---- Task và message (ink_system, ink_platform) ----
   - id: main_queue

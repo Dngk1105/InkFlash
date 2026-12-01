@@ -1,6 +1,6 @@
 /* Design: docs/design/input/input.md */
 #include "ink_keymap.h"
-#include "ink_gesture.h"
+#include "ink_gesture.hpp"
 
 #include <cstring>
 #include <span>
@@ -98,6 +98,6 @@ ink_keymap_error_t ink_keymap_reset(ink_keymap_table_t *table, const ink_keymap_
 }
 
 ink_gesture_wait_mask_t ink_keymap_wait_mask(const ink_keymap_table_t *scene, const ink_keymap_table_t *app, ink_gesture_button_t button) {
-    if (ink_gesture_index_of_button(button) < 0) { return INK_GESTURE_WAIT_NONE; }
+    if (!ink::gesture_index_of_button(button)) { return INK_GESTURE_WAIT_NONE; }
     return static_cast<ink_gesture_wait_mask_t>(table_wait_mask(scene, button) | table_wait_mask(app, button));
 }
