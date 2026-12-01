@@ -1,8 +1,9 @@
 /* Design: docs/design/ui.md */
 
-/* Host test for the Canvas facade behaviors; ink_ui_internal.hpp is private to ink_ui, so this test covers the
- * C API surface on C++23 callers. */
+/* Host test of ink::ui::Canvas: the C facade (NULL pointers, unbound frame, text edge cases) and the internal view
+ * called directly. Host tests of a block may include its private headers (test/host/CMakeLists.txt). */
 #include "ink_ui.h"
+#include "ink_ui_internal.hpp"
 #include "unity.h"
 
 #include <array>
@@ -114,10 +115,45 @@ static void test_text_measure_and_draw_edge_cases(void) {
     TEST_ASSERT_TRUE(cut_draw.width <= cut_rect.width);
 }
 
+/* ---- Internal view, called directly ---- */
+
+static void test_layout_keep_cuts_lines(void) {
+    ink::ui::TextLayout layout{};
+    layout.count = 3;
+    layout.keep(0);
+    TEST_ASSERT_EQUAL_UINT8(3, layout.count);
+    TEST_ASSERT_FALSE(layout.is_cut);
+
+    layout.keep(2);
+    TEST_ASSERT_EQUAL_UINT8(2, layout.count);
+    TEST_ASSERT_TRUE(layout.is_cut);
+}
+
+static void test_layout_size_of_empty_layout_is_zero(void) {
+    const ink::ui::TextLayout layout{};
+    const ink_ui_size_t       size = layout.size(16, 2);
+    TEST_ASSERT_EQUAL_INT16(0, size.width);
+    TEST_ASSERT_EQUAL_INT16(0, size.height);
+}
+
+static void test_view_measure_matches_c_api(void) {
+    const ink_ui_text_style_t style = {.font = &ink_ui_font_unifont_vi_16, .align = INK_UI_ALIGN_START, .max_lines = 0, .line_gap = 2};
+    const char               *text  = "first line\nsecond line";
+
+    const ink_ui_size_t from_view = ink::ui::Canvas(s_canvas).text_measure(text, 200, style);
+    const ink_ui_size_t from_c    = ink_ui_text_measure(&s_canvas, text, 200, &style);
+    TEST_ASSERT_EQUAL_INT16(from_c.width, from_view.width);
+    TEST_ASSERT_EQUAL_INT16(from_c.height, from_view.height);
+    TEST_ASSERT_TRUE(from_view.height > ink_ui_text_line_height(&s_canvas, &ink_ui_font_unifont_vi_16));
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_null_facade_arguments_safe);
     RUN_TEST(test_unbound_canvas_skips_writes);
     RUN_TEST(test_text_measure_and_draw_edge_cases);
+    RUN_TEST(test_layout_keep_cuts_lines);
+    RUN_TEST(test_layout_size_of_empty_layout_is_zero);
+    RUN_TEST(test_view_measure_matches_c_api);
     return UNITY_END();
 }

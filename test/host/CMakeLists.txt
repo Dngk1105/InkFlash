@@ -41,6 +41,8 @@ foreach(list_file ${INK_COMPONENT_LISTS})
         get_filename_component(test_name "${test_src}" NAME_WE)
         add_executable(${test_name} "${test_src}")
         target_link_libraries(${test_name} PRIVATE ${name} unity)
+        # Test của một khối được include header nội bộ của khối đó (vd. ink_ui_internal.hpp), không qua include/.
+        target_include_directories(${test_name} PRIVATE "${dir}")
         target_compile_options(${test_name} PRIVATE
             -Wall -Wextra -Werror -pedantic
             $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions;-fno-rtti>)
