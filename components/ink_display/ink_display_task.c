@@ -222,11 +222,33 @@ static void record_drive(ink_display_report_t *report, ink_display_rect_t window
     report->driver     = result->timing;
 }
 
+/* REVIEW(display): a failed power_off still sets power_on = false, while the driver keeps its own power_on; after a
+ * failed POF the two disagree. Pick one source of truth. */
 static void power_off(ink_display_report_t *report) {
     report->action        = INK_DISPLAY_ACTION_POWER_OFF;
     report->error         = display_device()->operations->power_off(display_device()->context);
     s_task_state.power_on = false;
     if (report->error != ESP_OK) { ESP_LOGE(TAG, "power_off: %s", esp_err_to_name(report->error)); }
+}
+
+/* One cleanup over new_plane, at draw time (cleanup fast) or while idle: build the old plane (new_plane with the cleaned
+ * pixels inverted), drive its window, then mark the cleanup done. An empty window drives nothing but still marks it done.
+ * Returns the error; on error the caller invalidates the policy (the next decide is cleanup strong) and sends the report,
+ * as for a failed draw. */
+static esp_err_t drive_cleanup(const uint8_t *new_plane, ink_display_cleanup_t cleanup, ink_display_report_t *report) {
+    ink_display_rect_t window;
+    if (ink_display_policy_cleanup_plane(&s_task_state.policy, new_plane, cleanup, s_task_state.old_plane, &window)
+        != INK_DISPLAY_POLICY_OK) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    if (window.width > 0 && window.height > 0) {
+        const drive_result_t result = drive(cleanup_setup(cleanup), new_plane, s_task_state.old_plane, window);
+        note_panel_driven();
+        record_drive(report, window, &result);
+        if (result.error != ESP_OK) { return result.error; }
+    }
+    if (ink_display_policy_cleanup_done(&s_task_state.policy, cleanup) != INK_DISPLAY_POLICY_OK) { ESP_LOGE(TAG, "cleanup done"); }
+    return ESP_OK;
 }
 
 /* Policy decides, then the driver draws; the report records the result. Returns false on a policy error (frame not drawn). */
@@ -244,31 +266,21 @@ static bool draw_frame(const frame_t *frame, ink_display_report_t *report) {
     report->cleanup = decision.cleanup;
     if (decision.action == INK_DISPLAY_ACTION_NONE) { return true; }
 
-    const uint8_t     *plane_old = shown;
-    ink_display_rect_t window    = decision.window;
-    const bool         selected  = decision.old_plane == INK_DISPLAY_POLICY_OLD_SELECTED;
-    if (selected) {
+    if (decision.old_plane == INK_DISPLAY_POLICY_OLD_SELECTED) {
         /* Cleanup fast: the new frame with the dirty pixels inverted. */
-        if (ink_display_policy_cleanup_plane(&s_task_state.policy, frame->buffer, decision.cleanup, s_task_state.old_plane, &window)
-            != INK_DISPLAY_POLICY_OK) {
-            report->error = ESP_ERR_INVALID_STATE; /* treated like a failed draw: the next decide is cleanup strong */
-            return true;
-        }
-        plane_old = s_task_state.old_plane;
-    } else if (decision.old_plane == INK_DISPLAY_POLICY_OLD_INVERTED || shown == nullptr) {
+        report->error = drive_cleanup(frame->buffer, decision.cleanup, report);
+        return true;
+    }
+    const uint8_t *plane_old = shown;
+    if (decision.old_plane == INK_DISPLAY_POLICY_OLD_INVERTED || shown == nullptr) {
         invert_into(frame->buffer, s_task_state.old_plane);
         plane_old = s_task_state.old_plane;
     }
     const setup_t        setup = decision.action == INK_DISPLAY_ACTION_DRAW ? draw_setup(decision.intent) : cleanup_setup(decision.cleanup);
-    const drive_result_t result = drive(setup, frame->buffer, plane_old, window);
+    const drive_result_t result = drive(setup, frame->buffer, plane_old, decision.window);
     note_panel_driven();
-    record_drive(report, window, &result);
+    record_drive(report, decision.window, &result);
     report->error = result.error;
-    if (selected
-        && report->error == ESP_OK
-        && ink_display_policy_cleanup_done(&s_task_state.policy, decision.cleanup) != INK_DISPLAY_POLICY_OK) {
-        ESP_LOGE(TAG, "cleanup done");
-    }
     return true;
 }
 
@@ -305,29 +317,17 @@ static void draw_latest(void) {
 
 /* ---- Idle cleanup stages and power off (display task) ---- */
 
-/* One cleanup: new plane = shown frame, old plane = shown frame with the cleaned pixels inverted. */
+/* One idle cleanup stage over the shown frame. A report is sent when the panel was driven or the cleanup failed. */
 static void run_cleanup(ink_display_cleanup_t cleanup) {
     const uint8_t *shown = display_shown_buffer();
     if (shown == nullptr) { return; }
     ink_display_report_t report = {.action = INK_DISPLAY_ACTION_CLEANUP, .cleanup = cleanup, .take_us = esp_timer_get_time()};
-    ink_display_rect_t   window;
-    if (ink_display_policy_cleanup_plane(&s_task_state.policy, shown, cleanup, s_task_state.old_plane, &window) != INK_DISPLAY_POLICY_OK) {
-        ESP_LOGE(TAG, "cleanup plane");
-        return;
-    }
-    if (window.width > 0 && window.height > 0) {
-        const drive_result_t result = drive(cleanup_setup(cleanup), shown, s_task_state.old_plane, window);
-        note_panel_driven();
-        record_drive(&report, window, &result);
-        report.error = result.error;
-    }
+    report.error                = drive_cleanup(shown, cleanup, &report);
     if (report.error != ESP_OK) {
         ESP_LOGE(TAG, "cleanup: %s", esp_err_to_name(report.error));
         ink_display_policy_invalidate(&s_task_state.policy);
-    } else if (ink_display_policy_cleanup_done(&s_task_state.policy, cleanup) != INK_DISPLAY_POLICY_OK) {
-        ESP_LOGE(TAG, "cleanup done");
     }
-    if (window.width > 0) { notify_report(&report); }
+    if (report.error != ESP_OK || report.window.width > 0) { notify_report(&report); }
 }
 
 static uint32_t power_off_wait_ms(uint32_t now) {

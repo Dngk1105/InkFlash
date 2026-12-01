@@ -291,6 +291,9 @@ bắt đầu lại. Idle càng lâu thì cleanup càng mạnh, vì người dùn
   ít khi trùng.
 - Cleanup edge center xong mà chưa kịp cleanup edge neighbor thì edge flag giữ nguyên; idle period sau chạy lại cả hai.
 - Flag `DEFER_CLEANUP` của frame gần nhất chặn cả ba stage.
+- Cleanup lỗi (driver báo lỗi, hoặc policy không dựng được old plane) xử lý như lần vẽ lỗi: display gửi report có
+  lỗi, và lần decide sau là cleanup strong. Cleanup fast lúc vẽ frame và cleanup stage lúc idle đi chung một đường
+  (`drive_cleanup` trong `ink_display_task.c`). Window rỗng thì không gọi driver, nhưng stage vẫn tính là đã chạy.
 
 **Tắt analog power.** Driver không tự tắt analog power sau DRF. Sau `power_off_ms` không có DRF, display gọi
 `power_off`; lần vẽ sau driver tự bật lại (khoảng 75 ms). Trong active period analog power giữ bật, nên mỗi lần lật
