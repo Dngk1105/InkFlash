@@ -42,10 +42,10 @@ Content              s_drawn{}; /* content drawn last */
 ink_platform_timer_t s_bar_timer;
 
 const char *gesture_command_label(const BarLabels &labels, const ink_gesture_t &gesture) noexcept {
-    if (labels.command_label == nullptr) { return ""; }
-    ink_keymap_command_t command{};
-    if (!ink_keymap_lookup(labels.scene_table, labels.app_table, &gesture, &command)) { return ""; }
-    return labels.command_label(command);
+    if (labels.command_label == nullptr || labels.app_table == nullptr) { return ""; }
+    const std::optional<ink_keymap_command_t> command = ink::keymap_lookup(labels.scene_table, *labels.app_table, gesture);
+    if (!command) { return ""; }
+    return labels.command_label(*command);
 }
 
 const char *press_label(const BarLabels &labels, ink_gesture_button_t button) noexcept {

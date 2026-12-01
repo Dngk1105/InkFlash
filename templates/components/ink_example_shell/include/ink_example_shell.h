@@ -10,6 +10,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 typedef struct {
     uint32_t value;
 } ink_example_shell_message_t;
@@ -40,3 +44,7 @@ esp_err_t ink_example_shell_post(const ink_example_shell_message_t *message);
  * @retval false queue full or not started.
  */
 bool ink_example_shell_post_from_isr(const ink_example_shell_message_t *message);
+
+#ifdef __cplusplus
+}
+#endif

@@ -4,7 +4,7 @@
 #include "esp_log.h"
 #include "ink_display.h"
 #include "ink_input.h"
-#include "ink_keymap.h"
+#include "ink_keymap.hpp"
 #include "ink_scene.hpp"
 #include "ink_session.hpp"
 
@@ -63,7 +63,7 @@ void refresh_wait_masks() {
     if (!top) { return; }
     constexpr std::array<ink_gesture_button_t, INK_GESTURE_BUTTON_COUNT> buttons = {INK_GESTURE_BUTTON_A, INK_GESTURE_BUTTON_B};
     for (const ink_gesture_button_t button : buttons) {
-        const ink_gesture_wait_mask_t mask = ink_keymap_wait_mask(top->scene.keymap, s_app->app_table, button);
+        const ink_gesture_wait_mask_t mask = ink::keymap_wait_mask(top->scene.keymap, *s_app->app_table, button);
         ESP_ERROR_CHECK_WITHOUT_ABORT(ink_input_set_wait_mask(button, mask));
     }
 }
@@ -94,7 +94,7 @@ bool app_is_valid(const ink_system_app_t *app) {
     if (app->scenes == nullptr || app->scene_count == 0) { return false; }
     for (const ink_system_scene_t &scene : std::span{app->scenes, app->scene_count}) {
         if (scene.enter == nullptr || scene.command == nullptr || scene.draw == nullptr) { return false; }
-        if (ink_keymap_validate(scene.keymap, app->app_table) != INK_KEYMAP_OK) { return false; }
+        if (!ink::keymap_validate(scene.keymap, *app->app_table)) { return false; }
     }
     return true;
 }
@@ -194,10 +194,10 @@ void handle_gesture(const ink_gesture_t &gesture) {
     }
     const auto top = get_top_scene();
     if (!top) { return; }
-    ink_keymap_command_t command;
-    if (!ink_keymap_lookup(top->scene.keymap, s_app->app_table, &gesture, &command)) { return; }
-    if (top->scene.command(top->state, command)) { return; }
-    if (command == INK_KEYMAP_COMMAND_BACK) { go_back(); }
+    const std::optional<ink_keymap_command_t> command = ink::keymap_lookup(top->scene.keymap, *s_app->app_table, gesture);
+    if (!command) { return; }
+    if (top->scene.command(top->state, *command)) { return; }
+    if (*command == INK_KEYMAP_COMMAND_BACK) { go_back(); }
 }
 
 void handle_gestures(const ink_gesture_output_t &gestures) {
