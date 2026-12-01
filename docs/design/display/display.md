@@ -176,7 +176,7 @@ trên vùng dither".
 Drive border bật ở cleanup strong và `PAGE`. Đo trên BB0: không drive border thì border xám dần, kể cả trong partial
 mode. `TEXT`, `UI`, cleanup fast và các cleanup stage để border nổi.
 
-Cleanup strong và cleanup fast đọc lại nhiệt độ trước khi vẽ; bảng `READS_TEMPERATURE` trong `ink_display.c` giữ
+Cleanup strong và cleanup fast đọc lại nhiệt độ trước khi vẽ; bảng `READS_TEMPERATURE` trong `ink_display_task.c` giữ
 điều này theo loại cleanup.
 
 Old plane của mọi cleanup cả panel là frame mới đảo bit, không bao giờ là shown frame. Khi đó mọi pixel được coi là

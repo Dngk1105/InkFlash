@@ -104,7 +104,7 @@ terms:
   # ---- Task ----
   - id: display_task
     term: display task
-    meaning: 'FreeRTOS task duy nhất gọi driver màn (ink_display.c).'
+    meaning: 'FreeRTOS task duy nhất gọi driver màn (ink_display_task.c).'
     avoid: [task màn]
   - id: main_task
     term: main task
