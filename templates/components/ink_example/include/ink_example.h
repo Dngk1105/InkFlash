@@ -9,6 +9,10 @@
  */
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /* ---- Errors ---- */
 
 /** Errors of this block. List only errors the block really returns. */
@@ -65,3 +69,7 @@ typedef struct {
  */
 [[nodiscard]] ink_example_error_t ink_example_handle(ink_example_state_t *state, const ink_example_event_t *event,
                                                      ink_example_action_t *out_action);
+
+#ifdef __cplusplus
+}
+#endif

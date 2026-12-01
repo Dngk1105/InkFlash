@@ -14,7 +14,7 @@
 #include "ink_display.h"
 #include "ink_display_types.h"
 #include "ink_gesture_types.h"
-#include "ink_keymap.h"
+#include "ink_keymap.hpp"
 #include "ink_platform.h"
 #include "ink_scene.hpp"
 #include "ink_session.hpp"

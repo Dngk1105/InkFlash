@@ -7,7 +7,7 @@
  * An app uses only this header, display, ui and study; it never touches the scene stack or the queue directly.
  */
 #include "esp_err.h"
-#include "ink_keymap.h"
+#include "ink_keymap_types.h"
 #include "ink_ui.h"
 #include <stdbool.h>
 #include <stddef.h>

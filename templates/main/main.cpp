@@ -7,11 +7,11 @@
 #include "ink_example.h"
 #include "ink_app_example.h"
 #include "ink_example_shell.h"
-#include "ink_keymap.h"
+#include "ink_keymap.hpp"
 
 static const char *TAG = "templates";
 
-void app_main(void) {
+extern "C" void app_main() {
     ink_example_state_t state;
     if (ink_example_init(&state, 2) != INK_EXAMPLE_OK) {
         ESP_LOGE(TAG, "core init failed");
@@ -27,7 +27,7 @@ void app_main(void) {
     }
     ESP_LOGI(TAG, "core action %d", action);
 
-    if (ink_keymap_validate(nullptr, ink_app_example.app_table) != INK_KEYMAP_OK) {
+    if (!ink::keymap_validate(nullptr, *ink_app_example.app_table)) {
         ESP_LOGE(TAG, "app table of %s is invalid", ink_app_example.name);
         return;
     }
