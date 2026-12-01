@@ -4,14 +4,13 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "ink_display_internal.h"
+#include "ink_display_profile.h"
 #include "ink_frame_slots.h"
 #include "ink_platform.h"
 
 static const char *TAG = "ink_display";
 
-#define DEFAULT_CELSIUS     25    /* sensor not read yet */
-#define MIN_TRUSTED_CELSIUS (-10) /* readings outside this range are treated as sensor errors */
-#define MAX_TRUSTED_CELSIUS 60
+#define DEFAULT_CELSIUS 25 /* sensor not read yet */
 
 /* Display task only (ink_display_start() fills it before creating the task). */
 static struct {
@@ -25,29 +24,6 @@ static struct {
 } s_task_state = {.celsius = DEFAULT_CELSIUS};
 
 /* ---- Profile from preset and temperature (display task) ---- */
-
-static bool band_profile(const ink_display_band_t *bands, uint8_t count, int8_t celsius, uint16_t *out_id) {
-    if (count == 0) { return false; }
-    for (uint8_t i = 0; i < count; i++) {
-        if (celsius <= bands[i].max_celsius) {
-            *out_id = bands[i].profile_id;
-            return true;
-        }
-    }
-    *out_id = bands[count - 1].profile_id; /* above the last band: use the last band */
-    return true;
-}
-
-static bool index_of(uint16_t id, size_t *out_index) {
-    const ink_hal_display_capabilities_t *capabilities = &display_device()->capabilities;
-    for (size_t i = 0; i < capabilities->profile_count; i++) {
-        if (capabilities->profiles[i].id == id) {
-            *out_index = i;
-            return true;
-        }
-    }
-    return false;
-}
 
 /* What one draw needs: the preset in options, the driver default behind it, and whether to read the temperature. */
 typedef struct {
@@ -84,14 +60,16 @@ typedef struct {
 
 /* Profile index and id for the preset at the current temperature; unknown profile id -> driver default. */
 static profile_pick_t profile_for(const setup_t *setup) {
-    const ink_display_preset_t *preset = setup->preset;
-    profile_pick_t              pick   = {};
-    if (band_profile(preset->bands, preset->band_count, s_task_state.celsius, &pick.id) && index_of(pick.id, &pick.index)) { return pick; }
+    const ink_hal_display_capabilities_t *capabilities = &display_device()->capabilities;
+    const ink_display_preset_t           *preset       = setup->preset;
+    ink_display_profile_pick_t pick = ink_display_profile_pick(capabilities->profiles, capabilities->profile_count, preset->bands,
+                                                               preset->band_count, s_task_state.celsius);
+    if (pick.found) { return (profile_pick_t){.index = pick.index, .id = pick.id}; }
     const ink_hal_display_preset_default_t *fallback = setup->fallback;
-    if (band_profile(fallback->bands, fallback->band_count, s_task_state.celsius, &pick.id) && index_of(pick.id, &pick.index)) {
-        return pick;
-    }
-    return (profile_pick_t){.index = 0, .id = display_device()->capabilities.profiles[0].id};
+    pick = ink_display_profile_pick(capabilities->profiles, capabilities->profile_count, fallback->bands, fallback->band_count,
+                                    s_task_state.celsius);
+    if (pick.found) { return (profile_pick_t){.index = pick.index, .id = pick.id}; }
+    return (profile_pick_t){.index = 0, .id = capabilities->profiles[0].id};
 }
 
 typedef struct {
@@ -101,19 +79,18 @@ typedef struct {
 
 /* Profile index of the push pass at the current temperature; found = false: no push pass (no band, or no known profile). */
 static push_pick_t push_profile(void) {
-    uint16_t                    id     = 0;
-    push_pick_t                 pick   = {};
-    const ink_display_preset_t *preset = &s_task_state.options.strong_push;
-    if (band_profile(preset->bands, preset->band_count, s_task_state.celsius, &id) && index_of(id, &pick.index)) {
-        pick.found = true;
-        return pick;
-    }
-    if (preset->band_count == 0) { return pick; }
+    const ink_hal_display_capabilities_t *capabilities = &display_device()->capabilities;
+    const ink_display_preset_t           *preset       = &s_task_state.options.strong_push;
+    ink_display_profile_pick_t pick = ink_display_profile_pick(capabilities->profiles, capabilities->profile_count, preset->bands,
+                                                               preset->band_count, s_task_state.celsius);
+    if (pick.found) { return (push_pick_t){.found = true, .index = pick.index}; }
+    if (preset->band_count == 0) { return (push_pick_t){}; }
     /* unknown profile id -> driver default; never the first profile: an OTP waveform would shake every pixel */
-    const ink_hal_display_preset_default_t *fallback = display_device()->capabilities.strong_push_default;
-    pick.found =
-        fallback != nullptr && band_profile(fallback->bands, fallback->band_count, s_task_state.celsius, &id) && index_of(id, &pick.index);
-    return pick;
+    const ink_hal_display_preset_default_t *fallback = capabilities->strong_push_default;
+    if (fallback == nullptr) { return (push_pick_t){}; }
+    pick = ink_display_profile_pick(capabilities->profiles, capabilities->profile_count, fallback->bands, fallback->band_count,
+                                    s_task_state.celsius);
+    return (push_pick_t){.found = pick.found, .index = pick.index};
 }
 
 typedef struct {
@@ -131,7 +108,7 @@ static temperature_t read_temperature(void) {
 static void use_temperature(temperature_t temperature) {
     if (!temperature.valid) { return; }
     /* a value outside the panel operating range is a bad reading; not used to pick a profile */
-    if (temperature.celsius < MIN_TRUSTED_CELSIUS || temperature.celsius > MAX_TRUSTED_CELSIUS) {
+    if (!ink_display_profile_celsius_trusted(temperature.celsius)) {
         ESP_LOGW(TAG, "temperature %d °C out of trusted range, keeping %d °C", temperature.celsius, s_task_state.celsius);
         return;
     }
@@ -333,12 +310,6 @@ static void run_cleanup(ink_display_cleanup_t cleanup) {
     if (report.error != ESP_OK || report.window.width > 0) { notify_report(&report); }
 }
 
-static uint32_t power_off_wait_ms(uint32_t now) {
-    if (!s_task_state.power_on || s_task_state.options.power_off_ms == 0) { return INK_DISPLAY_POLICY_WAIT_FOREVER; }
-    const uint32_t idle_ms = now - s_task_state.last_drive_ms;
-    return idle_ms >= s_task_state.options.power_off_ms ? 0 : s_task_state.options.power_off_ms - idle_ms;
-}
-
 /* Run one due stage (cleanup or power off); returns ms until the next stage. */
 static uint32_t run_idle(void) {
     const uint32_t            now = ink_platform_now_ms();
@@ -348,7 +319,8 @@ static uint32_t run_idle(void) {
         run_cleanup(idle.cleanup);
         return 0;
     }
-    const uint32_t power_wait = power_off_wait_ms(now);
+    const uint32_t power_wait =
+        ink_display_policy_power_off_wait_ms(s_task_state.power_on, s_task_state.options.power_off_ms, s_task_state.last_drive_ms, now);
     if (power_wait == 0) {
         ink_display_report_t report = {.take_us = esp_timer_get_time()};
         power_off(&report);

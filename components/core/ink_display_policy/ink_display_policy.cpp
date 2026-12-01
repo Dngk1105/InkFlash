@@ -702,3 +702,9 @@ ink_display_policy_error_t ink_display_policy_cleanup_done(ink_display_policy_st
     }
     return INK_DISPLAY_POLICY_OK;
 }
+
+uint32_t ink_display_policy_power_off_wait_ms(bool power_on, uint32_t power_off_ms, uint32_t last_drive_ms, uint32_t now_ms) {
+    if (!power_on || power_off_ms == 0) { return INK_DISPLAY_POLICY_WAIT_FOREVER; }
+    const uint32_t idle_ms = now_ms - last_drive_ms;
+    return idle_ms >= power_off_ms ? 0 : power_off_ms - idle_ms;
+}

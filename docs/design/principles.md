@@ -16,7 +16,7 @@ queue, driver là shell module mỏng bọc bên ngoài.
 | `gesture` | Edge của nút, IMU → gesture | `input`: interrupt GPIO, timer |
 | `keymap` | Gesture → command theo keymap table | `system`: giữ và lưu keymap table |
 | `study` | Hàng thẻ đến hạn, chấm điểm | Port nối storage và đồng hồ |
-| `display_policy`, `frame_slots` | So frame, debt và edge flag của từng pixel, chọn decision, cleanup stage; owner của frame | `display`: display task, gọi driver, timer cleanup |
+| `display_policy`, `display_profile`, `frame_slots` | So frame, debt và edge flag của từng pixel, chọn decision, cleanup stage, thời điểm tắt analog power; chọn profile theo band và nhiệt độ; owner của frame | `display`: display task, gọi driver, timer cleanup |
 
 ## 2. State thuộc module nào thì chỉ module đó sửa
 

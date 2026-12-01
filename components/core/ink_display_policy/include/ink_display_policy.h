@@ -9,6 +9,7 @@
  * caller provides pixel_state memory: width × height bytes.
  */
 #include "ink_display_types.h"
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -148,6 +149,17 @@ typedef struct {
  */
 [[nodiscard]] ink_display_policy_error_t ink_display_policy_idle(const ink_display_policy_state_t *state, uint32_t now_ms,
                                                                  ink_display_policy_idle_t *out_idle);
+
+/**
+ * @brief Ms until the analog power should go off: `power_off_ms` after the last drive.
+ * @par Called from
+ * Display task, while idle.
+ * @param power_on Drawn since the last analog power off.
+ * @param power_off_ms Idle time before power off; 0 = never.
+ * @param last_drive_ms Time of the latest drive.
+ * @return INK_DISPLAY_POLICY_WAIT_FOREVER when power is off or power_off_ms is 0; 0 when due. Wrap-safe for now_ms - last_drive_ms.
+ */
+uint32_t ink_display_policy_power_off_wait_ms(bool power_on, uint32_t power_off_ms, uint32_t last_drive_ms, uint32_t now_ms);
 
 /**
  * @brief Build the old plane for an idle cleanup (EDGE_CENTER, EDGE_NEIGHBOR, LIGHT, STRONG) or for cleanup fast:

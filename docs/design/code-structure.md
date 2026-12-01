@@ -15,7 +15,7 @@ cmake/ink.cmake        hàm CMake chung: ink_core_component, cờ build
 main/                  app_main: chỉ lắp các khối với nhau, không có logic
 components/
   core/                thuần logic C++23 (không exception/RTTI/heap), không include gì của ESP-IDF; module có C gọi giữ thêm header API C
-    ink_session/ ink_gesture/ ink_keymap/ ink_scene/ ink_bar/ ink_study/ ink_fsrs/ ink_record/ ink_ui/ ink_display_policy/ ink_frame_slots/
+    ink_session/ ink_gesture/ ink_keymap/ ink_scene/ ink_bar/ ink_study/ ink_fsrs/ ink_record/ ink_ui/ ink_display_policy/ ink_display_profile/ ink_frame_slots/
   ink_system/          C++23 (đích)
   ink_display/ ink_input/ ink_storage/ ink_platform/   C23 (trừ storage có thể dùng C++23)
   ink_u8g2/            component bọc thư viện U8g2 (C23)
@@ -110,6 +110,7 @@ Code trong `core/` viết C++23. Core module có code C gọi thì giữ thêm h
 | `bar`, `scene`, `session` | Class trong namespace `ink`, header `.hpp` | `ink_system` (C++23) |
 | `gesture` | Class `ink::GestureMachine` (`.hpp`), facade C (`.h`) | `.hpp`: `keymap`; `.h`: `ink_input.c` |
 | `frame_slots`, `display_policy` | C, `.h` | `ink_display.c` (frame_slots), `ink_display_task.c`, `ink_display_options.c` (display_policy) |
+| `display_profile` | C, `.h` | `ink_display_task.c` |
 | `keymap` | Hàm trong namespace `ink`, header `.hpp`; kiểu trong header C `ink_keymap_types.h` | `ink_system` (C++23); kiểu: `ink_system_app.h` |
 | `ui` | C, `.h` | View sinh từ Figma (`*.gen.c`) |
 
