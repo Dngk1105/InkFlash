@@ -25,21 +25,8 @@ constexpr u8g2_uint_t to_px(int32_t value) {
 
 /* ---- Internal helpers ---- */
 
-/* REVIEW(ui): becomes Canvas::screen()/ready()/apply_solid_paint() when the bodies move. */
-/* Drawing backend stored in canvas.priv.screen. */
-ink_u8g2_screen_t &ui_screen(ink_ui_canvas_t &canvas);
-
-/* REVIEW(ui): see ui_screen(). */
-/* True when draw calls may write pixels: canvas is not NULL and a frame is bound. */
-bool ui_ready(const ink_ui_canvas_t *canvas);
-
 /* Brightness of an RGB color using standard coefficients: 0 (black) to 255 (white). */
 uint8_t ui_brightness(ink_ui_color_t color);
-
-/* REVIEW(ui): see ui_screen(). */
-/* Select the U8g2 draw color for strokes, lines, text and bitmaps: XOR mode -> 2 (invert); brightness below 50 % ->
- * 0 (black, clears the bit); otherwise 1 (white). */
-void ui_apply_solid_paint(ink_ui_canvas_t &canvas, ink_ui_paint_t paint);
 
 /* ---- Text layout ---- */
 
