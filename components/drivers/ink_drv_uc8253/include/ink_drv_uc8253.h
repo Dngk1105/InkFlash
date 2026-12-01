@@ -34,7 +34,7 @@ typedef struct {
 typedef struct {
     uint16_t    id;
     const char *name;
-    uint8_t     source;   /**< 0–8 = TR0–TR8, INK_HAL_DISPLAY_SOURCE_CUSTOM */
+    uint8_t     source;   /**< 0–8 = TR0–TR8, INK_DISPLAY_PROFILE_SOURCE_CUSTOM */
     uint8_t     scans;    /**< DRFs per draw, 1-4 */
     uint8_t     pll;      /**< command 0x30 byte */
     uint8_t     power[4]; /**< VG, VSH, VSL, VDHR: bytes 2-5 of command 0x01 */
@@ -55,7 +55,7 @@ typedef struct {
     bool ram_swapped;    /**< odd DRF count since reset: 0x10 is the NEW area */
     bool needs_reset;    /**< previous draw failed midway: RAM swap state unknown */
 
-    ink_hal_display_profile_info_t profile_info[INK_DRV_UC8253_MAX_PROFILES];
+    ink_display_profile_info_t profile_info[INK_DRV_UC8253_MAX_PROFILES];
 
     spi_device_handle_t spi;
     SemaphoreHandle_t   busy_ready; /**< given by the ISR when BUSY goes high */

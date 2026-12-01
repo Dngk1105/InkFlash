@@ -63,8 +63,8 @@ static const ink_drv_uc8253_profile_t *profile_at(size_t index) {
     return index < INK_DRV_UC8253_PROFILE_COUNT ? &ink_drv_uc8253_profiles[index] : nullptr;
 }
 
-static ink_hal_display_profile_info_t profile_info(const ink_drv_uc8253_profile_t *profile) {
-    return (ink_hal_display_profile_info_t){
+static ink_display_profile_info_t profile_info(const ink_drv_uc8253_profile_t *profile) {
+    return (ink_display_profile_info_t){
         .id      = profile->id,
         .name    = profile->name,
         .source  = profile->source,

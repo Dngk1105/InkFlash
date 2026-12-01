@@ -294,7 +294,7 @@ def hex_list(values):
 
 def c_profile(profile):
     tables = ",\n".join(f"            {{{hex_list(table)}}}" for table in profile["tables"])
-    source = "INK_HAL_DISPLAY_SOURCE_CUSTOM" if profile["source"] == SOURCE_CUSTOM else str(profile["source"])
+    source = "INK_DISPLAY_PROFILE_SOURCE_CUSTOM" if profile["source"] == SOURCE_CUSTOM else str(profile["source"])
     return (
         "    {\n"
         f"        .id     = {profile['id']},\n"
@@ -328,7 +328,7 @@ def c_source(profiles, presets):
     lines.append("};\n\n")
     for preset in presets:
         bands = ", ".join(f"{{.max_celsius = {celsius}, .profile_id = {profile_id}}}" for celsius, profile_id in preset["bands"])
-        lines.append(f"static const ink_hal_display_band_t s_{preset['name']}_bands[] = {{{bands}}};\n")
+        lines.append(f"static const ink_display_band_t s_{preset['name']}_bands[] = {{{bands}}};\n")
     lines.append("\n")
     by_name = {preset["name"]: preset for preset in presets}
     for array, count in PRESET_ARRAYS.items():

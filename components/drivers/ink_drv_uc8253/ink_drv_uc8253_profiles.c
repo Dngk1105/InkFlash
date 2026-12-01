@@ -268,7 +268,7 @@ const ink_drv_uc8253_profile_t ink_drv_uc8253_profiles[INK_DRV_UC8253_PROFILE_CO
     {
      .id     = 13,
      .name   = "lut10f50",
-     .source = INK_HAL_DISPLAY_SOURCE_CUSTOM,
+     .source = INK_DISPLAY_PROFILE_SOURCE_CUSTOM,
      .scans  = 1,
      .pll    = 0x09,
      .power  = {0x10, 0x3F, 0x3F, 0x14},
@@ -297,7 +297,7 @@ const ink_drv_uc8253_profile_t ink_drv_uc8253_profiles[INK_DRV_UC8253_PROFILE_CO
     {
      .id     = 21,
      .name   = "clean_edge",
-     .source = INK_HAL_DISPLAY_SOURCE_CUSTOM,
+     .source = INK_DISPLAY_PROFILE_SOURCE_CUSTOM,
      .scans  = 1,
      .pll    = 0x1F,
      .power  = {0x10, 0x3F, 0x3F, 0x14},
@@ -326,7 +326,7 @@ const ink_drv_uc8253_profile_t ink_drv_uc8253_profiles[INK_DRV_UC8253_PROFILE_CO
     {
      .id     = 22,
      .name   = "clean_light",
-     .source = INK_HAL_DISPLAY_SOURCE_CUSTOM,
+     .source = INK_DISPLAY_PROFILE_SOURCE_CUSTOM,
      .scans  = 1,
      .pll    = 0x1F,
      .power  = {0x10, 0x3F, 0x3F, 0x14},
@@ -355,7 +355,7 @@ const ink_drv_uc8253_profile_t ink_drv_uc8253_profiles[INK_DRV_UC8253_PROFILE_CO
     {
      .id     = 24,
      .name   = "clean_full100",
-     .source = INK_HAL_DISPLAY_SOURCE_CUSTOM,
+     .source = INK_DISPLAY_PROFILE_SOURCE_CUSTOM,
      .scans  = 1,
      .pll    = 0x13,
      .power  = {0x10, 0x3F, 0x3F, 0x14},
@@ -384,7 +384,7 @@ const ink_drv_uc8253_profile_t ink_drv_uc8253_profiles[INK_DRV_UC8253_PROFILE_CO
     {
      .id     = 29,
      .name   = "clean_full50",
-     .source = INK_HAL_DISPLAY_SOURCE_CUSTOM,
+     .source = INK_DISPLAY_PROFILE_SOURCE_CUSTOM,
      .scans  = 1,
      .pll    = 0x09,
      .power  = {0x10, 0x3F, 0x3F, 0x14},
@@ -413,7 +413,7 @@ const ink_drv_uc8253_profile_t ink_drv_uc8253_profiles[INK_DRV_UC8253_PROFILE_CO
     {
      .id     = 42,
      .name   = "push_k10",
-     .source = INK_HAL_DISPLAY_SOURCE_CUSTOM,
+     .source = INK_DISPLAY_PROFILE_SOURCE_CUSTOM,
      .scans  = 1,
      .pll    = 0x09,
      .power  = {0x10, 0x3F, 0x3F, 0x14},
@@ -441,16 +441,16 @@ const ink_drv_uc8253_profile_t ink_drv_uc8253_profiles[INK_DRV_UC8253_PROFILE_CO
             }, },
 };
 
-static const ink_hal_display_band_t s_text_bands[] = {
+static const ink_display_band_t s_text_bands[] = {
     {.max_celsius = 127, .profile_id = 9}
 };
-static const ink_hal_display_band_t s_ui_bands[] = {
+static const ink_display_band_t s_ui_bands[] = {
     {.max_celsius = 127, .profile_id = 13}
 };
-static const ink_hal_display_band_t s_page_bands[] = {
+static const ink_display_band_t s_page_bands[] = {
     {.max_celsius = 127, .profile_id = 9}
 };
-static const ink_hal_display_band_t s_cleanup_strong_bands[] = {
+static const ink_display_band_t s_cleanup_strong_bands[] = {
     {.max_celsius = 5,   .profile_id = 1},
     {.max_celsius = 10,  .profile_id = 2},
     {.max_celsius = 15,  .profile_id = 3},
@@ -461,19 +461,19 @@ static const ink_hal_display_band_t s_cleanup_strong_bands[] = {
     {.max_celsius = 100, .profile_id = 8},
     {.max_celsius = 127, .profile_id = 9}
 };
-static const ink_hal_display_band_t s_cleanup_fast_bands[] = {
+static const ink_display_band_t s_cleanup_fast_bands[] = {
     {.max_celsius = 127, .profile_id = 29}
 };
-static const ink_hal_display_band_t s_cleanup_edge_center_bands[] = {
+static const ink_display_band_t s_cleanup_edge_center_bands[] = {
     {.max_celsius = 127, .profile_id = 24}
 };
-static const ink_hal_display_band_t s_cleanup_edge_neighbor_bands[] = {
+static const ink_display_band_t s_cleanup_edge_neighbor_bands[] = {
     {.max_celsius = 127, .profile_id = 21}
 };
-static const ink_hal_display_band_t s_cleanup_light_bands[] = {
+static const ink_display_band_t s_cleanup_light_bands[] = {
     {.max_celsius = 127, .profile_id = 22}
 };
-static const ink_hal_display_band_t s_strong_push_bands[] = {
+static const ink_display_band_t s_strong_push_bands[] = {
     {.max_celsius = 127, .profile_id = 42}
 };
 

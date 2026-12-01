@@ -26,7 +26,7 @@ static struct {
 
 /* ---- Profile from preset and temperature (display task) ---- */
 
-static bool band_profile(const ink_hal_display_band_t *bands, uint8_t count, int8_t celsius, uint16_t *out_id) {
+static bool band_profile(const ink_display_band_t *bands, uint8_t count, int8_t celsius, uint16_t *out_id) {
     if (count == 0) { return false; }
     for (uint8_t i = 0; i < count; i++) {
         if (celsius <= bands[i].max_celsius) {

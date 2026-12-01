@@ -23,7 +23,7 @@
 
 static ink_display_preset_t default_preset(const ink_hal_display_preset_default_t *preset_default) {
     ink_display_preset_t preset = {.config = preset_default->config};
-    preset.band_count = preset_default->band_count < INK_HAL_DISPLAY_MAX_BANDS ? preset_default->band_count : INK_HAL_DISPLAY_MAX_BANDS;
+    preset.band_count           = preset_default->band_count < INK_DISPLAY_MAX_BANDS ? preset_default->band_count : INK_DISPLAY_MAX_BANDS;
     memcpy(preset.bands, preset_default->bands, preset.band_count * sizeof(preset.bands[0]));
     return preset;
 }
@@ -88,7 +88,7 @@ ink_display_policy_config_t display_policy_config(const ink_hal_display_capabili
 }
 
 static bool bands_valid(const ink_display_preset_t *preset) {
-    return preset->band_count > 0 && preset->band_count <= INK_HAL_DISPLAY_MAX_BANDS;
+    return preset->band_count > 0 && preset->band_count <= INK_DISPLAY_MAX_BANDS;
 }
 
 /* One pixel of pixel_state for the scratch policy state of display_options_valid(). Only the main task calls display_options_valid()
@@ -103,7 +103,7 @@ bool display_options_valid(const ink_display_options_t *options, const ink_hal_d
     for (int cleanup = INK_DISPLAY_CLEANUP_STRONG; cleanup < INK_DISPLAY_CLEANUP_COUNT; cleanup++) {
         if (!bands_valid(&options->cleanup_presets[cleanup])) { return false; }
     }
-    if (options->strong_push.band_count > INK_HAL_DISPLAY_MAX_BANDS) { return false; } /* 0 = no push pass */
+    if (options->strong_push.band_count > INK_DISPLAY_MAX_BANDS) { return false; } /* 0 = no push pass */
     ink_display_policy_state_t        probe;
     const ink_display_policy_config_t config = display_policy_config(capabilities, options);
     ink_display_policy_config_t       one    = config;

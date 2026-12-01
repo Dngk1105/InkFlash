@@ -48,6 +48,9 @@ modules:
   - id: display
     prefix: ink_display
     meaning: 'owner duy nhất của panel; chạy display task.'
+  - id: display_profile
+    prefix: ink_display_profile
+    meaning: 'chọn profile theo band của preset và nhiệt độ; kiểm nhiệt độ đọc được có tin được không.'
   - id: hal_display
     prefix: ink_hal_display
     meaning: 'interface giữa display và driver màn.'
@@ -236,7 +239,7 @@ terms:
     term: profile
     meaning: 'bộ waveform và thông số nguồn nạp vào controller cho 1 lần vẽ.'
     avoid: []
-    symbols: [ink_hal_display_profile_info_t, INK_HAL_DISPLAY_SOURCE_CUSTOM]
+    symbols: [ink_display_profile_info_t, INK_DISPLAY_PROFILE_SOURCE_CUSTOM]
   - id: waveform
     term: waveform
     meaning: '5 bảng LUT (LUTC, LUTWW, LUTKW, LUTWK, LUTKK) điều khiển điện áp từng pixel.'
@@ -249,7 +252,7 @@ terms:
     term: band
     meaning: 'dải nhiệt độ; nhiệt độ ≤ max_celsius thì dùng profile_id.'
     avoid: [dải nhiệt độ, dải]
-    symbols: [ink_hal_display_band_t, INK_HAL_DISPLAY_MAX_BANDS]
+    symbols: [ink_display_band_t, INK_DISPLAY_MAX_BANDS]
   - id: analog_power
     term: analog power
     meaning: 'nguồn cao áp của controller, bật bằng PON, tắt bằng POF.'

@@ -22,7 +22,7 @@ extern "C" {
 
 /** Preset of one draw: profile per temperature band and draw config. */
 typedef struct {
-    ink_hal_display_band_t        bands[INK_HAL_DISPLAY_MAX_BANDS]; /**< checked in order; unknown profile id -> driver default */
+    ink_display_band_t            bands[INK_DISPLAY_MAX_BANDS]; /**< checked in order; unknown profile id -> driver default */
     uint8_t                       band_count;
     ink_hal_display_draw_config_t config;
 } ink_display_preset_t;

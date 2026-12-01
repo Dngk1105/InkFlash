@@ -62,3 +62,22 @@ typedef struct {
     uint16_t width;
     uint16_t height;
 } ink_display_rect_t;
+
+/* ---- Profiles and bands (display, display_profile, the display HAL and drivers) ---- */
+
+#define INK_DISPLAY_PROFILE_SOURCE_CUSTOM 0xFF /**< custom profile; 0-8 = bands TR0-TR8 copied from OTP */
+#define INK_DISPLAY_MAX_BANDS             9
+
+/** One waveform profile the driver offers. */
+typedef struct {
+    uint16_t    id; /**< stable across builds; options store the id */
+    const char *name;
+    uint8_t     source;  /**< 0–8 = TR0–TR8, INK_DISPLAY_PROFILE_SOURCE_CUSTOM */
+    uint32_t    draw_ms; /**< one draw (all scans), computed by tools/profile_gen.py */
+} ink_display_profile_info_t;
+
+/** One band: temperature <= max_celsius -> use profile_id. */
+typedef struct {
+    int8_t   max_celsius;
+    uint16_t profile_id;
+} ink_display_band_t;

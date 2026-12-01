@@ -11,9 +11,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define INK_HAL_DISPLAY_SOURCE_CUSTOM 0xFF /**< custom profile; 0-8 = bands TR0-TR8 copied from OTP */
-#define INK_HAL_DISPLAY_MAX_BANDS     9
-
 /** Per-draw config, kept apart from the profile so one waveform serves several presets. */
 typedef struct {
     bool partial_mode;        /**< partial mode (PTL) on window; false = whole panel, window ignored */
@@ -28,22 +25,9 @@ typedef struct {
     uint32_t post_scan_us; /**< work after the scan */
 } ink_hal_display_timing_t;
 
-typedef struct {
-    uint16_t    id; /**< stable across builds; options store the id */
-    const char *name;
-    uint8_t     source;  /**< 0–8 = TR0–TR8, INK_HAL_DISPLAY_SOURCE_CUSTOM */
-    uint32_t    draw_ms; /**< one draw (all scans), computed by tools/profile_gen.py */
-} ink_hal_display_profile_info_t;
-
-/** One band: temperature <= max_celsius -> use profile_id. */
-typedef struct {
-    int8_t   max_celsius;
-    uint16_t profile_id;
-} ink_hal_display_band_t;
-
 /** Driver default preset for one intent or one kind of cleanup. */
 typedef struct {
-    const ink_hal_display_band_t *bands; /**< checked in order; above the last band -> last band */
+    const ink_display_band_t     *bands; /**< checked in order; above the last band -> last band */
     uint8_t                       band_count;
     ink_hal_display_draw_config_t config;
 } ink_hal_display_preset_default_t;
@@ -53,7 +37,7 @@ typedef struct {
     uint16_t                                height;
     ink_display_pixel_format_t              pixel_format;
     uint8_t                                 x_align; /**< window left/right edges are multiples of this */
-    const ink_hal_display_profile_info_t   *profiles;
+    const ink_display_profile_info_t       *profiles;
     size_t                                  profile_count;
     const ink_hal_display_preset_default_t *draw_defaults;       /**< INK_DISPLAY_INTENT_COUNT entries; AUTO unused */
     const ink_hal_display_preset_default_t *cleanup_defaults;    /**< INK_DISPLAY_CLEANUP_COUNT entries; INVALID unused */
