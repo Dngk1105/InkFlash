@@ -101,13 +101,13 @@ Scene stack tối đa 4 tầng. Module `scene` là core module, test trên PC.
 
 1. `input` gọi `gesture`, ra gesture.
 2. `HOLD_AB_SHORT` và `HOLD_AB_LONG`: `system` xử lý luôn, app không thấy.
-3. Gesture khác: `system` tra `ink_keymap_lookup()` với scene table của scene trên đỉnh và app table của app đang mở.
+3. Gesture khác: `system` tra `ink::keymap_lookup()` với scene table của scene trên đỉnh và app table của app đang mở.
    Không tra ra command thì gesture bị drop.
 4. `system` gọi `command` của scene trên đỉnh.
 5. Scene báo không xử lý `BACK`: `system` pop scene stack rồi gọi `draw` của scene mới trên đỉnh. Scene vừa pop là
    scene gốc thì `system` về Home.
 
-Mỗi lần mở app hoặc đổi scene, `system` tính lại wait mask của từng nút bằng `ink_keymap_wait_mask()`.
+Mỗi lần mở app hoặc đổi scene, `system` tính lại wait mask của từng nút bằng `ink::keymap_wait_mask()`.
 
 ### Snapshot của app
 

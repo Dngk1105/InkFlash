@@ -124,11 +124,15 @@ App Settings đổi gesture config bằng `ink_input_set_gesture_config()`. `sys
   command gán được nhiều gesture; một gesture chỉ trỏ tới một command.
 - Keymap table theo app (app table). Scene cần nghĩa riêng thì app khai báo thêm scene table, chỉ gồm các entry khác
   app table. `keymap` tra scene table trước, không có thì tra app table.
-- Khi lưu, `ink_keymap_validate()` kiểm effective table (scene table gộp với app table): không entry nào gán
+- Khi lưu, `ink::keymap_validate()` kiểm effective table (scene table gộp với app table): không entry nào gán
   `HOLD_AB_SHORT` hay `HOLD_AB_LONG`, không gesture nào có hai entry trong cùng một table, và có ít nhất một gesture
   tra ra `BACK`, để người dùng không bị kẹt trong scene. Scene table đè mất `BACK` của app table thì bị từ chối.
-- App Settings có mục khôi phục keymap table mặc định (`ink_keymap_reset()`).
-- Tra và kiểm là core module, không giữ state, nhận con trỏ table (scene table có thể là `NULL`), test trên PC.
+- App Settings có mục khôi phục keymap table mặc định: chép table mặc định đè lên table đang dùng.
+- Tra và kiểm là core module C++23 (`ink_keymap.hpp`), không giữ state, test trên PC. App table truyền bằng
+  `const &`; scene table truyền bằng con trỏ, `nullptr` khi scene không có table. `ink::keymap_lookup()` trả
+  `std::optional` (không có command thì gesture bị drop), `ink::keymap_validate()` trả `std::expected` kèm
+  `ink::KeymapError`. Kiểu command, entry, table nằm trong header C `ink_keymap_types.h`, để header C của
+  `system` (`ink_system_app.h`) và app viết bằng C include được.
   `system` giữ app table và scene table đang mở, và lưu table người dùng đã sửa.
 
 ### Lần bấm đánh thức
@@ -141,7 +145,7 @@ Nút có `DOUBLE_PRESS` thì mỗi lần `PRESS` phải chờ hết `double_ms` 
 phải chờ tới lúc nhả mới biết người dùng giữ để làm modifier hay để phát gesture.
 
 Vì vậy mỗi nút có một wait mask (`WAIT_DOUBLE`, `WAIT_MODIFIER`), mặc định tắt hết. `system` tính wait mask bằng
-`ink_keymap_wait_mask()` từ scene table và app table mỗi khi mở app hoặc đổi scene: bật bit nào keymap table có dùng
+`ink::keymap_wait_mask()` từ scene table và app table mỗi khi mở app hoặc đổi scene: bật bit nào keymap table có dùng
 trên nút đó. Entry của app table bị scene table đè vẫn được tính, nên wait mask có thể bật dư, không bao giờ thiếu.
 
 Wait mask của một nút đổi khi nút đó đang có gesture chưa phát: `gesture` huỷ gesture đó, và nút phải nhả hẳn mới nhận gesture

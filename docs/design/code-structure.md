@@ -110,7 +110,7 @@ Code trong `core/` viết C++23. Core module có code C gọi thì giữ thêm h
 | `bar`, `scene`, `session` | Class trong namespace `ink`, header `.hpp` | `ink_system` (C++23) |
 | `gesture` | Class `ink::GestureMachine` (`.hpp`), facade C (`.h`) | `.hpp`: `keymap`; `.h`: `ink_input.c` |
 | `frame_slots`, `display_policy` | C, `.h` | `ink_display.c` |
-| `keymap` | C, `.h` | Kiểu nằm trong `ink_system_app.h`, `main.c` include |
+| `keymap` | Hàm trong namespace `ink`, header `.hpp`; kiểu trong header C `ink_keymap_types.h` | `ink_system` (C++23); kiểu: `ink_system_app.h` |
 | `ui` | C, `.h` | View sinh từ Figma (`*.gen.c`) |
 
 Facade C của `gesture` (`ink_gesture_c.cpp`) giữ object trong vùng byte của caller: `ink_gesture_state_t` là mảng
