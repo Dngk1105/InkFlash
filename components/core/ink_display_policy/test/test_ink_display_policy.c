@@ -847,6 +847,32 @@ static void test_changed_window_helper(void) {
     TEST_ASSERT_EQUAL_UINT16(4, window.height);
 }
 
+/* ---- Power off timer ---- */
+
+static void test_power_off_wait_returns_forever_when_power_off(void) {
+    TEST_ASSERT_EQUAL_UINT32(INK_DISPLAY_POLICY_WAIT_FOREVER, ink_display_policy_power_off_wait_ms(false, 4000, 0, 100));
+}
+
+static void test_power_off_wait_returns_forever_when_timeout_zero(void) {
+    TEST_ASSERT_EQUAL_UINT32(INK_DISPLAY_POLICY_WAIT_FOREVER, ink_display_policy_power_off_wait_ms(true, 0, 0, 100));
+}
+
+static void test_power_off_wait_returns_remaining_ms(void) {
+    TEST_ASSERT_EQUAL_UINT32(3000, ink_display_policy_power_off_wait_ms(true, 4000, 1000, 2000));
+}
+
+static void test_power_off_wait_returns_zero_when_due(void) {
+    TEST_ASSERT_EQUAL_UINT32(0, ink_display_policy_power_off_wait_ms(true, 4000, 1000, 5000));
+}
+
+static void test_power_off_wait_returns_zero_when_overdue(void) {
+    TEST_ASSERT_EQUAL_UINT32(0, ink_display_policy_power_off_wait_ms(true, 4000, 1000, 9000));
+}
+
+static void test_power_off_wait_handles_clock_wrap(void) {
+    TEST_ASSERT_EQUAL_UINT32(3488, ink_display_policy_power_off_wait_ms(true, 4000, 0xFFFFFF00U, 0x00000100U));
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_init_rejects_bad_config);
@@ -899,5 +925,11 @@ int main(void) {
     RUN_TEST(test_cleanup_plane_light_inverts_pixels_with_soft_debt);
     RUN_TEST(test_cleanup_plane_strong_inverts_whole_screen);
     RUN_TEST(test_changed_window_helper);
+    RUN_TEST(test_power_off_wait_returns_forever_when_power_off);
+    RUN_TEST(test_power_off_wait_returns_forever_when_timeout_zero);
+    RUN_TEST(test_power_off_wait_returns_remaining_ms);
+    RUN_TEST(test_power_off_wait_returns_zero_when_due);
+    RUN_TEST(test_power_off_wait_returns_zero_when_overdue);
+    RUN_TEST(test_power_off_wait_handles_clock_wrap);
     return UNITY_END();
 }
