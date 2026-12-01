@@ -267,7 +267,10 @@ static bool draw_frame(const frame_t *frame, ink_display_report_t *report) {
     if (decision.action == INK_DISPLAY_ACTION_NONE) { return true; }
 
     if (decision.old_plane == INK_DISPLAY_POLICY_OLD_SELECTED) {
-        /* Cleanup fast: the new frame with the dirty pixels inverted. */
+        /* Cleanup fast: the new frame with the dirty pixels inverted.
+         * NOTE: the window is never empty here: decide_fast() runs only after at least one changed pixel inside the
+         * window got debt >= 1. Before step 4d an empty window reached the driver (ESP_ERR_INVALID_ARG -> cleanup
+         * strong next); now it would count as done. Keep that invariant when changing ink_display_policy_decide(). */
         report->error = drive_cleanup(frame->buffer, decision.cleanup, report);
         return true;
     }
