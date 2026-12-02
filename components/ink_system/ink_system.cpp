@@ -14,6 +14,7 @@
 #include <atomic>
 #include <cstdint>
 #include <cstdlib>
+#include <span>
 #include <type_traits>
 
 namespace ink::system {
@@ -110,44 +111,7 @@ constexpr UBaseType_t kTaskPriority   = 5;
 
 void task_main(void *user_data) {
     (void)user_data;
-    Message              message;
-    ink_gesture_output_t gestures;
-    bool                 messages_dropped = false; /* messages dropped, input not told yet */
-    for (;;) {
-        if (xQueueReceive(s_queue, &message, portMAX_DELAY) != pdTRUE) { continue; }
-        const unsigned dropped_count = s_dropped_count.exchange(0);
-        if (dropped_count) {
-            ESP_LOGW(TAG, "main queue full: dropped %u messages", dropped_count);
-            messages_dropped = true;
-        }
-        switch (message.source) {
-            case MessageSource::Input:
-                /* Every press and release restarts the idle wait: a hold in progress is not a gesture yet, and the
-                 * idle timer must not fire under a held button. */
-                if (message.input.type == INK_INPUT_MESSAGE_BUTTON_EDGE) { run_session(ink::SessionEventType::Activity, 0); }
-                ink_input_handle(&message.input, &gestures);
-                handle_gestures(gestures);
-                break;
-            case MessageSource::Display:
-                handle_display_report(message.display);
-                break;
-            case MessageSource::Boot:
-                handle_boot_message();
-                break;
-            case MessageSource::Idle:
-                run_session(ink::SessionEventType::Timer, 0);
-                break;
-            case MessageSource::Bar:
-                bar_tick(ink_platform_now_ms());
-                break;
-        }
-        if (uxQueueMessagesWaiting(s_queue) == 0) {
-            ink_input_on_queue_empty(messages_dropped, &gestures);
-            handle_gestures(gestures);
-            messages_dropped = false;
-        }
-        bar_update();
-    }
+    s_system.run();
 }
 
 /* ---- Boot ---- */
@@ -167,52 +131,108 @@ esp_err_t create_queue_task() {
 
 constinit System s_system;
 
-} // namespace ink::system
-
-esp_err_t ink_system_start(const ink_system_config_t *config) {
-    using namespace ink::system;
-    if (config == nullptr || config->display == nullptr || !apps_are_valid(config->apps, config->app_count)) { return ESP_ERR_INVALID_ARG; }
-    if (config->idle_ms == 0 || config->wake_pin_mask == 0) { return ESP_ERR_INVALID_ARG; }
+esp_err_t System::start(const ink_system_config_t &config) noexcept {
+    if (config.display == nullptr || config.apps == nullptr || !AppHost::list_is_valid(std::span{config.apps, config.app_count})) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    if (config.idle_ms == 0 || config.wake_pin_mask == 0) { return ESP_ERR_INVALID_ARG; }
     if (s_queue != nullptr) { return ESP_ERR_INVALID_STATE; }
-    apps_init(config->apps, config->app_count);
+
+    apps_.init(std::span{config.apps, config.app_count});
+    if (sleep_.init(config.idle_ms, config.wake_pin_mask) != ESP_OK) { return ESP_ERR_INVALID_ARG; }
+    const ink_display_frame_info_t frame_info = {
+        .width  = config.display->capabilities.width,
+        .height = config.display->capabilities.height,
+        .format = config.display->capabilities.pixel_format,
+    };
+    if (!sleep_.init_background(frame_info) || !bar_.init(frame_info)) { return ESP_ERR_NOT_SUPPORTED; }
+
+    esp_err_t error = sleep_.create_idle_timer(post_idle);
+    if (error != ESP_OK) { return error; }
+    error = bar_.create_timer(post_bar);
+    if (error != ESP_OK) { return error; }
+
+    /* NOTE: runs before create_queue_task() so a button edge cannot race session_.handle(Activity) on the main task
+     * against Boot on app_main. */
+    sleep_.boot_session();
+
     /* NOTE: a failure after create_queue_task() leaves the queue and task alive; no retry, because a boot error is
      * fatal (app_main aborts through ESP_ERROR_CHECK). */
-    if (sleep_init(config->idle_ms, config->wake_pin_mask) != ESP_OK) { return ESP_ERR_INVALID_ARG; }
-    const ink_display_frame_info_t frame_info = {
-        .width  = config->display->capabilities.width,
-        .height = config->display->capabilities.height,
-        .format = config->display->capabilities.pixel_format,
-    };
-    if (!sleep_init_background(frame_info)) { return ESP_ERR_NOT_SUPPORTED; }
-    esp_err_t error = sleep_create_idle_timer(post_idle);
-    if (!bar_init(frame_info)) { return ESP_ERR_NOT_SUPPORTED; }
-    if (error == ESP_OK) { error = bar_create_timer(post_bar); }
-    if (error == ESP_OK) { error = create_queue_task(); }
-    if (error == ESP_OK) { error = ink_input_start(config->buttons, config->button_count, post_input, post_input_from_isr); }
-    if (error == ESP_OK) { sleep_boot_session(); }
+    error = create_queue_task();
+    if (error != ESP_OK) { return error; }
+    error = ink_input_start(config.buttons, config.button_count, post_input, post_input_from_isr);
+    if (error != ESP_OK) { return error; }
 
     uint8_t *background = nullptr; /* rebuilt background frame; display copies it at start */
-    if (sleep_restoring()) {
+    if (sleep_.restoring()) {
         /* REVIEW(system): text layout runs on the app_main stack here (6144 B); not measured. */
         background = static_cast<uint8_t *>(malloc((static_cast<size_t>(frame_info.width) + 7) / 8 * frame_info.height));
         if (background != nullptr) {
-            sleep_draw_restored_background(background);
+            sleep_.draw_restored_background(background);
         } else {
             ESP_LOGE(TAG, "no memory for the background frame: first draw is cleanup strong");
         }
     }
-    ESP_LOGI(TAG, "boot: %s", sleep_restoring() ? "deep sleep wake" : "cold boot");
-    if (error == ESP_OK) {
-        const ink_display_config_t display_config = {
-            .device     = config->display,
-            .background = background,
-            .options    = config->display_options,
-            .on_report  = post_display_report,
-            .user_data  = nullptr,
-        };
-        error = ink_display_start(&display_config);
-    }
+    ESP_LOGI(TAG, "boot: %s", sleep_.restoring() ? "deep sleep wake" : "cold boot");
+    const ink_display_config_t display_config = {
+        .device     = config.display,
+        .background = background,
+        .options    = config.display_options,
+        .on_report  = post_display_report,
+        .user_data  = nullptr,
+    };
+    error = ink_display_start(&display_config);
     free(background);
-    if (error == ESP_OK) { post_message_without_payload(MessageSource::Boot); }
-    return error;
+    if (error != ESP_OK) { return error; }
+
+    post_message_without_payload(MessageSource::Boot);
+    return ESP_OK;
+}
+
+void System::run() noexcept {
+    Message              message;
+    ink_gesture_output_t gestures;
+    bool                 messages_dropped = false; /* messages dropped, input not told yet */
+    for (;;) {
+        if (xQueueReceive(s_queue, &message, portMAX_DELAY) != pdTRUE) { continue; }
+        const unsigned dropped_count = s_dropped_count.exchange(0);
+        if (dropped_count) {
+            ESP_LOGW(TAG, "main queue full: dropped %u messages", dropped_count);
+            messages_dropped = true;
+        }
+        switch (message.source) {
+            case MessageSource::Input:
+                /* Every press and release restarts the idle wait: a hold in progress is not a gesture yet, and the
+                 * idle timer must not fire under a held button. */
+                if (message.input.type == INK_INPUT_MESSAGE_BUTTON_EDGE) { sleep_.run_session(ink::SessionEventType::Activity, 0); }
+                ink_input_handle(&message.input, &gestures);
+                apps_.handle_gestures(gestures);
+                break;
+            case MessageSource::Display:
+                apps_.handle_display_report(message.display);
+                break;
+            case MessageSource::Boot:
+                sleep_.handle_boot_message();
+                break;
+            case MessageSource::Idle:
+                sleep_.run_session(ink::SessionEventType::Timer, 0);
+                break;
+            case MessageSource::Bar:
+                bar_.tick(ink_platform_now_ms());
+                break;
+        }
+        if (uxQueueMessagesWaiting(s_queue) == 0) {
+            ink_input_on_queue_empty(messages_dropped, &gestures);
+            apps_.handle_gestures(gestures);
+            messages_dropped = false;
+        }
+        bar_.update();
+    }
+}
+
+} // namespace ink::system
+
+esp_err_t ink_system_start(const ink_system_config_t *config) {
+    if (config == nullptr) { return ESP_ERR_INVALID_ARG; }
+    return ink::system::s_system.start(*config);
 }
