@@ -131,8 +131,8 @@ App Settings đổi gesture config bằng `ink_input_set_gesture_config()`. `sys
 - Tra và kiểm là core module C++23 (`ink_keymap.hpp`), không giữ state, test trên PC. App table truyền bằng
   `const &`; scene table truyền bằng con trỏ, `nullptr` khi scene không có table. `ink::keymap_lookup()` trả
   `std::optional` (không có command thì gesture bị drop), `ink::keymap_validate()` trả `std::expected` kèm
-  `ink::KeymapError`. Kiểu command, entry, table nằm trong header C `ink_keymap_types.h`, để header C của
-  `system` (`ink_system_app.h`) và app viết bằng C include được.
+  `ink::KeymapError`. Kiểu command, entry, table nằm trong header C `ink_keymap_types.h` (không cần C++ để
+  include); `ink_scene.hpp` và `ink_system_app.hpp` dùng các kiểu này.
   `system` giữ app table và scene table đang mở, và lưu table người dùng đã sửa.
 
 ### Lần bấm đánh thức

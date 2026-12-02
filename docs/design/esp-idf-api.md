@@ -37,7 +37,7 @@ Hướng dẫn chuyển đổi đúng bản nằm offline ở `C:\esp\v6.1\esp-i
 | 3. Script kiểm tra   | `tools/check.py` có danh sách cấm: header cũ, hàm cũ, API Arduino (`digitalRead`, `millis`, `delay`)                                                                                                                 | Thứ sót qua lớp 2, code chép từ ví dụ Arduino         |
 
 Template build cùng repo. Khi nâng ESP-IDF lên bản sau, API nào bị đổi thì template build lỗi trước, chỉ ra chỗ
-cần sửa trước khi code thật bị ảnh hưởng. Trong `templates/` có cả mẫu C++23 (`ink_cpp_example`, `ink_app_cpp_example`)
+cần sửa trước khi code thật bị ảnh hưởng. Trong `templates/` có cả mẫu C++23 (`ink_cpp_example`, `ink_app_example`)
 để kiểm tra cờ C++23 cùng ESP-IDF v6.1.
 
 ### Dùng C++23 với ESP-IDF v6.1

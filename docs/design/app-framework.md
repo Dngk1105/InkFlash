@@ -27,15 +27,15 @@ Settings là một app. Settings đọc và ghi cấu hình thiết bị qua API
 
 ### Bar
 
-Bar là vùng 240 × 32 ở đáy màn, dùng chung cho mọi app có `shows_bar`. `system` giữ bar; app không tự vẽ hình nút.
+Bar là vùng 240 × 32 ở đáy màn, dùng chung cho mọi app có `shows_bar()`. `system` giữ bar; app không tự vẽ hình nút.
 
 | Việc | Ai làm |
 |---|---|
 | Chọn hình của A, B theo gesture vừa phát và gesture đang giữ | `bar` (core module) |
-| Vẽ bar vào frame của app | App gọi `ink_system_draw_bar()` trong mỗi lần vẽ cả màn, trước khi submit |
+| Vẽ bar vào frame của app | App gọi `ink::system::draw_bar()` trong mỗi lần vẽ cả màn, trước khi submit |
 | Vẽ riêng bar khi app không vẽ gì (giữ nút qua mốc, về hình nghỉ, thông báo) | `system`, intent `UI` |
-| Nhãn của A, B và nhãn lúc giữ (`Thả: ...`) | `system` tra keymap table, app cho chữ qua `command_label` |
-| Thông báo ngắn | App gọi `ink_system_notice()`; hết ở gesture kế tiếp |
+| Nhãn của A, B và nhãn lúc giữ (`Thả: ...`) | `system` tra keymap table, app cho chữ qua `command_label()` |
+| Thông báo ngắn | App gọi `ink::system::notice()`; hết ở gesture kế tiếp |
 
 - Hình của gesture hiện trước khi command chạy, nên frame do command vẽ mang luôn hình đó: một lần vẽ cho cả hai.
 - Hình của gesture vừa phát về hình nghỉ sau 1 s không có gesture mới. Bấm liên tục cùng một nút thì hình giữ nguyên.
@@ -46,13 +46,18 @@ Bar là vùng 240 × 32 ở đáy màn, dùng chung cho mọi app có `shows_bar
 
 ### App gồm hàm vòng đời, app table và scene
 
+Mỗi app là một class kế thừa `ink::App` (`ink_system_app.hpp`).
+
 | Phần | Việc |
 |---|---|
 | `start(snapshot)` | Mở app, cấp tài nguyên dùng chung cho các scene; `snapshot` rỗng nếu mở mới, có thì khôi phục state cấp app |
 | `save(snapshot)` | Ghi state cấp app trước khi ngủ hoặc đóng app; app không có state cấp app thì để trống |
 | `stop()` | Đóng app, giải phóng mọi thứ đã cấp ở `start` |
 | App table | Danh sách command của app kèm gesture mặc định; Settings đọc bảng này để người dùng gán lại gesture |
-| Danh sách scene | Mọi scene của app, mỗi scene một `scene_id`; scene đầu tiên là scene gốc |
+| `scenes()` | Mọi scene của app, mỗi scene một `scene_id` (vị trí trong danh sách); scene đầu tiên là scene gốc |
+| `name()`, `shows_bar()`, `command_label()` | Tên Home hiện, app có vẽ bar không, nhãn của command trên bar |
+
+`save` và `stop` có sẵn bản mặc định không làm gì; app không có state cấp app thì không viết hai hàm này.
 
 App không có hàm nhận command hay hàm vẽ. Mọi command và mọi yêu cầu vẽ lại đi tới scene trên đỉnh scene stack.
 
@@ -60,29 +65,39 @@ App chạy trên main task. App chỉ gọi `system`, `study`, `display`, `ui`; 
 
 ### Scene có 3 hàm
 
-Mỗi màn của app là một scene. Mỗi tầng của scene stack gồm `scene_id` và 8 byte scene state.
+Mỗi màn của app là một scene: class kế thừa `ink::SceneOf<State>` (`ink_scene.hpp`), với `State` là struct state của
+scene. Mỗi tầng của scene stack gồm `scene_id` và 8 byte scene state; `SceneOf` đọc 8 byte đó thành `State` trước mỗi
+lần gọi và ghi lại sau `enter`, `command`.
 
 | Hàm | Khi nào được gọi |
 |---|---|
-| `enter(state, restored)` | Scene vừa được push hoặc replace (`restored` = false), hoặc được dựng lại từ snapshot sau wake (`restored` = true) |
-| `command(state, c)` | Có command cho scene trên đỉnh; trả về đã xử lý hay không |
-| `draw(state)` | Cần vẽ lại cả màn: sau `enter`, sau wake, sau khi scene trên bị pop |
+| `enter(State &state, bool restored)` | Scene vừa được push hoặc replace (`restored` = false), hoặc được dựng lại từ snapshot sau wake (`restored` = true) |
+| `command(State &state, command)` | Có command cho scene trên đỉnh; trả về đã xử lý hay không |
+| `draw(const State &state) const` | Cần vẽ lại cả màn: sau `enter`, sau wake, sau khi scene trên bị pop |
+| `after_report(const State &state) const` | Report của frame thứ nhất tới (vẽ hai nhịp, xem "Scene vẽ thế nào"); scene không vẽ hai nhịp thì không viết |
 
 Ví dụ app Flashcard: scene stack là `[{FRONT, card=42}, {ANSWER, card=42}]`. Bấm `BACK` thì `ANSWER` bị pop, `system`
 gọi `draw` của `FRONT` với state `card=42`.
 
-- Scene ghi state thẳng vào 8 byte của tầng mình mỗi khi state đổi. State là số, không có pointer.
-- Scene không cấp phát heap sau boot. Tài nguyên dùng chung đặt trong static pool hoặc cấp ở `start` không qua heap.
+- `State` chỉ gồm số, không có pointer, và vừa 8 byte: `static_assert` trong `SceneOf` chặn lúc biên dịch kiểu không
+  chép từng byte được (trivially copyable), kiểu không bắt đầu bằng 0 được, hoặc kiểu lớn hơn 8 byte. Nhờ vậy layout
+  snapshot trong RTC slot giữ nguyên dù app đổi kiểu state.
+- Scene đổi state trong `command` rồi gọi `push_scene` hay `replace_scene` thì state đổi vẫn được giữ ở tầng của nó,
+  trừ khi chính tầng đó bị pop hay replace trong lúc gọi.
+- App và scene là object static, không cấp phát heap. App giữ scene và tài nguyên dùng chung (canvas...) làm field;
+  scene giữ tham chiếu tới app của nó (nhận ở constructor). Object app khai báo `constinit` nên không bao giờ di chuyển:
+  canvas không đổi chỗ sau `start`.
 - Thay đổi nhỏ trong `command` (đổi mục chọn, lật thẻ) thì scene tự vẽ ngay, không chờ `draw`.
 
 ### Scene vẽ thế nào
 
 Scene là người vẽ. `system` không đưa canvas cho scene.
 
-1. Scene acquire frame và bind canvas vào frame đó (ở tầng C++23 gọi `ink::draw_frame()` với một lambda vẽ; bên trong là RAII `FrameLease`: ra khỏi scope mà chưa submit thì tự unbind canvas và cancel frame).
+1. Scene acquire frame và bind canvas (field của app) vào frame đó (ở tầng C++23 gọi `ink::draw_frame()` với một lambda vẽ; bên trong là RAII `FrameLease`: ra khỏi scope mà chưa submit thì tự unbind canvas và cancel frame).
 2. Scene vẽ bằng `ui` hoặc gọi hàm C `<view>_draw()` từ `.gen.h` (có `extern "C"` guard).
 3. Scene submit với intent và flag nó chọn. Một thay đổi có thể submit hai frame: `UI` rồi `TEXT`.
-4. Scene vẽ frame thứ hai sau khi `system` chuyển report của frame thứ nhất tới (report đi qua main queue).
+4. Scene gọi `ink::system::wait_report()` sau khi submit frame thứ nhất; `system` gọi `after_report` của scene trên
+   đỉnh khi report của frame đó tới (report đi qua main queue). Scene vẽ frame thứ hai ở đó.
 
 ### Scene stack
 
@@ -94,6 +109,10 @@ Scene stack tối đa 4 tầng. Module `scene` là core module, test trên PC.
 | `pop` | Đóng màn hiện tại | `BACK` |
 | `replace` | Đổi màn hiện tại, độ sâu giữ nguyên | Mặt trước → Đáp án của cùng thẻ |
 | `reset` | Về scene gốc, bỏ mọi tầng trên | Xong phiên ôn, về danh sách |
+
+Scene gọi qua hàm tự do trong `ink::system` (`push_scene`, `pop_scene`, `replace_scene`, `reset_scenes`). `system` chỉ
+có một instance, nên scene không nhận `system` qua constructor (link-time DI, `principles.md` mục 7).
+`push_scene(id, state)` nhận thẳng struct state của scene mới.
 
 `push` khi đã đủ 4 tầng thì trả lỗi; scene stack giữ nguyên, scene gọi `push` tự xử lý lỗi.
 
@@ -126,7 +145,8 @@ nằm trong RTC slot của app. Một cơ chế lo cả `BACK` lẫn wake: wake 
 
 ### Danh sách app
 
-Danh sách app cố định, biên dịch sẵn vào firmware. App chỉ gọi qua API của các module, không dùng biến của module khác,
+Danh sách app cố định, biên dịch sẵn vào firmware: mảng `s_apps` trong `main/main.cpp`, mỗi app lấy qua hàm
+`ink::app_<tên>()`. App chỉ gọi qua API của các module, không dùng biến của module khác,
 để sau này nạp được app lúc chạy (như file `.fap` của Flipper Zero).
 
 ### Rò rỉ bộ nhớ

@@ -25,8 +25,8 @@
 #include "ink_platform.h"
 #include "ink_scene.hpp"
 #include "ink_session.hpp"
-#include "ink_system.h"
-#include "ink_system_app.h"
+#include "ink_system.hpp"
+#include "ink_system_app.hpp"
 #include "ink_ui.h"
 
 #include <array>
@@ -48,7 +48,7 @@ class SleepControl;
 struct BarLabels {
     const ink_keymap_table_t *scene_table; /**< may be nullptr */
     const ink_keymap_table_t *app_table;
-    const char *(*command_label)(ink_keymap_command_t command); /**< may be nullptr: no labels */
+    const ink::App           *app; /**< open app: the text of each label comes from app->command_label() */
 };
 
 inline constexpr size_t kHoldLabelBytes = 32; /**< hold label of the bar ("release: <label>"), with the NUL */
@@ -85,16 +85,16 @@ class AppHost {
     AppHost &operator=(const AppHost &) = delete;
 
     /** @brief True when the list is not empty and every app is usable (pure; called before init()). */
-    [[nodiscard]] static bool list_is_valid(std::span<const ink_system_app_t *const> apps) noexcept;
+    [[nodiscard]] static bool list_is_valid(std::span<ink::App *const> apps) noexcept;
 
     /** @brief Remember the fixed list of apps (must live for the whole program). @par Called from System::start(). */
-    void init(std::span<const ink_system_app_t *const> apps) noexcept;
+    void init(std::span<ink::App *const> apps) noexcept;
 
     /** @brief Number of apps; app 0 is Home. */
     [[nodiscard]] uint8_t count() const noexcept;
 
     /** @return The app at `app_index`, or nullptr if it is out of range. */
-    [[nodiscard]] const ink_system_app_t *at(uint8_t app_index) const noexcept;
+    [[nodiscard]] const ink::App *at(uint8_t app_index) const noexcept;
 
     /** @return Index of the open app; 0 if none. */
     [[nodiscard]] uint8_t open_index() const noexcept;
@@ -109,7 +109,7 @@ class AppHost {
      */
     void save(std::span<uint8_t> payload) noexcept;
 
-    /** @brief Forget the continuation of the next display report. @par Called from SleepControl, before sleep. */
+    /** @brief Forget the after_report() asked for the next display report. @par Called from SleepControl, before sleep. */
     void cancel_after_report() noexcept;
 
     /**
@@ -127,28 +127,29 @@ class AppHost {
     /** @brief Input gestures one by one: system gestures first, then the command of the scene on top. */
     void handle_gestures(const ink_gesture_output_t &gestures) noexcept;
 
-    /** @brief Log a display report, power off to the session, run the continuation. */
+    /** @brief Log a display report, power off to the session, call after_report() of the scene on top if it asked. */
     void handle_display_report(const ink_display_report_t &report) noexcept;
 
-    /** @return True when system may draw the bar alone (open app shows the bar, no continuation is waiting). */
+    /** @return True when system may draw the bar alone (open app shows the bar, no scene waits for a report). */
     [[nodiscard]] bool bar_refresh_allowed() const noexcept;
 
     /** @return Labels of the scene on top; std::nullopt when no app is open. */
     [[nodiscard]] std::optional<BarLabels> bar_labels() noexcept;
 
-    /* ---- Behind the API for scenes (ink_system_app.h); same errors ---- */
+    /* ---- Behind the API for scenes (ink_system_app.hpp); same errors ---- */
 
-    [[nodiscard]] esp_err_t push_scene(uint8_t scene_id, const uint8_t *state) noexcept;
+    [[nodiscard]] esp_err_t push_scene(uint8_t scene_id, const ink::SceneState &state) noexcept;
     [[nodiscard]] esp_err_t pop_scene() noexcept;
-    [[nodiscard]] esp_err_t replace_scene(uint8_t scene_id, const uint8_t *state) noexcept;
+    [[nodiscard]] esp_err_t replace_scene(uint8_t scene_id, const ink::SceneState &state) noexcept;
     void                    reset_scenes() noexcept;
-    void                    set_after_report(void (*next)(const uint8_t *state)) noexcept;
+    void                    set_wait_report(bool wait) noexcept;
 
   private:
     /** The scene on top of the stack and its state bytes. */
     struct TopScene {
-        const ink_system_scene_t &scene;
-        uint8_t                  *state;
+        ink::Scene      &scene;
+        ink::SceneState &state;
+        uint8_t          index; /* level in the stack, 0 = root */
     };
 
     [[nodiscard]] std::optional<TopScene> top_scene() noexcept;
@@ -157,11 +158,16 @@ class AppHost {
     void                                  show_top_scene(bool call_enter) noexcept;
     void                                  close() noexcept;
     void                                  go_back() noexcept;
+    void                                  run_command(const TopScene &top, ink_keymap_command_t command) noexcept;
+    void                                  mark_changed(uint8_t index) noexcept;
 
-    std::span<const ink_system_app_t *const> apps_{};        /* fixed list from the config; apps_[0] is Home */
-    const ink_system_app_t                  *app_ = nullptr; /* open app; nullptr until the boot message is handled */
-    ink::SceneStack                          stack_{};       /* scene stack of the open app */
-    void (*after_report_)(const uint8_t *state) = nullptr;   /* one-shot continuation for the next report; nullptr = none */
+    std::span<ink::App *const> apps_{};              /* fixed list from the config; apps_[0] is Home */
+    ink::App                  *app_ = nullptr;       /* open app; nullptr until the boot message is handled */
+    ink::SceneStack            stack_{};             /* scene stack of the open app */
+    bool                       wait_report_ = false; /* the scene on top asked for after_report() at the next frame report */
+    /* Lowest stack level popped, replaced or rewritten during the current command; kSceneStackMax = none. A command's
+     * state is written back only to a level below it (docs/design/app-framework.md). */
+    uint8_t       changed_from_ = ink::kSceneStackMax;
     BarView      &bar_;
     SleepControl &sleep_;
 };
@@ -282,12 +288,12 @@ class System {
      * @par Called from
      * app_main, once.
      */
-    [[nodiscard]] esp_err_t start(const ink_system_config_t &config) noexcept;
+    [[nodiscard]] esp_err_t start(const Config &config) noexcept;
 
     /** @brief Loop of the main task: take one message, hand it to its part, update the bar. */
     [[noreturn]] void run() noexcept;
 
-    /* For the C API facades of each part (ink_system_app.h). */
+    /* For the API functions of each part (ink_system_app.hpp). */
     [[nodiscard]] AppHost &apps() noexcept {
         return apps_;
     }

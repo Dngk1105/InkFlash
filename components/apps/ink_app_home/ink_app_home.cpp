@@ -1,12 +1,13 @@
 /* Design: docs/design/app-framework.md */
-#include "ink_app_home.h"
+#include "ink_app_home.hpp"
 
 #include "esp_log.h"
 #include "ink_display_frame.h"
 #include "ink_gesture_types.h"
-#include "ink_system_app.h"
+#include "ink_system_app.hpp"
 #include "ink_system_frame.hpp"
 #include "ink_ui.h"
+#include "ink_ui.hpp"
 #include "views/home_help_portrait_view.gen.h"
 #include "views/home_main_portrait_view.gen.h"
 
@@ -16,6 +17,7 @@
 #include <span>
 #include <string_view>
 
+namespace ink {
 namespace {
 
 constexpr const char *TAG = "ink_app_home";
@@ -23,13 +25,14 @@ constexpr const char *TAG = "ink_app_home";
 /* ---- Scenes and commands ---- */
 
 enum : uint8_t {
-    HOME_SCENE_ROOM = 0, /* root scene; state bytes: ROOM_STATE_* */
+    HOME_SCENE_ROOM = 0, /* root scene; state: RoomState */
     HOME_SCENE_HELP,     /* popup over the room; state = copy of the room state */
     HOME_SCENE_COUNT,
 };
 
-enum : uint8_t {
-    ROOM_STATE_SELECTED = 0, /* selected item */
+/* State of the room, and of the help popup over it. WARN: stored in RTC memory; selected stays byte 0. */
+struct RoomState {
+    uint8_t selected; /* selected item */
 };
 
 constexpr auto COMMAND_HELP = static_cast<ink_keymap_command_t>(INK_KEYMAP_COMMAND_APP_BASE);
@@ -53,10 +56,6 @@ constexpr ink_keymap_table_t s_app_table = {
                   },
 };
 
-/* ---- Shared resources (created in start) ---- */
-
-ink_ui_canvas_t s_canvas;
-
 /* ---- Items: the mascots of the room, then every app that has no mascot ---- */
 
 enum : uint8_t {
@@ -75,14 +74,14 @@ constexpr std::array<const char *, MASCOT_COUNT> s_mascot_names{
 
 /* Index of the app named `name` in the app list, 0 (Home) when it is not built into the firmware. */
 uint8_t app_index_of(std::string_view name) {
-    for (uint8_t i = 1; i < ink_system_app_count(); i++) {
-        if (std::string_view{ink_system_app_at(i)->name} == name) { return i; }
+    for (uint8_t i = 1; i < system::app_count(); i++) {
+        if (std::string_view{system::app_at(i)->name()} == name) { return i; }
     }
     return 0;
 }
 
 bool app_has_mascot(uint8_t app_index) {
-    const std::string_view name{ink_system_app_at(app_index)->name};
+    const std::string_view name{system::app_at(app_index)->name()};
     for (const char *mascot : s_mascot_names) {
         if (name == mascot) { return true; }
     }
@@ -91,7 +90,7 @@ bool app_has_mascot(uint8_t app_index) {
 
 uint8_t item_count() {
     uint8_t count = MASCOT_COUNT;
-    for (uint8_t i = 1; i < ink_system_app_count(); i++) {
+    for (uint8_t i = 1; i < system::app_count(); i++) {
         if (!app_has_mascot(i)) { count++; }
     }
     return count;
@@ -102,7 +101,7 @@ uint8_t item_app(uint8_t item) {
     if (item == MASCOT_SLEEP) { return 0; }
     if (item < MASCOT_COUNT) { return app_index_of(s_mascot_names[item]); }
     uint8_t position = MASCOT_COUNT;
-    for (uint8_t i = 1; i < ink_system_app_count(); i++) {
+    for (uint8_t i = 1; i < system::app_count(); i++) {
         if (app_has_mascot(i)) { continue; }
         if (position++ == item) { return i; }
     }
@@ -110,7 +109,7 @@ uint8_t item_app(uint8_t item) {
 }
 
 const char *item_name(uint8_t item) {
-    return item < MASCOT_COUNT ? s_mascot_names[item] : ink_system_app_at(item_app(item))->name;
+    return item < MASCOT_COUNT ? s_mascot_names[item] : system::app_at(item_app(item))->name();
 }
 
 /* TODO(app_home): Flashcard shows the number of due cards once study exists. */
@@ -121,7 +120,7 @@ const char *item_status(uint8_t item) {
 
 /* ---- Labels from the keymap table ---- */
 
-const char *command_label(ink_keymap_command_t command) {
+const char *label_of(ink_keymap_command_t command) {
     switch (command) {
         case INK_KEYMAP_COMMAND_NEXT:
             return "Next";
@@ -155,12 +154,12 @@ const char *gesture_label(const ink_gesture_t &gesture) {
     }
 }
 
-/* ---- Scene room ---- */
+/* ---- View data ---- */
 
 /* TODO(app_home): landscape view (home_main_landscape) once system knows the orientation.
  * PERF(app_home): every object of the room is its own bitmap; draw time is not measured. */
-home_main_portrait_view_data_t room_view_data(const uint8_t *state) {
-    const uint8_t                  selected = state[ROOM_STATE_SELECTED];
+home_main_portrait_view_data_t room_view_data(const RoomState &state) {
+    const uint8_t                  selected = state.selected;
     home_main_portrait_view_data_t data{};
     data.show_flashcard_idle     = selected != MASCOT_FLASHCARD;
     data.show_flashcard_selected = selected == MASCOT_FLASHCARD;
@@ -180,133 +179,191 @@ home_main_portrait_view_data_t room_view_data(const uint8_t *state) {
     return data;
 }
 
-/* Draw room, info and bar into the canvas bound to the frame. */
-void draw_room_layers(const home_main_portrait_view_data_t &data) {
-    home_main_portrait_view_draw_room(&s_canvas, &data);
-    home_main_portrait_view_draw_info(&s_canvas, &data);
-    ink_system_draw_bar(&s_canvas);
+home_help_portrait_view_data_t help_view_data() {
+    home_help_portrait_view_data_t data{};
+    data.title = "Trợ giúp";
+    for (const ink_keymap_entry_t &entry : std::span{s_app_table.entries, s_app_table.count}) {
+        if (data.commands_count >= HOME_HELP_PORTRAIT_VIEW_COMMANDS_MAX - 1) { break; }
+        data.commands[data.commands_count++] = {
+            .gesture = gesture_label(entry.gesture),
+            .command = label_of(entry.command),
+        };
+    }
+    /* HOLD_AB_LONG belongs to system, so it is not in the app table. */
+    data.commands[data.commands_count++] = {.gesture = "A+B 30s", .command = "Ngủ"};
+    return data;
 }
 
-void room_submit(const uint8_t *state, ink_display_intent_t intent) {
-    const home_main_portrait_view_data_t data = room_view_data(state);
-    ink::draw_frame(s_canvas, TAG, intent, 0, [&] { draw_room_layers(data); });
+/* ---- App and scenes ---- */
+
+class HomeApp;
+
+/* Root scene: the room. */
+class RoomScene final : public SceneOf<RoomState> {
+  public:
+    constexpr explicit RoomScene(HomeApp &app) noexcept : app_(app) {
+    }
+
+  private:
+    void enter(RoomState &state, bool restored) noexcept override;
+    bool command(RoomState &state, ink_keymap_command_t command) noexcept override;
+    void draw(const RoomState &state) const noexcept override;
+    void activate(const RoomState &state) const noexcept;
+
+    HomeApp &app_;
+};
+
+/* Help popup over the room. */
+class HelpScene final : public SceneOf<RoomState> {
+  public:
+    constexpr explicit HelpScene(HomeApp &app) noexcept : app_(app) {
+    }
+
+  private:
+    void enter(RoomState &state, bool restored) noexcept override;
+    bool command(RoomState &state, ink_keymap_command_t command) noexcept override;
+    void draw(const RoomState &state) const noexcept override;
+
+    HomeApp &app_;
+};
+
+class HomeApp final : public App {
+  public:
+    constexpr HomeApp() noexcept : App("Home", s_app_table, true), room_(*this), help_(*this) {
+    }
+
+    esp_err_t start(std::span<const uint8_t> snapshot) noexcept override;
+
+    [[nodiscard]] std::span<Scene *const> scenes() const noexcept override {
+        return scenes_;
+    }
+
+    [[nodiscard]] const char *command_label(ink_keymap_command_t command) const noexcept override {
+        return label_of(command);
+    }
+
+    /* Draw room, info and bar, and submit them with `intent`. */
+    void submit_room(const RoomState &state, ink_display_intent_t intent) noexcept;
+
+    /* Draw the room, then the help popup over it. */
+    void submit_help(const RoomState &state) noexcept;
+
+  private:
+    /* Draw room, info and bar into the canvas bound to the frame. */
+    void draw_room_layers(const home_main_portrait_view_data_t &data) noexcept;
+
+    ink_ui_canvas_t                            canvas_{}; /* WARN: must not move after start(); the app is static */
+    RoomScene                                  room_;
+    HelpScene                                  help_;
+    std::array<Scene *const, HOME_SCENE_COUNT> scenes_{&room_, &help_}; /* indexed by HOME_SCENE_* */
+};
+
+/* ---- HomeApp ---- */
+
+/* Create the canvas the scenes draw with; runs on the main task, after the display started. */
+esp_err_t HomeApp::start(std::span<const uint8_t> snapshot) noexcept {
+    (void)snapshot; /* no app-level state */
+    ink_display_frame_info_t info;
+    const esp_err_t          error = ink_display_frame_info(&info);
+    if (error != ESP_OK) { return error; }
+    if (Canvas(canvas_).init(info, INK_UI_ROTATION_0) != INK_UI_OK) { return ESP_ERR_NOT_SUPPORTED; }
+    return ESP_OK;
 }
+
+void HomeApp::draw_room_layers(const home_main_portrait_view_data_t &data) noexcept {
+    home_main_portrait_view_draw_room(&canvas_, &data);
+    home_main_portrait_view_draw_info(&canvas_, &data);
+    system::draw_bar(canvas_);
+}
+
+void HomeApp::submit_room(const RoomState &state, ink_display_intent_t intent) noexcept {
+    const home_main_portrait_view_data_t data = room_view_data(state);
+    draw_frame(canvas_, TAG, intent, 0, [&] { draw_room_layers(data); });
+}
+
+/* After wake the frame holds the background frame, so the room is drawn first. */
+void HomeApp::submit_help(const RoomState &state) noexcept {
+    const home_main_portrait_view_data_t room_data = room_view_data(state);
+    const home_help_portrait_view_data_t help_data = help_view_data();
+    draw_frame(canvas_, TAG, INK_DISPLAY_INTENT_UI, INK_DISPLAY_FLAG_REDRAW_WINDOW, [&] {
+        draw_room_layers(room_data);
+        home_help_portrait_view_draw_help(&canvas_, &help_data);
+    });
+}
+
+/* ---- RoomScene ---- */
 
 /* A fresh open starts from zeros. A restored selection is checked: the app list may be shorter after a firmware update. */
-void room_enter(uint8_t *state, bool restored) {
+void RoomScene::enter(RoomState &state, bool restored) noexcept {
     (void)restored;
-    if (state[ROOM_STATE_SELECTED] >= item_count()) { state[ROOM_STATE_SELECTED] = MASCOT_FLASHCARD; }
+    if (state.selected >= item_count()) { state.selected = MASCOT_FLASHCARD; }
 }
 
 /* Whole screen: intent PAGE, because the scene just opened or came back (help closed). */
-void room_draw(const uint8_t *state) {
-    room_submit(state, INK_DISPLAY_INTENT_PAGE);
+void RoomScene::draw(const RoomState &state) const noexcept {
+    app_.submit_room(state, INK_DISPLAY_INTENT_PAGE);
 }
 
-/* Move the selection, wrapping at both ends: intent TEXT, because the info text changes. */
-void room_move(uint8_t *state, int8_t step) {
-    const uint8_t count        = item_count();
-    state[ROOM_STATE_SELECTED] = static_cast<uint8_t>((state[ROOM_STATE_SELECTED] + count + step) % count);
-    room_submit(state, INK_DISPLAY_INTENT_TEXT);
-}
-
-void room_activate(uint8_t *state) {
-    const uint8_t selected = state[ROOM_STATE_SELECTED];
-    if (selected == MASCOT_SLEEP) {
-        ink_system_sleep();
+void RoomScene::activate(const RoomState &state) const noexcept {
+    if (state.selected == MASCOT_SLEEP) {
+        system::sleep();
         return;
     }
-    const uint8_t app = item_app(selected);
+    const uint8_t app = item_app(state.selected);
     if (app != 0) {
-        ESP_ERROR_CHECK_WITHOUT_ABORT(ink_system_open_app(app));
+        ESP_ERROR_CHECK_WITHOUT_ABORT(system::open_app(app));
         return;
     }
-    ink_system_notice("Chưa có app");
+    system::notice("Chưa có app");
 }
 
-bool room_command(uint8_t *state, ink_keymap_command_t command) {
+/* NEXT and PREV move the selection, wrapping at both ends: intent TEXT, because the info text changes. */
+bool RoomScene::command(RoomState &state, ink_keymap_command_t command) noexcept {
+    const uint8_t count = item_count();
     switch (command) {
         case INK_KEYMAP_COMMAND_NEXT:
-            room_move(state, 1);
+            state.selected = static_cast<uint8_t>((state.selected + 1) % count);
+            app_.submit_room(state, INK_DISPLAY_INTENT_TEXT);
             return true;
         case INK_KEYMAP_COMMAND_PREV:
-            room_move(state, -1);
+            state.selected = static_cast<uint8_t>((state.selected + count - 1) % count);
+            app_.submit_room(state, INK_DISPLAY_INTENT_TEXT);
             return true;
         case INK_KEYMAP_COMMAND_SELECT:
-            room_activate(state);
+            activate(state);
             return true;
         case COMMAND_HELP:
-            ESP_ERROR_CHECK_WITHOUT_ABORT(ink_system_scene_push(HOME_SCENE_HELP, state));
+            ESP_ERROR_CHECK_WITHOUT_ABORT(system::push_scene(HOME_SCENE_HELP, state));
             return true;
         default:
             return false; /* BACK at the root of Home is ignored by system */
     }
 }
 
-/* ---- Scene help ---- */
+/* ---- HelpScene ---- */
 
-void help_enter(uint8_t *state, bool restored) {
-    room_enter(state, restored);
+void HelpScene::enter(RoomState &state, bool restored) noexcept {
+    (void)restored;
+    if (state.selected >= item_count()) { state.selected = MASCOT_FLASHCARD; }
 }
 
-/* Popup over the room. After wake the frame holds the background frame, so the room is drawn first. */
-void help_draw(const uint8_t *state) {
-    const home_main_portrait_view_data_t room_data = room_view_data(state);
-    home_help_portrait_view_data_t       help_data{};
-    help_data.title = "Trợ giúp";
-    for (const ink_keymap_entry_t &entry : std::span{s_app_table.entries, s_app_table.count}) {
-        if (help_data.commands_count >= HOME_HELP_PORTRAIT_VIEW_COMMANDS_MAX - 1) { break; }
-        help_data.commands[help_data.commands_count++] = {
-            .gesture = gesture_label(entry.gesture),
-            .command = command_label(entry.command),
-        };
-    }
-    /* HOLD_AB_LONG belongs to system, so it is not in the app table. */
-    help_data.commands[help_data.commands_count++] = {.gesture = "A+B 30s", .command = "Ngủ"};
-    ink::draw_frame(s_canvas, TAG, INK_DISPLAY_INTENT_UI, INK_DISPLAY_FLAG_REDRAW_WINDOW, [&] {
-        draw_room_layers(room_data);
-        home_help_portrait_view_draw_help(&s_canvas, &help_data);
-    });
+void HelpScene::draw(const RoomState &state) const noexcept {
+    app_.submit_help(state);
 }
 
 /* A+B closes the popup; BACK is left to system, which pops the scene. */
-bool help_command(uint8_t *state, ink_keymap_command_t command) {
+bool HelpScene::command(RoomState &state, ink_keymap_command_t command) noexcept {
     (void)state;
-    if (command == COMMAND_HELP) { ESP_ERROR_CHECK_WITHOUT_ABORT(ink_system_scene_pop()); }
+    if (command == COMMAND_HELP) { ESP_ERROR_CHECK_WITHOUT_ABORT(system::pop_scene()); }
     return command != INK_KEYMAP_COMMAND_BACK;
 }
 
-/* Indexed by HOME_SCENE_*: same order as the enum. */
-constexpr std::array<ink_system_scene_t, HOME_SCENE_COUNT> s_scenes{
-    {
-     {.enter = room_enter, .command = room_command, .draw = room_draw, .keymap = nullptr}, /* HOME_SCENE_ROOM */
-        {.enter = help_enter, .command = help_command, .draw = help_draw, .keymap = nullptr}, /* HOME_SCENE_HELP */
-    }
-};
-
-/* ---- App ---- */
-
-/* Create the canvas the scene draws with; runs on the main task, after the display started. */
-esp_err_t home_start(const uint8_t *snapshot, size_t length) {
-    (void)snapshot; /* no app-level state */
-    (void)length;
-    ink_display_frame_info_t info;
-    const esp_err_t          error = ink_display_frame_info(&info);
-    if (error != ESP_OK) { return error; }
-    if (ink_ui_canvas_init(&s_canvas, &info, INK_UI_ROTATION_0) != INK_UI_OK) { return ESP_ERR_NOT_SUPPORTED; }
-    return ESP_OK;
-}
+constinit HomeApp s_home;
 
 } // namespace
 
-extern "C" const ink_system_app_t ink_app_home = {
-    .name          = "Home",
-    .start         = home_start,
-    .save          = nullptr,
-    .stop          = nullptr,
-    .app_table     = &s_app_table,
-    .scenes        = s_scenes.data(),
-    .scene_count   = HOME_SCENE_COUNT,
-    .shows_bar     = true,
-    .command_label = command_label,
-};
+App &app_home() noexcept {
+    return s_home;
+}
+
+} // namespace ink

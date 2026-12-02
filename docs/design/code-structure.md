@@ -12,7 +12,7 @@ logic dính FreeRTOS nên không test được trên PC, và code dần lệch k
 ```text
 CMakeLists.txt         project firmware
 cmake/ink.cmake        hàm CMake chung: ink_core_component, cờ build
-main/                  app_main: chỉ lắp các khối với nhau, không có logic
+main/                  app_main: chỉ lắp các khối với nhau, không có logic; C++23
 components/
   core/                thuần logic C++23 (không exception/RTTI/heap), không include gì của ESP-IDF; module có C gọi giữ thêm header API C
     ink_session/ ink_gesture/ ink_keymap/ ink_scene/ ink_bar/ ink_study/ ink_fsrs/ ink_record/ ink_ui/ ink_display_policy/ ink_display_profile/ ink_frame_slots/
@@ -44,7 +44,7 @@ Tên thư mục của component chính là tên component (luật của ESP-IDF)
 | Component | Tiền tố `ink_` | Tiền tố `ink_` | `ink_display`, `ink_hal` |
 | File và namespace | `.c`, `.h` | `.cpp`, `.hpp`, namespace `ink` (hoặc `ink::<khối>`) | `ink_cpp_example.hpp`, `ink::Example` |
 | Kiểu dữ liệu / class | `ink_<khối>_<tên>_t` | PascalCase trong namespace `ink`; symbol C dùng `ink_<khối>_<tên>_t` | `ink_gesture_event_t`, `FrameLease` |
-| Hàm public / method | `ink_<khối>_<động từ>` | Method trong class hoặc hàm trong `ink`; symbol xuất sang C dùng `extern "C"` và tiền tố `ink_` | `ink_study_next_card`, `ink_app_cpp_example` |
+| Hàm public / method | `ink_<khối>_<động từ>` | Method trong class hoặc hàm trong `ink`; symbol xuất sang C dùng `extern "C"` và tiền tố `ink_` | `ink_study_next_card`, `ink::app_home()` |
 | Hàm, biến nội bộ | `static`, không tiền tố; biến bắt đầu `s_` | `private` của class hoặc anonymous namespace trong `.cpp` | `choose_mode`, `s_state` |
 | Hàm nội bộ dùng chung trong component | `<khối>_<động từ>`, khai báo trong `<component>_internal.h` đặt cạnh `.c` (ngoài `include/`) | `<component>_internal.hpp` hoặc `.h` đặt cạnh `.cpp` (ngoài `include/`) | `input_log_gestures` trong `ink_input_internal.h` |
 | Header chỉ có kiểu dùng chung nhiều tầng | `<tiền tố>_types.h` trong core module thấp nhất; có `#ifdef __cplusplus extern "C"` guard, không có hàm, không include ESP-IDF | Include được từ cả C23 và C++23 | `ink_display_types.h`, `ink_gesture_types.h` |
@@ -101,17 +101,17 @@ Mỗi luật viết một lần trong hàm CMake chung (ví dụ `ink_core_compo
 ### Chuẩn C23 và C++23
 
 - **C23 (`-std=c23`):** giữ ở `ink_hal/`, `drivers/`, `ink_bsp/`, `ink_platform/`, `ink_u8g2/`, `ink_display/`, `ink_input/` và view sinh từ Figma (`*.gen.c`). Trên máy, ESP-IDF v6.1 biên dịch bằng `gnu23` (mặc định). Host test biên dịch khối C trong `core/` bằng `-std=c23 -pedantic`, nên không dùng phần mở rộng GNU.
-- **C++23 (`-fno-exceptions -fno-rtti`):** dùng cho `components/core/`, `components/ink_system/`, `components/apps/`. `core/` biên dịch bằng `-std=c++23`; `ink_system/` và `apps/` bằng `-std=gnu++23`, vì macro của ESP-IDF cần phần mở rộng GNU. Vẫn không dùng cú pháp ngoài C++23 trong code của repo: array designator `[X] = ...` bị `tools/check.py` chặn. Trên ESP-IDF tắt exception và RTTI (`CONFIG_COMPILER_CXX_EXCEPTIONS=n`, `CONFIG_COMPILER_CXX_RTTI=n`). Trên PC, `ink_core_component()` biên dịch `.cpp` với `-std=c++23 -fno-exceptions -fno-rtti -Wall -Wextra -Werror -pedantic`.
+- **C++23 (`-fno-exceptions -fno-rtti`):** dùng cho `components/core/`, `components/ink_system/`, `components/apps/` và `main/`. `core/` biên dịch bằng `-std=c++23`; `ink_system/`, `apps/` và `main/` bằng `-std=gnu++23`, vì macro của ESP-IDF cần phần mở rộng GNU. Vẫn không dùng cú pháp ngoài C++23 trong code của repo: array designator `[X] = ...` bị `tools/check.py` chặn. Trên ESP-IDF tắt exception và RTTI (`CONFIG_COMPILER_CXX_EXCEPTIONS=n`, `CONFIG_COMPILER_CXX_RTTI=n`). Trên PC, `ink_core_component()` biên dịch `.cpp` với `-std=c++23 -fno-exceptions -fno-rtti -Wall -Wextra -Werror -pedantic`.
 
 Code trong `core/` viết C++23. Core module có code C gọi thì giữ thêm header `.h` (API C) cho phía C:
 
 | Core module | API | Ai gọi |
 |---|---|---|
-| `bar`, `scene`, `session` | Class trong namespace `ink`, header `.hpp` | `ink_system` (C++23) |
+| `bar`, `scene`, `session` | Class trong namespace `ink`, header `.hpp` | `ink_system` (C++23); `scene` còn có `ink::SceneOf<State>` cho app |
 | `gesture` | Class `ink::GestureMachine` (`.hpp`), facade C (`.h`) | `.hpp`: `keymap`; `.h`: `ink_input.c` |
 | `frame_slots`, `display_policy` | C, `.h` | `ink_display.c` (frame_slots), `ink_display_task.c`, `ink_display_options.c` (display_policy) |
 | `display_profile` | C, `.h` | `ink_display_task.c` |
-| `keymap` | Hàm trong namespace `ink`, header `.hpp`; kiểu trong header C `ink_keymap_types.h` | `ink_system` (C++23); kiểu: `ink_system_app.h` |
+| `keymap` | Hàm trong namespace `ink`, header `.hpp`; kiểu trong header C `ink_keymap_types.h` | `ink_system` (C++23); kiểu: `ink_scene.hpp`, `ink_system_app.hpp` |
 | `ui` | C, `.h` | View sinh từ Figma (`*.gen.c`) |
 
 Facade C của `gesture` (`ink_gesture_c.cpp`) giữ object trong vùng byte của caller: `ink_gesture_state_t` là mảng
@@ -119,8 +119,9 @@ Facade C của `gesture` (`ink_gesture_c.cpp`) giữ object trong vùng byte c�
 kiểm con trỏ rồi gọi method. Object được chép vào vùng byte bằng phép gán, không dựng bằng placement new, vì
 `tools/check.py` cấm `new` trong `core/`. Thêm field vào class thì nâng `INK_GESTURE_STATE_SIZE` theo lỗi `static_assert`.
 
-App khai báo scene bằng bảng con trỏ hàm `const` (`ink_system_scene_t`), không dùng hàm `virtual`: bảng nằm trong flash,
-không cần static constructor.
+App và scene là class có hàm `virtual` (`ink::App`, `ink::SceneOf<State>`), mỗi app một object static khai báo
+`constinit`. Constructor là `constexpr`, nên object được dựng lúc biên dịch: không cần static constructor lúc boot,
+vtable nằm trong flash.
 
 App điện thoại và Kindle tự viết lại logic và chạy chung bộ test vector, không biên dịch lại code của máy, nên
 không cần giữ chuẩn cũ hơn.
@@ -144,15 +145,14 @@ Shell module đổi sang `esp_err_t` khi trả lên trên.
 | `shell` | Shell module có task và queue | `templates/components/ink_example_shell/` |
 | `driver` | Driver chip: operations, capabilities, init nhận chân qua tham số | `templates/components/ink_drv_example/` (làm theo interface mẫu `ink_hal_example`) |
 | `host_test` | Test trên PC bằng Unity (lấy mã nguồn Unity có sẵn trong ESP-IDF) | `templates/components/ink_example/test/` (C23) và `templates/components/ink_cpp_example/test/` (C++23) |
-| `app` | App C23 có `start`, `save`, `stop`, app table và một scene gốc | `templates/components/ink_app_example/` (dùng interface app của `ink_system`) |
-| `app_cpp` | App C++23 export `extern "C" const ink_system_app_t` | `templates/components/ink_app_cpp_example/` |
+| `app` | App C++23: class kế thừa `ink::App`, một scene gốc `ink::SceneOf<State>`, app table, view mẫu | `templates/components/ink_app_example/` (dùng interface app của `ink_system`) |
 
 `templates/components/ink_periph_examples/` chứa mẫu dùng đúng API ESP-IDF v6.1 cho từng ngoại vi: mỗi ngoại vi một file.
 
 `templates/` là một project ESP-IDF riêng, không nằm trong firmware. `tools/build_all.py` build cả firmware,
 `templates/` và host test, nên template hỏng là biết ngay.
 
-- Tạo khối mới: `tools/new.py <loại> <tên>` (loại: `core`, `core_cpp`, `shell`, `driver`, `app`, `app_cpp`; `app`/`app_cpp` tạo `components/apps/ink_app_<tên>/`). Script chép template và đổi tên theo quy tắc ở trên. AI luôn bắt đầu
+- Tạo khối mới: `tools/new.py <loại> <tên>` (loại: `core`, `core_cpp`, `shell`, `driver`, `app`; `app` tạo `components/apps/ink_app_<tên>/`). Script chép template và đổi tên theo quy tắc ở trên. AI luôn bắt đầu
   từ lệnh này, không tự viết từ đầu.
 - Docs chỉ ghi tên template, không chép code template vào docs.
 

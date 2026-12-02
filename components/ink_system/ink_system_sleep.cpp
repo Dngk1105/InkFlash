@@ -226,13 +226,17 @@ void SleepControl::save_and_draw_background() noexcept {
 
 } // namespace ink::system
 
-/* ---- API for apps ---- */
+/* ---- API for scenes ---- */
 
-void ink_system_keep_awake(uint32_t ms) {
-    static_assert(INK_SYSTEM_KEEP_AWAKE_MAX_MS == ink::kSessionKeepAwakeMaxMs, "keep awake caps differ");
-    ink::system::s_system.sleep().run_session(ink::SessionEventType::KeepAwake, ms);
+namespace ink::system {
+
+void keep_awake(uint32_t ms) noexcept {
+    static_assert(ink::kKeepAwakeMaxMs == ink::kSessionKeepAwakeMaxMs, "keep awake caps differ");
+    s_system.sleep().run_session(ink::SessionEventType::KeepAwake, ms);
 }
 
-void ink_system_sleep() {
-    ink::system::s_system.sleep().run_session(ink::SessionEventType::Sleep, 0);
+void sleep() noexcept {
+    s_system.sleep().run_session(ink::SessionEventType::Sleep, 0);
 }
+
+} // namespace ink::system

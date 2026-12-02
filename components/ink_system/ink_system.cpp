@@ -1,5 +1,5 @@
 /* Design: docs/design/tasks.md, docs/design/wake-session.md */
-#include "ink_system.h"
+#include "ink_system.hpp"
 
 #include "esp_attr.h"
 #include "esp_log.h"
@@ -131,14 +131,12 @@ esp_err_t create_queue_task() {
 
 constinit System s_system;
 
-esp_err_t System::start(const ink_system_config_t &config) noexcept {
-    if (config.display == nullptr || config.apps == nullptr || !AppHost::list_is_valid(std::span{config.apps, config.app_count})) {
-        return ESP_ERR_INVALID_ARG;
-    }
+esp_err_t System::start(const Config &config) noexcept {
+    if (config.display == nullptr || !AppHost::list_is_valid(config.apps)) { return ESP_ERR_INVALID_ARG; }
     if (config.idle_ms == 0 || config.wake_pin_mask == 0) { return ESP_ERR_INVALID_ARG; }
     if (s_queue != nullptr) { return ESP_ERR_INVALID_STATE; }
 
-    apps_.init(std::span{config.apps, config.app_count});
+    apps_.init(config.apps);
     if (sleep_.init(config.idle_ms, config.wake_pin_mask) != ESP_OK) { return ESP_ERR_INVALID_ARG; }
     const ink_display_frame_info_t frame_info = {
         .width  = config.display->capabilities.width,
@@ -160,7 +158,7 @@ esp_err_t System::start(const ink_system_config_t &config) noexcept {
      * fatal (app_main aborts through ESP_ERROR_CHECK). */
     error = create_queue_task();
     if (error != ESP_OK) { return error; }
-    error = ink_input_start(config.buttons, config.button_count, post_input, post_input_from_isr);
+    error = ink_input_start(config.buttons.data(), config.buttons.size(), post_input, post_input_from_isr);
     if (error != ESP_OK) { return error; }
 
     uint8_t *background = nullptr; /* rebuilt background frame; display copies it at start */
@@ -232,7 +230,6 @@ void System::run() noexcept {
 
 } // namespace ink::system
 
-esp_err_t ink_system_start(const ink_system_config_t *config) {
-    if (config == nullptr) { return ESP_ERR_INVALID_ARG; }
-    return ink::system::s_system.start(*config);
+esp_err_t ink::system::start(const Config &config) noexcept {
+    return s_system.start(config);
 }

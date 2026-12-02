@@ -5,7 +5,7 @@
 #include "esp_err.h"
 #include "esp_log.h"
 #include "ink_example.h"
-#include "ink_app_example.h"
+#include "ink_app_example.hpp"
 #include "ink_example_shell.h"
 #include "ink_keymap.hpp"
 
@@ -27,8 +27,9 @@ extern "C" void app_main() {
     }
     ESP_LOGI(TAG, "core action %d", action);
 
-    if (!ink::keymap_validate(nullptr, *ink_app_example.app_table)) {
-        ESP_LOGE(TAG, "app table of %s is invalid", ink_app_example.name);
+    const ink::App &app = ink::app_example();
+    if (!ink::keymap_validate(nullptr, app.app_table())) {
+        ESP_LOGE(TAG, "app table of %s is invalid", app.name());
         return;
     }
 

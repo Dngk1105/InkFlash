@@ -2,23 +2,30 @@
 
 /* app_main only wires modules together; no logic. Logs firmware version and board at boot (hardware-variants.md).
  * Any boot error is fatal: ESP_ERROR_CHECK aborts, and no module rolls back a failed start. */
-#include <stddef.h>
 #include "esp_app_desc.h"
 #include "esp_err.h"
 #include "esp_log.h"
-#include "ink_app_foundations.h"
-#include "ink_app_home.h"
+#include "ink_app_foundations.hpp"
+#include "ink_app_home.hpp"
 #include "ink_bsp.h"
-#include "ink_system.h"
+#include "ink_system.hpp"
 
-static const char *TAG = "main";
+#include <array>
+#include <cstddef>
 
-/* Apps built into the firmware; apps[0] is Home. EXTEND(main): add each new app here (tools/new.py app prints the reminder). */
-static const ink_system_app_t *const s_apps[] = {&ink_app_home, &ink_app_foundations};
+namespace {
 
-#define IDLE_MS 60000 /* no gesture for 60 s -> deep sleep (docs/design/wake-session.md) */
+constexpr const char *TAG = "main";
 
-void app_main(void) {
+constexpr uint32_t kIdleMs = 60000; /* no gesture for 60 s -> deep sleep (docs/design/wake-session.md) */
+
+/* Apps built into the firmware; apps[0] is Home. Each app is a static object, so the list is filled before app_main.
+ * EXTEND(main): add each new app here (tools/new.py app prints the reminder). */
+const std::array<ink::App *const, 2> s_apps{&ink::app_home(), &ink::app_foundations()};
+
+} // namespace
+
+extern "C" void app_main() {
     const esp_app_desc_t *app_description = esp_app_get_description();
     ESP_ERROR_CHECK(ink_bsp_init());
     /* TODO(main): add detected chips (IMU...) to this line once bsp probes them, as hardware-variants.md requires. */
@@ -28,14 +35,12 @@ void app_main(void) {
     ESP_ERROR_CHECK(ink_bsp_buttons(&buttons, &button_count));
     const ink_hal_display_device_t *display = nullptr;
     ESP_ERROR_CHECK(ink_bsp_display(&display));
-    const ink_system_config_t config = {
-        .buttons       = buttons,
-        .button_count  = button_count,
+    const ink::system::Config config = {
+        .buttons       = {buttons, button_count},
         .display       = display,
         .apps          = s_apps,
-        .app_count     = sizeof(s_apps) / sizeof(s_apps[0]),
-        .idle_ms       = IDLE_MS,
+        .idle_ms       = kIdleMs,
         .wake_pin_mask = ink_bsp_wake_pin_mask(),
     };
-    ESP_ERROR_CHECK(ink_system_start(&config));
+    ESP_ERROR_CHECK(ink::system::start(config));
 }

@@ -26,10 +26,10 @@ namespace {
 constexpr const char *TAG = "ink_system";
 
 const char *gesture_command_label(const BarLabels &labels, const ink_gesture_t &gesture) noexcept {
-    if (labels.command_label == nullptr || labels.app_table == nullptr) { return ""; }
+    if (labels.app == nullptr || labels.app_table == nullptr) { return ""; }
     const std::optional<ink_keymap_command_t> command = ink::keymap_lookup(labels.scene_table, *labels.app_table, gesture);
     if (!command) { return ""; }
-    return labels.command_label(*command);
+    return labels.app->command_label(*command);
 }
 
 const char *press_label(const BarLabels &labels, ink_gesture_button_t button) noexcept {
@@ -175,13 +175,16 @@ void BarView::refresh(const BarLabels &labels) noexcept {
 
 } // namespace ink::system
 
-/* ---- API for apps ---- */
+/* ---- API for scenes ---- */
 
-void ink_system_draw_bar(ink_ui_canvas_t *canvas) {
-    if (canvas == nullptr) { return; }
-    ink::system::s_system.bar().draw_into(*canvas);
+namespace ink::system {
+
+void draw_bar(ink_ui_canvas_t &canvas) noexcept {
+    s_system.bar().draw_into(canvas);
 }
 
-void ink_system_notice(const char *text) {
-    ink::system::s_system.bar().set_notice(text);
+void notice(const char *text) noexcept {
+    s_system.bar().set_notice(text);
 }
+
+} // namespace ink::system
