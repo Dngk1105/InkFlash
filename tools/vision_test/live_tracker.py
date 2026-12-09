@@ -348,6 +348,13 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     .info-bar { padding: 8px 12px; font-size: 11px; background: #161b22; border-top: 1px solid #30363d; display: flex; justify-content: space-between; align-items: center; }
     .toast { color: #58a6ff; font-weight: bold; }
     .metric-chip { background: #21262d; padding: 4px 8px; border-radius: 4px; font-size: 11px; border: 1px solid #30363d; }
+    .warped-stage { position: relative; padding: 12px; background: #0b0e14; display: flex; justify-content: center; align-items: center; }
+    .warped-stage img { max-height: 76vh; width: auto; max-width: 100%; border: 2px solid #388bfd; border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,0.6); cursor: zoom-in; user-select: none; -webkit-user-drag: none; }
+    .fs-exit-btn { display: none; position: absolute; top: 14px; right: 14px; z-index: 10000; background: rgba(13, 17, 23, 0.78); border-color: #58a6ff; color: #f0f6fc; opacity: 0.78; }
+    .fs-exit-btn:hover { opacity: 1; background: rgba(31, 111, 235, 0.9); }
+    .warped-stage:fullscreen, .warped-stage.is-fullscreen { position: fixed; inset: 0; width: 100vw; height: 100vh; padding: 0; background: #000; z-index: 9999; }
+    .warped-stage:fullscreen img, .warped-stage.is-fullscreen img { width: 100%; height: 100%; max-width: 100vw; max-height: 100vh; object-fit: contain; border: none; border-radius: 0; box-shadow: none; cursor: zoom-out; }
+    .warped-stage:fullscreen .fs-exit-btn, .warped-stage.is-fullscreen .fs-exit-btn { display: inline-block; }
   </style>
 </head>
 <body>
@@ -387,10 +394,14 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     <div class="card">
       <div class="card-header">
         <span id="warped-header">Màn hình E-ink 3x Supersampling</span>
-        <span style="color: #388bfd;">Flat-Field Corrected</span>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="color: #388bfd;">Flat-Field Corrected</span>
+          <button class="btn" id="btn-warped-fs" onclick="toggleWarpedFullscreen()" title="Xem toàn màn hình (F hoặc double-click)">&#x26F6; Full Screen</button>
+        </div>
       </div>
-      <div style="padding: 12px; background: #0b0e14; display: flex; justify-content: center;">
-        <img src="/stream/warped" alt="Warped Screen" style="max-height: 76vh; width: auto; max-width: 100%; border: 2px solid #388bfd; border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,0.6);">
+      <div class="warped-stage" id="warped-stage">
+        <img id="warped-img" src="/stream/warped" alt="Warped Screen" ondblclick="toggleWarpedFullscreen()" title="Double-click hoặc nhấn F để xem toàn màn hình">
+        <button class="btn fs-exit-btn" id="btn-warped-fs-exit" onclick="exitWarpedFullscreen()">Thoát Full Screen (Esc)</button>
       </div>
       <div style="padding: 10px 12px; font-size: 11px; border-top: 1px solid #30363d; line-height: 1.6;">
         <div style="display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap;">
@@ -399,6 +410,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         </div>
         <p>&bull; <b>Bù sáng Flat-field</b>: San phẳng dốc sáng, triệt tiêu bóng lóa đèn trần.</p>
         <p>&bull; <b>Khóa AE/AF trên iPhone</b>: Giữ nét hiển vi cho các hạt mực.</p>
+        <p>&bull; <b>Full Screen</b>: Nhấn nút <b>Full Screen</b>, double-click ảnh, hoặc phím <code>F</code>.</p>
         <p>&bull; <b>AI Snapshot API</b>: <code>GET /snapshot</code> (trả về trong 5ms).</p>
       </div>
     </div>
@@ -417,6 +429,8 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     const coordReadout = document.getElementById('coord-readout');
     const warpedHeader = document.getElementById('warped-header');
     const targetChip = document.getElementById('target-chip');
+    const warpedStage = document.getElementById('warped-stage');
+    const btnWarpedFs = document.getElementById('btn-warped-fs');
 
     let nativeW = 2560;
     let nativeH = 1440;
@@ -657,6 +671,63 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       updateUIState();
       showToast(`Đã xoay ${targetW}×${targetH}!`);
     }
+
+    function isWarpedFullscreen() {
+      return document.fullscreenElement === warpedStage || warpedStage.classList.contains('is-fullscreen');
+    }
+
+    function syncFullscreenUI() {
+      const active = isWarpedFullscreen();
+      btnWarpedFs.innerText = active ? 'Thoát Full Screen' : '⛶ Full Screen';
+      btnWarpedFs.className = active ? 'btn btn-active' : 'btn';
+    }
+
+    async function enterWarpedFullscreen() {
+      if (warpedStage.requestFullscreen) {
+        try {
+          await warpedStage.requestFullscreen();
+          syncFullscreenUI();
+          return;
+        } catch (e) {}
+      }
+      warpedStage.classList.add('is-fullscreen');
+      syncFullscreenUI();
+    }
+
+    async function exitWarpedFullscreen() {
+      if (document.fullscreenElement === warpedStage && document.exitFullscreen) {
+        try {
+          await document.exitFullscreen();
+        } catch (e) {}
+      }
+      warpedStage.classList.remove('is-fullscreen');
+      syncFullscreenUI();
+    }
+
+    function toggleWarpedFullscreen() {
+      if (isWarpedFullscreen()) {
+        exitWarpedFullscreen();
+      } else {
+        enterWarpedFullscreen();
+      }
+    }
+
+    document.addEventListener('fullscreenchange', () => {
+      if (document.fullscreenElement !== warpedStage) {
+        warpedStage.classList.remove('is-fullscreen');
+      }
+      syncFullscreenUI();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+      if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        toggleWarpedFullscreen();
+      } else if (e.key === 'Escape' && warpedStage.classList.contains('is-fullscreen')) {
+        exitWarpedFullscreen();
+      }
+    });
 
     function showToast(msg) {
       toast.innerText = msg;
