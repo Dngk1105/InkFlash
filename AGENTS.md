@@ -16,6 +16,7 @@ Không đọc hết `docs/`. Bắt đầu từ `docs/architecture.md`: toàn c�
 - Code tuân thủ docs. Thấy code lệch docs hoặc lệch template: cảnh báo người làm và viết lại cho khớp.
 - Kiến trúc chốt cùng người làm từng phần. Chưa chốt thì bàn trong chat, không ghi vào docs.
 - Thông số phần cứng chưa có trong `docs/hardware/` thì hỏi, không đoán.
+- Biết thêm thông số phần cứng (datasheet, số đo, tra ESP-IDF): ghi ngay vào `docs/hardware/parts/<linh-kiện>/`. Datasheet lưu vào `source/`, mỗi số ghi kèm nguồn (`source/x.pdf` tr.N) và trạng thái (`Đọc từ datasheet, chưa đo` / `Đã đo trên <board>, <ngày>`). Số đo lệch datasheet: ghi cả hai.
 - Viết code ESP-IDF: chép từ `templates/`, không viết API theo trí nhớ. Tra thêm: docs offline v6.1 → MCP
   `espressif-docs` (bản mới nhất, phải đối chiếu lại v6.1) → web.
 - Ngôn ngữ và ranh giới C23 / C++23: giữ C23 (`-std=c23`) cho HAL, driver, `platform`, `u8g2`, `display`, `input` và view Figma (`*.gen.c`); dùng C++23 (`-fno-exceptions -fno-rtti`; `-std=c++23` cho core, `-std=gnu++23` cho các thư mục còn lại) cho `components/core/`, `components/ink_system/`, `components/apps/`, `main/`.
