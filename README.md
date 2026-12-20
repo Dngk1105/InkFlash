@@ -17,11 +17,10 @@ flowchart LR
 
 - **Kiến trúc tổng thể & bảng component tự sinh:** [docs/architecture.md](docs/architecture.md)
 - **Yêu cầu sản phẩm:** [docs/requirements.md](docs/requirements.md)
-- **Nhật ký quyết định kiến trúc (ADR):** [docs/decisions.md](docs/decisions.md)
 - **Mục tiêu chất lượng & số đo phần cứng (BB0):** [docs/benchmarks.md](docs/benchmarks.md)
 - **Quy ước viết docs 3 tầng & drift gate:** [docs/writing-docs.md](docs/writing-docs.md)
 - **Tài liệu tự sinh từ code:** [docs/generated/api-index.md](docs/generated/api-index.md), [docs/generated/status.md](docs/generated/status.md), [docs/generated/visuals-status.md](docs/generated/visuals-status.md)
-- **Hướng dẫn cho Agent:** [AGENTS.md](AGENTS.md) · [CLAUDE.md](CLAUDE.md) · [docs/AGENT-DOCS-MIGRATION.md](docs/AGENT-DOCS-MIGRATION.md)
+- **Hướng dẫn cho Agent:** [AGENTS.md](AGENTS.md) · [CLAUDE.md](CLAUDE.md)
 
 ## Lệnh nhanh (Terminal ESP-IDF v6.1)
 

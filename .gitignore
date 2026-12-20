@@ -84,11 +84,13 @@ Desktop.ini
 build-host/
 build-render/
 build-practice/
-# archify
-.archify
 
 # Cache và cấu hình cục bộ của công cụ
 .cache/
 .claude/
 .claude/agy-runs/
 tools/vision_test/captures/
+
+# File do host test và build template sinh ra
+ink_ui_preview.pbm
+templates/dependencies.lock

@@ -80,7 +80,6 @@ Mỗi file tự đứng được; chỉ mở file khớp với vấn đề.
 | Gặp vấn đề | Đọc |
 |---|---|
 | Sản phẩm cần làm gì, tính năng có trong phạm vi không | [requirements.md](requirements.md) |
-| Lý do chọn các quyết định kiến trúc chính (ADR) để bảo vệ thiết kế / làm báo cáo | [decisions.md](decisions.md) |
 | Mục tiêu chất lượng và số đo phần cứng thực tế trên BB0 | [benchmarks.md](benchmarks.md) |
 | Tra nhanh public header, danh sách `TODO`/`REVIEW`/`WARN`, trạng thái đánh dấu sơ đồ HTML | [generated/api-index.md](generated/api-index.md), [generated/status.md](generated/status.md), [generated/visuals-status.md](generated/visuals-status.md) |
 | Module này có được gọi module kia không; logic dính FreeRTOS nên khó test; muốn thêm biến toàn cục; một thông tin nằm hai nơi; định làm sẵn cho tính năng chưa có | [design/principles.md](design/principles.md) |
@@ -102,4 +101,3 @@ Mỗi file tự đứng được; chỉ mở file khớp với vấn đề.
 | Viết hoặc sửa docs (mô hình 3 tầng, drift gate) | [writing-docs.md](writing-docs.md) |
 | Viết comment trong code, comment có cần không, comment lệch code | [writing-comments.md](writing-comments.md) |
 | Làm visualize, file mô phỏng chạy trên trình duyệt, mô phỏng lệch code C | [writing-visualizations.md](writing-visualizations.md) |
-| Di chuyển các file docs cũ sang mô hình 3 tầng và cập nhật đồng loạt HTML | [AGENT-DOCS-MIGRATION.md](AGENT-DOCS-MIGRATION.md) |
