@@ -2,67 +2,58 @@
 
 ## Vấn đề
 
-Ví dụ: một màn menu thiết kế theo thói quen LCD có thanh chọn đen kín cả hàng, chạy lên xuống theo nút bấm, vẽ bằng
-intent `UI`. Mỗi lần thanh chọn rời một mục rồi quay lại, mọi pixel của mục đó đổi màu hai lần và cộng debt 2 + 2.
-Thanh chọn đi qua cùng một mục hai lượt là pixel ở đó chạm debt ceiling 8. Nếu người dùng đang bấm liên tục, display
-lắc cả hàng 240 px đó trong 640 ms (cleanup fast); nếu không, cả màn chớp đen trắng khoảng 2,8 s (cleanup strong).
-Mũi tên 16 × 16 px cũng tích debt như vậy, nhưng lần lắc chỉ chạm 256 pixel cạnh lề, gần như không ai thấy, và bóng mờ
-nếu còn cũng chỉ nhỏ bằng mũi tên.
+Một màn menu thiết kế theo thói quen LCD thường đảo màu cả hàng bằng intent `UI`. Mỗi lần thanh chọn rời rồi quay lại
+một mục, mọi pixel trong hàng đó đều cộng debt nhanh gấp đôi. Khi chạm debt ceiling, display buộc phải cleanup fast cả
+hàng hoặc cleanup strong chớp toàn màn. Trong khi đó, một mũi tên nhỏ cạnh lề dù cùng mức debt nhưng chỉ lắc rất ít
+pixel và ít gây khó chịu.
 
-Panel e-ink không giống LCD ở ba điểm:
+Panel e-ink khác LCD ở ba điểm:
 
-- Mỗi lần vẽ mất 240–340 ms, không phải 16 ms. Panel chỉ đổi khi được vẽ, và giữ hình khi mất nguồn.
-- Mỗi lần đổi màu, pixel giữ lại một ít điện tích và màu chưa tới đích (xám, viền, bóng ảnh cũ). Display ghi phần còn thiếu
-  này thành debt theo từng pixel, rồi làm sạch bằng cleanup. Cleanup mạnh nhất chớp cả màn.
-- Cách app vẽ quyết định mức debt và số lần chớp. Display không sửa được một thiết kế đổi quá nhiều pixel.
+- Thời gian quét chậm hơn nhiều so với LCD; panel chỉ đổi khi được vẽ và giữ nguyên hình khi mất nguồn.
+- Mỗi lần đổi màu để lại một phần điện tích dư (xám, viền, bóng mờ), được display theo dõi thành debt và làm sạch bằng
+  cleanup; cleanup mạnh nhất chớp cả màn.
+- Cách app bố trí pixel quyết định tốc độ tích debt và tần suất chớp. Display không sửa thay một thiết kế đổi quá nhiều
+  pixel.
 
-File này là luật cho người thiết kế màn và người viết app. Cơ chế bên dưới (intent, debt, cleanup, profile) nằm ở
-`docs/design/display/display.md`; họa cụ vẽ nằm ở `docs/design/ui.md`; app, scene, command nằm ở
-`docs/design/app-framework.md`. File này chỉ chép lại phần app cần biết.
+Tài liệu này là hướng dẫn chọn intent/flag và thiết kế bố cục cho app. Cơ chế bên dưới xem
+`docs/design/display/display.md`, họa cụ xem `docs/design/ui.md`, vòng đời app xem `docs/design/app-framework.md`.
 
 ## Cách xử lý
 
 ### Những gì app cần biết về display
 
-| Khái niệm | Nghĩa với app | Số mặc định |
-|---|---|---|
-| Frame | Ảnh 1 bit cả màn, 240 × 416 theo chiều gốc của panel. Frame acquire được đã có sẵn ảnh của lần submit gần nhất | 3 frame trong RAM nội |
-| Intent | App nói frame chứa gì; display chọn waveform theo đó | `AUTO`, `TEXT`, `UI`, `PAGE` |
-| Flag | Yêu cầu thêm cho một frame | `DEFER_CLEANUP`, `REDRAW_WINDOW`; `BEFORE_SLEEP` chỉ `system` dùng |
-| Debt | Mỗi pixel đổi màu cộng debt weight của intent | `TEXT` 1, `UI` 2, `PAGE` 1; tối đa 15 |
-| Debt ceiling | Pixel sắp vượt ngưỡng này thì display làm sạch ngay trong lần vẽ đó | 8; trong active period tăng dần tới 15 |
-| Active period | Frame tới trong 2 s sau frame trước. Lúc đó display ưu tiên cleanup fast thay cho cleanup strong | 2 s |
-| Cleanup strong | Chớp cả màn, làm sạch mọi pixel, debt về 0 | 2,52 s (`tr4`, 20–30 °C) + 240 ms lượt đẩy |
-| Cleanup fast | Chỉ lắc các pixel bẩn trong changed window, vẽ luôn frame mới | 640 ms (`clean_full50`) |
-| Idle | Không có frame mới trong 20 s và còn debt: display tự chạy cleanup strong | `strong_ms` = 20 s |
+Các thông số mặc định (số frame, trọng số debt, debt ceiling, ngưỡng `debt_page`, `active_ms`, `fast_limit`, thời gian
+cleanup stage, `auto_ui_percent`) sống tại `ink_frame_slots.h`, `ink_display_policy.h`, `ink_display.h` và
+`ink_display_options.c`. App không chép cứng các con số này vào logic.
 
-Thời gian một lần vẽ theo intent:
+| Khái niệm | Ý nghĩa với app |
+|---|---|
+| Frame | Ảnh 1 bit cả màn theo `frame info` (`ink_display_frame.h`). Frame vừa acquire đã chứa sẵn ảnh của lần submit trước |
+| Intent | App khai loại nội dung (`AUTO`, `TEXT`, `UI`, `PAGE`); display chọn preset tương ứng |
+| Flag | Yêu cầu thêm cho một frame (`DEFER_CLEANUP`, `REDRAW_WINDOW`; `BEFORE_SLEEP` chỉ `system` dùng) |
+| Debt và debt ceiling | Mỗi pixel đổi màu cộng `debt_weight` của intent; sắp vượt ceiling thì display cleanup ngay trong lần vẽ |
+| Active period | Frame tới liên tục trong `active_ms` khiến display ưu tiên cleanup fast thay cho cleanup strong |
+| Cleanup strong | Chớp cả màn, làm sạch toàn bộ pixel và đưa debt về 0 |
+| Cleanup fast | Lắc các pixel bẩn trong changed window và vẽ luôn frame mới |
+| Cleanup khi idle | Không có frame mới trong `strong_ms` mà còn debt thì display tự chạy cleanup strong |
 
-| Intent | Profile | DRF | Hợp với |
-|---|---|---|---|
-| `UI` | `lut10f50` | 240 ms | Con trỏ, mục chọn, nút nhỏ |
-| `TEXT` | `tr8` | 340 ms | Trang chữ để đọc |
-| `PAGE` | Cleanup fast cả changed window (`clean_full50`); cleanup strong nếu debt lớn nhất ≥ 6 hoặc đã đủ 4 lần cleanup fast | 640 ms hoặc khoảng 2,8 s | Sang scene khác |
-
-Display tự làm mọi việc làm sạch. App không vẽ frame trắng rồi frame đen để "xoá bóng", và không tự đặt timer để làm sạch.
-Hai việc đó cộng debt và gây chớp thừa.
+Display tự quản lý mọi việc làm sạch. App không vẽ xen kẽ frame trắng/đen để "xoá bóng" và không tự đặt timer cleanup:
+hai việc đó cộng debt và gây chớp thừa.
 
 ### Một vòng vẽ của app
 
-Ví dụ: người dùng bấm nút lật thẻ ở app Flashcard.
+1. App nhận command (không biết nút vật lý), cập nhật state của scene.
+2. App acquire frame (đã chứa ảnh cũ) và bind canvas (qua `FrameLease` hoặc `ink::draw_frame()`).
+3. Chỉ vẽ lại phần nội dung thay đổi; phần không đổi giữ nguyên.
+4. App submit với intent và flag phù hợp.
 
-1. App nhận command (không biết nút nào), đổi state của scene.
-2. App gọi acquire. Frame đã có mặt trước của thẻ.
-3. App bind canvas vào frame, tô trắng vùng chữ cũ, vẽ chữ mặt sau. Phần không đổi (viền thẻ, tiêu đề) giữ nguyên.
-4. App submit với intent `TEXT`.
+Quy tắc khi submit:
 
-Luật:
-
-- Chỉ vẽ lại phần nội dung đổi. Tô lại cả màn rồi vẽ lại y hệt cũng không sao, vì display so với shown frame và chỉ tính pixel
-  đổi màu. Nhưng vẽ một pixel khác đi là cộng debt cho pixel đó.
-- Không lo submit dồn dập. Người dùng bấm nhanh hơn panel thì frame pending cũ bị drop; chỉ frame mới nhất được vẽ.
-- Submit frame giống hệt shown frame thì display không vẽ, không cộng debt.
-- Một frame mang một intent. Frame có cả chữ và nút thì chọn intent của phần quan trọng hơn, hoặc tách hai frame.
+- Tô lại cả màn rồi vẽ y hệt cũng không cộng thêm debt (display so với shown frame), nhưng vẽ lệch dù 1 pixel sẽ cộng
+  debt cho pixel đó.
+- Không cần tự chống submit dồn dập: frame pending cũ bị drop khi có frame mới hơn.
+- Frame giống hệt shown frame không gây DRF và không cộng debt.
+- Một frame mang một intent; màn lẫn chữ và nút thì chọn intent của phần quan trọng hơn hoặc tách hai nhịp.
 
 ### Chọn intent và flag
 
@@ -71,72 +62,62 @@ Luật:
 | Di chuyển con trỏ, đổi mục chọn trong menu | `UI` | |
 | Lật thẻ, sang trang chữ trong cùng scene | `TEXT` | |
 | Mở scene mới, quay lại scene trước (`BACK`) | `PAGE` | |
-| Mở popup đè lên nội dung, và lúc đóng popup | `UI` hoặc `TEXT` | `REDRAW_WINDOW` |
-| Chuỗi frame phải hiện liền mạch (đếm ngược, hiệu ứng nhiều bước) | Theo nội dung | `DEFER_CLEANUP` ở mọi frame của chuỗi, bỏ ở frame cuối |
+| Mở hoặc đóng popup đè lên nội dung | `UI` hoặc `TEXT` | `REDRAW_WINDOW` |
+| Chuỗi frame phải hiện liền mạch (đếm ngược, hiệu ứng) | Theo nội dung | `DEFER_CLEANUP` ở các frame đầu, bỏ ở frame cuối |
 | Không chắc | `AUTO` | |
 
-`AUTO` thành `UI` khi changed window nhỏ hơn 10 % diện tích panel, còn lại thành `TEXT`.
-
-**Vẽ hai nhịp.** Thẻ có viền và chữ: submit viền với `UI` (240 ms), rồi vẽ chữ vào cùng frame và submit với `TEXT`.
-Người dùng thấy phản hồi sớm, chữ hiện rõ sau. Scene submit frame chữ sau khi report của frame viền tới main queue
-(`ink::system::wait_report()`, rồi `after_report()` của scene), không tự chờ bằng delay.
-
-**`REDRAW_WINDOW`.** Ví dụ: popup nền đen mở đè lên trang chữ. Pixel chữ vốn đen dưới popup đi đen → đen, nên không
-được kéo, và chữ cũ hiện mờ trong khối đen (đo trên BB0). Có flag, display lắc mọi pixel trong changed window bằng
-cleanup fast (640 ms). Đặt flag ở cả frame mở và frame đóng popup. Không đặt flag cho thay đổi thường: mỗi frame có
-flag là một lần cleanup fast, và sau 4 lần cleanup fast thì lần thứ 5 thành cleanup strong.
+- **`AUTO`:** chọn `UI` khi changed window nhỏ hơn `auto_ui_percent` diện tích panel, ngược lại chọn `TEXT`.
+- **Vẽ hai nhịp:** với màn có cả viền và chữ (ví dụ mặt thẻ), submit viền với `UI` để phản hồi nhanh, sau đó gọi
+  `ink::system::wait_report()` và vẽ chữ với `TEXT` trong `after_report()`. Không tự chờ bằng delay.
+- **`REDRAW_WINDOW`:** popup nền đen đè lên chữ đen tạo chuyển tiếp đen → đen nên chữ cũ hiện mờ nếu không lắc pixel
+  (đo trên BB0). Đặt flag ở cả frame mở và frame đóng popup. Không lạm dụng cho thay đổi thường vì mỗi lần dùng đều tính
+  vào bộ đếm `fast_limit` dẫn tới cleanup strong.
 
 ### Design system cho panel 1 bit
 
-**Lưới.** Màn dọc 240 × 416. Đặt mép trái và mép phải của thành phần hay đổi (con trỏ, ô chọn, vùng chữ đổi) trên bội
-của 8 px. Display căn changed window theo 8 px; thành phần lệch lưới kéo theo pixel thừa vào window.
-
-**Màu.** Chỉ có đen và trắng. Xám là pattern Bayer 4 × 4 do canvas dựng từ paint; app viết màu mong muốn, không tự vẽ
-chấm.
+- **Lưới theo `x_align`:** đặt mép trái và mép phải của thành phần hay đổi (con trỏ, ô chọn, vùng chữ đổi) trên bội của
+  `capabilities.x_align` (`ink_hal_display.h`) để không kéo pixel thừa vào changed window.
+- **Màu và dither:** chỉ có đen và trắng; màu xám do canvas dựng pattern dither theo paint (`ink_ui.h`), app không tự
+  vẽ chấm.
 
 | Dùng | Nên | Tránh |
 |---|---|---|
-| Chữ | Đen trên trắng | Xám (chữ xám bị làm thành đen hoặc trắng theo ngưỡng 50 %) |
-| Nền, khối lớn | Trắng; đen đặc khi cần nhấn | Xám 50 % diện rộng nằm trên khối đen. Đo trên BB0: dither gần bàn cờ ở các hàng quét trước làm khối đen ở hàng quét sau (phía cáp FPC) xám đi. Lượt đẩy sau cleanup strong sửa được lúc cleanup, các lần vẽ `TEXT`/`UI` không có lượt đẩy |
-| Phân vùng | Đường viền 1–2 px, khoảng trắng | Sọc ngang 1 px diện rộng: cùng hiện tượng như dither 50 % |
+| Chữ | Đen trên trắng | Chữ xám (bị làm tròn đen/trắng theo ngưỡng 50 %) |
+| Nền, khối lớn | Trắng; đen đặc khi cần nhấn | Dither gần bàn cờ (50 %) diện rộng đặt phía trên khối đen: đo trên BB0, khối đen ở hàng quét sau (phía cáp FPC) bị xám khi vẽ `TEXT`/`UI` |
+| Phân vùng | Đường viền mảnh, khoảng trắng | Sọc ngang 1 px diện rộng (cùng hiện tượng như dither 50 %) |
 
-**Thành phần đổi theo nút bấm.** Giữ số pixel đổi màu mỗi lần bấm nhỏ nhất có thể. Số pixel không làm debt ceiling tới
-chậm hơn, vì debt tính theo từng pixel; nhưng nó quyết định vùng bị lắc khi cleanup fast và vùng còn bóng mờ.
+- **Giữ ít pixel đổi màu:** dù debt tính theo từng pixel, diện tích đổi quyết định vùng bị lắc khi cleanup fast và độ
+  lộ bóng mờ.
 
 | Thành phần | Nên | Tránh |
 |---|---|---|
-| Mục đang chọn | Mũi tên, chấm, hoặc viền đậm quanh mục | Đảo màu cả hàng (đen kín) |
-| Tiến độ | Thanh mảnh, mỗi bước tô thêm một đoạn | Vẽ lại cả thanh mỗi bước |
+| Mục đang chọn | Mũi tên, chấm, hoặc viền đậm quanh mục | Đảo màu đen kín cả hàng |
+| Tiến độ | Thanh mảnh, tô thêm đoạn mới mỗi bước | Vẽ lại cả thanh mỗi bước |
 | Số đếm | Vùng số cố định, chỉ đổi chữ số | Đổi bố cục khi số đổi độ dài |
-| Popup | Viền và nền trắng, đặt cố định; dùng `REDRAW_WINDOW` | Popup nền đen lớn mở đóng liên tục |
+| Popup | Viền và nền trắng, vị trí cố định; dùng `REDRAW_WINDOW` | Popup nền đen lớn mở đóng liên tục |
 
-**Bố cục ổn định giữa các scene.** Tiêu đề, chân trang và lề giữ cùng vị trí ở mọi scene. Khi đổi scene, phần đứng
-yên không đổi màu, không cộng debt, và lần `PAGE` ít khi phải cleanup strong.
-
-**Chữ.** Font hiện có là GNU Unifont 16 px, đủ dấu tiếng Việt. Dùng họa cụ chữ của `ui` để xuống dòng, cắt dấu ba chấm và
-căn lề, không tự tính toạ độ từng chữ.
+- **Bố cục ổn định giữa các scene:** giữ cố định tiêu đề, chân trang và lề ở mọi scene để đổi scene ít đổi màu và ít
+  chạm ngưỡng cleanup strong của `PAGE`.
+- **Chữ:** dùng họa cụ chữ của `ui` để tự xuống dòng, cắt dấu ba chấm và căn lề; danh sách font xem `ink_ui.h`.
 
 ### Khi nào màn chớp
 
-Người dùng chấp nhận chớp khi đang không nhìn kỹ, và khó chịu khi đang đọc. App thiết kế sao cho lần chớp rơi vào lúc
-đổi scene hoặc lúc idle.
+Thiết kế app sao cho lần chớp rơi vào lúc đổi scene hoặc khi idle, tránh rơi vào lúc người dùng đang đọc.
 
 | Màn chớp khi | Ai gây | App làm gì |
 |---|---|---|
-| Idle 20 s mà còn debt | Display | Không làm gì: đây là cách làm sạch chính |
-| `PAGE` khi debt lớn nhất ≥ 6, hoặc lần cleanup fast thứ 5 | Display | Dùng `PAGE` cho lần đổi scene, nơi chớp ít gây khó chịu |
-| Pixel vượt debt ceiling ngoài active period | Display | Giảm số pixel đổi mỗi lần bấm (mục trên) |
-| Lần cleanup fast thứ 5 kể từ cleanup strong gần nhất | Display | Không đặt `REDRAW_WINDOW` cho thay đổi thường |
-| Trước khi ngủ, còn debt | `system` | Không làm gì |
-| Cold boot, sau lỗi vẽ | Display | Không làm gì |
+| Idle đạt `strong_ms` mà còn debt | `display` | Không làm gì: đây là cơ chế làm sạch chính |
+| `PAGE` khi debt đạt `debt_page`, hoặc đạt `fast_limit` | `display` | Dùng `PAGE` khi chuyển scene |
+| Vượt debt ceiling ngoài active period | `display` | Giảm số pixel đổi ở mỗi lần bấm |
+| Đạt `fast_limit` lần cleanup fast liên tiếp | `display` | Không đặt `REDRAW_WINDOW` cho thay đổi thường |
+| Trước khi ngủ mà còn debt | `system` | Không làm gì |
+| Cold boot, sau lỗi vẽ hoặc brownout | `display` | Không làm gì |
 
-Debt ceiling là chỗ display được phép chớp cả màn để đảm bảo màn sạch. App không tắt được cơ chế này, chỉ hoãn cleanup
-stage bằng `DEFER_CLEANUP`.
+App không tắt được debt ceiling, chỉ có thể hoãn cleanup stage khi idle bằng `DEFER_CLEANUP`.
 
 ### Kiểm tra một màn trước khi xong
 
-1. Vẽ màn trên board, bấm qua mọi thao tác chính 20 lần liên tục. Đếm số lần chớp cả màn.
-2. Để yên 20 s cho cleanup strong chạy, rồi nhìn ô đen gần cáp FPC (cạnh dưới khi màn dọc): phải đen đều như ô đen ở
-   phía trên.
-3. Mở rồi đóng mọi popup 5 lần: không còn chữ mờ dưới vùng popup.
-4. Chụp màn bằng `tools/vision_test/capture.py` khi cần so trước và sau một thay đổi.
+1. Chạy mọi thao tác chính liên tục trên board và đếm số lần chớp cả màn.
+2. Để idle đủ `strong_ms` cho cleanup strong chạy, kiểm tra vùng đen gần cáp FPC phải đen đều như vùng phía trên.
+3. Mở và đóng mọi popup nhiều lần: không còn chữ mờ dưới vùng popup.
+4. Chụp màn bằng `tools/vision_test/capture.py` để đối chiếu trước và sau thay đổi.

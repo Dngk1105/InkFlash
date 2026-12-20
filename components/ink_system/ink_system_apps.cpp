@@ -265,10 +265,10 @@ void AppHost::show_top_scene(bool call_enter) noexcept {
     top->scene.on_draw(top->state);
 }
 
-/* Close the open app: stop it and forget its stack. */
+/* Close the open app: save its state into the RTC slot, stop it and forget its stack. */
 void AppHost::close() noexcept {
     if (app_ == nullptr) { return; }
-    /* TODO(system): call save() into the RTC slot of the app before closing; the slot belongs to the session block. */
+    sleep_.save_app_slot();
     /* TODO(system): debug build: log when the heap after stop() differs from the heap before start() (leak check). */
     app_->stop();
     app_         = nullptr;

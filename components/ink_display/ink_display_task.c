@@ -199,13 +199,16 @@ static void record_drive(ink_display_report_t *report, ink_display_rect_t window
     report->driver     = result->timing;
 }
 
-/* REVIEW(display): a failed power_off still sets power_on = false, while the driver keeps its own power_on; after a
- * failed POF the two disagree. Pick one source of truth. */
 static void power_off(ink_display_report_t *report) {
-    report->action        = INK_DISPLAY_ACTION_POWER_OFF;
-    report->error         = display_device()->operations->power_off(display_device()->context);
-    s_task_state.power_on = false;
-    if (report->error != ESP_OK) { ESP_LOGE(TAG, "power_off: %s", esp_err_to_name(report->error)); }
+    report->action = INK_DISPLAY_ACTION_POWER_OFF;
+    report->error  = display_device()->operations->power_off(display_device()->context);
+    if (report->error == ESP_OK) {
+        s_task_state.power_on = false;
+    } else {
+        /* Keep power_on true to match the driver; defer the next idle retry by power_off_ms. */
+        s_task_state.last_drive_ms = ink_platform_now_ms();
+        ESP_LOGE(TAG, "power_off: %s", esp_err_to_name(report->error));
+    }
 }
 
 /* One cleanup over new_plane, at draw time (cleanup fast) or while idle: build the old plane (new_plane with the cleaned
@@ -325,7 +328,10 @@ static uint32_t run_idle(void) {
         ink_display_report_t report = {.take_us = esp_timer_get_time()};
         power_off(&report);
         notify_report(&report);
-        return idle.wait_ms;
+        if (!s_task_state.power_on) { return idle.wait_ms; }
+        const uint32_t retry_wait = ink_display_policy_power_off_wait_ms(s_task_state.power_on, s_task_state.options.power_off_ms,
+                                                                         s_task_state.last_drive_ms, ink_platform_now_ms());
+        return idle.wait_ms < retry_wait ? idle.wait_ms : retry_wait;
     }
     return idle.wait_ms < power_wait ? idle.wait_ms : power_wait;
 }

@@ -715,15 +715,17 @@
     </div>
 </main>
 
+<script src="../../../../docs/generated/ink-constants.js"></script>
 <script>
+const INK_CONST = window.INK_CONSTANTS || {};
 /* =========================================================================================
  * PHẦN 1: LÕI SceneStack CHÉP 1:1 TỪ C++ SANG JS (components/core/ink_scene/ink_scene.cpp, include/ink_scene.hpp)
  * Sửa ink_scene.cpp hoặc ink_scene.hpp thì sửa phần này trong cùng commit.
  * Quy ước: std::expected / mã lỗi -> SceneError; con trỏ nullptr -> null; tham chiếu -> object JS.
  * ========================================================================================= */
 
-const kSceneStackMax = 4; /* depth of the stack, root included */
-const kSceneStateBytes = 8; /* scene state bytes in one entry */
+const kSceneStackMax = INK_CONST.kSceneStackMax ?? 4; /* depth of the stack, root included */
+const kSceneStateBytes = INK_CONST.kSceneStateBytes ?? 8; /* scene state bytes in one entry */
 
 /* ---- Errors ---- */
 

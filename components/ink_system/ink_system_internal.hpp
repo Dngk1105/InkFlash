@@ -12,7 +12,7 @@
  *   ink_system_sleep.cpp  SleepControl: wake session, RTC slots, background frame, deep sleep
  *   ink_system_bar.cpp    BarView: bar of the open app
  * Who calls whom (each part keeps a reference to the parts it calls, given in its constructor):
- *   AppHost -> BarView (show the gesture), SleepControl (session events, saving or not)
+ *   AppHost -> BarView (show the gesture), SleepControl (session events, saving or not, save app slot)
  *   BarView -> AppHost (labels, may the bar draw), SleepControl (saving or not)
  *   SleepControl -> AppHost (open app, write its state before sleep)
  */
@@ -56,16 +56,18 @@ inline constexpr size_t kHoldLabelBytes = 32; /**< hold label of the bar ("relea
 /** Everything that decides the pixels of the bar. */
 struct BarContent {
     ink::BarLook                      look{};
-    const char                       *label_a = nullptr;
-    const char                       *label_b = nullptr;
-    const char                       *notice  = nullptr;
+    const char                       *label_a         = nullptr;
+    const char                       *label_b         = nullptr;
+    const char                       *notice          = nullptr;
+    uint8_t                           battery_percent = INK_HAL_POWER_BATTERY_UNKNOWN;
+    bool                              vbus_present    = false;
     std::array<char, kHoldLabelBytes> hold_label{};
 };
 
 /** What the background frame shows, kept in the system RTC slot; the frame is drawn again from it after wake. */
 struct SleepMetadata {
     uint8_t  app_index;       /**< app open before sleep */
-    uint8_t  battery_percent; /**< kBatteryUnknown when not measured */
+    uint8_t  battery_percent; /**< INK_HAL_POWER_BATTERY_UNKNOWN when not measured */
     uint16_t due_count;       /**< cards due for review */
 };
 
@@ -186,6 +188,9 @@ class BarView {
     /** @brief Canvas of the bar; false if the frame info is not supported. @par Called from System::start(). */
     [[nodiscard]] bool init(const ink_display_frame_info_t &info) noexcept;
 
+    /** @brief Set the optional board power HAL (nullptr = battery unknown and not charging). @par Called from System::start(). */
+    void set_power(const ink_hal_power_device_t *power) noexcept;
+
     /** @brief Create the revert timer; `callback` posts the bar message. @par Called from System::start(). */
     [[nodiscard]] esp_err_t create_timer(ink_platform_timer_callback_t callback) noexcept;
 
@@ -208,13 +213,14 @@ class BarView {
     [[nodiscard]] BarContent build_content(const BarLabels &labels) const noexcept;
     void                     refresh(const BarLabels &labels) noexcept;
 
-    ink::Bar             bar_{};
-    ink_ui_canvas_t      canvas_{}; /* WARN: must not move after init() */
-    const char          *notice_ = nullptr;
-    BarContent           drawn_{}; /* content drawn last */
-    ink_platform_timer_t timer_ = nullptr;
-    AppHost             &apps_;
-    const SleepControl  &sleep_;
+    ink::Bar                      bar_{};
+    ink_ui_canvas_t               canvas_{}; /* WARN: must not move after init() */
+    const char                   *notice_ = nullptr;
+    BarContent                    drawn_{}; /* content drawn last */
+    ink_platform_timer_t          timer_ = nullptr;
+    const ink_hal_power_device_t *power_ = nullptr;
+    AppHost                      &apps_;
+    const SleepControl           &sleep_;
 };
 
 /* ---- SleepControl (ink_system_sleep.cpp) ---- */
@@ -231,6 +237,12 @@ class SleepControl {
 
     /** @brief Set the wake pins and reset the session. @retval ESP_ERR_INVALID_ARG idle_ms is 0. */
     [[nodiscard]] esp_err_t init(uint32_t idle_ms, uint64_t wake_pin_mask) noexcept;
+
+    /** @brief Set the optional board power HAL (nullptr = battery unknown, no peripheral rail switch). @par Called from System::start(). */
+    void set_power(const ink_hal_power_device_t *power) noexcept;
+
+    /** @brief Set the optional callback returning due card count for the sleep screen. @par Called from System::start(). */
+    void set_due_count(uint16_t (*due_count)() noexcept) noexcept;
 
     /** @brief Canvas of the background frame; false if the frame info is not supported. */
     [[nodiscard]] bool init_background(const ink_display_frame_info_t &info) noexcept;
@@ -256,18 +268,24 @@ class SleepControl {
     /** @return True while the session is Active (nothing is saving or sleeping). */
     [[nodiscard]] bool session_active() const noexcept;
 
-  private:
-    void draw_background_bound(const SleepMetadata &metadata) noexcept;
-    void draw_background(uint8_t *frame, const SleepMetadata &metadata) noexcept;
+    /** @brief Write the scene stack and app-level state of the open app into the app RTC slot. */
     void save_app_slot() noexcept;
-    void save_and_draw_background() noexcept;
 
-    ink::Session                 session_{};
-    ink_platform_timer_t         idle_timer_    = nullptr;
-    uint64_t                     wake_pin_mask_ = 0;
-    ink_ui_canvas_t              background_canvas_{}; /* WARN: must not move after init_background() */
-    std::optional<SleepMetadata> restored_{};          /* read after a deep sleep wake with a valid system RTC slot */
-    AppHost                     &apps_;
+  private:
+    void              draw_background_bound(const SleepMetadata &metadata) noexcept;
+    void              draw_background(uint8_t *frame, const SleepMetadata &metadata) noexcept;
+    void              save_and_draw_background() noexcept;
+    [[noreturn]] void enter_deep_sleep() noexcept;
+
+    ink::Session                  session_{};
+    ink_platform_timer_t          idle_timer_      = nullptr;
+    uint64_t                      wake_pin_mask_   = 0;
+    uint32_t                      save_started_ms_ = 0; /* timestamp when Save armed the POWER_OFF timeout */
+    ink_ui_canvas_t               background_canvas_{}; /* WARN: must not move after init_background() */
+    std::optional<SleepMetadata>  restored_{};          /* read after a deep sleep wake with a valid system RTC slot */
+    const ink_hal_power_device_t *power_ = nullptr;
+    uint16_t (*due_count_)() noexcept    = nullptr;
+    AppHost &apps_;
 };
 
 /* ---- System (ink_system.cpp) ---- */

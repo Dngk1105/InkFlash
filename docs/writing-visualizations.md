@@ -33,6 +33,7 @@ Mỗi mô phỏng là một file HTML duy nhất, không thư viện ngoài, kh�
   Hằng số lấy đúng giá trị trong code shell module, kèm comment tên hằng gốc.
 - Có tab chạy lại host test: chép từng ca trong `test/test_<khối>.c` (hoặc `.cpp`) sang JS, giữ nguyên các bước (`down`, `up`,
   `advance`, `expect`...) và tên hàm test. Mọi ca phải qua. Ca trượt thì sửa bản JS cho khớp code gốc, không sửa giá trị kỳ vọng.
+- Hằng số C/C++ (macro, enum, `constexpr`) không fix cứng đơn lẻ: nạp `<script src="../../../../docs/generated/ink-constants.js"></script>` do `tools/sync_docs.py --apply` sinh ra, rồi đọc qua `const INK_CONST = window.INK_CONSTANTS || {};` kèm giá trị dự phòng (`INK_CONST.<TEN_HANG> ?? <gia_tri>`) để mở độc lập bằng `file://` vẫn chạy.
 - Sửa file `.c`/`.cpp` hoặc host test thì sửa file mô phỏng trong cùng commit.
 
 ### Nội dung nên có

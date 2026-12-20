@@ -823,24 +823,26 @@
     </div>
 </main>
 
+<script src="../../../../docs/generated/ink-constants.js"></script>
 <script>
+const INK_CONST = window.INK_CONSTANTS || {};
 /* =========================================================================================
  * PHẦN 1: BẢN SAO JS CỦA LÕI C++ (ink_keymap.cpp & ink_keymap.h)
  * Luật từ docs/writing-visualizations.md: cùng tên hàm, cùng tên biến, cùng thứ tự lệnh.
  * ========================================================================================= */
 
 /* ---- Command codes ---- */
-const INK_KEYMAP_COMMAND_NEXT     = 0;
-const INK_KEYMAP_COMMAND_PREV     = 1;
-const INK_KEYMAP_COMMAND_SELECT   = 2;
-const INK_KEYMAP_COMMAND_BACK     = 3;
-const INK_KEYMAP_COMMAND_APP_BASE = 16;
+const INK_KEYMAP_COMMAND_NEXT     = INK_CONST.INK_KEYMAP_COMMAND_NEXT ?? 0;
+const INK_KEYMAP_COMMAND_PREV     = INK_CONST.INK_KEYMAP_COMMAND_PREV ?? 1;
+const INK_KEYMAP_COMMAND_SELECT   = INK_CONST.INK_KEYMAP_COMMAND_SELECT ?? 2;
+const INK_KEYMAP_COMMAND_BACK     = INK_CONST.INK_KEYMAP_COMMAND_BACK ?? 3;
+const INK_KEYMAP_COMMAND_APP_BASE = INK_CONST.INK_KEYMAP_COMMAND_APP_BASE ?? 16;
 
 const INTENT_GRADE_GOOD  = INK_KEYMAP_COMMAND_APP_BASE;     // 16
 const INTENT_GRADE_AGAIN = INK_KEYMAP_COMMAND_APP_BASE + 1; // 17
 
 /* ---- Entry max ---- */
-const INK_KEYMAP_ENTRY_MAX = 32;
+const INK_KEYMAP_ENTRY_MAX = INK_CONST.INK_KEYMAP_ENTRY_MAX ?? 32;
 
 /* ---- Error codes ---- */
 const INK_KEYMAP_OK              = 0;
@@ -851,27 +853,27 @@ const INK_KEYMAP_ERROR_DUPLICATE = 4;
 const INK_KEYMAP_ERROR_NO_BACK   = 5;
 
 /* ---- Gesture types & buttons (ink_gesture_types.h) ---- */
-const INK_GESTURE_SOURCE_BUTTON = 0;
+const INK_GESTURE_SOURCE_BUTTON = INK_CONST.INK_GESTURE_SOURCE_BUTTON ?? 0;
 
-const INK_GESTURE_BUTTON_A  = 1 << 0; // 1
-const INK_GESTURE_BUTTON_B  = 1 << 1; // 2
+const INK_GESTURE_BUTTON_A  = INK_CONST.INK_GESTURE_BUTTON_A ?? (1 << 0); // 1
+const INK_GESTURE_BUTTON_B  = INK_CONST.INK_GESTURE_BUTTON_B ?? (1 << 1); // 2
 const INK_GESTURE_BUTTON_AB = INK_GESTURE_BUTTON_A | INK_GESTURE_BUTTON_B; // 3
 
-const INK_GESTURE_TYPE_PRESS          = 0;
-const INK_GESTURE_TYPE_DOUBLE_PRESS   = 1;
-const INK_GESTURE_TYPE_HOLD           = 2;
-const INK_GESTURE_TYPE_HOLD_AB_SHORT  = 3;
-const INK_GESTURE_TYPE_HOLD_AB_LONG   = 4;
-const INK_GESTURE_TYPE_HOLD_SHORT     = 5;
-const INK_GESTURE_TYPE_HOLD_LONG      = 6;
+const INK_GESTURE_TYPE_PRESS          = INK_CONST.INK_GESTURE_TYPE_PRESS ?? 0;
+const INK_GESTURE_TYPE_DOUBLE_PRESS   = INK_CONST.INK_GESTURE_TYPE_DOUBLE_PRESS ?? 1;
+const INK_GESTURE_TYPE_HOLD           = INK_CONST.INK_GESTURE_TYPE_HOLD ?? 2;
+const INK_GESTURE_TYPE_HOLD_AB_SHORT  = INK_CONST.INK_GESTURE_TYPE_HOLD_AB_SHORT ?? 3;
+const INK_GESTURE_TYPE_HOLD_AB_LONG   = INK_CONST.INK_GESTURE_TYPE_HOLD_AB_LONG ?? 4;
+const INK_GESTURE_TYPE_HOLD_SHORT     = INK_CONST.INK_GESTURE_TYPE_HOLD_SHORT ?? 5;
+const INK_GESTURE_TYPE_HOLD_LONG      = INK_CONST.INK_GESTURE_TYPE_HOLD_LONG ?? 6;
 
-const INK_GESTURE_MODIFIER_NONE = 0;
+const INK_GESTURE_MODIFIER_NONE = INK_CONST.INK_GESTURE_MODIFIER_NONE ?? 0;
 const INK_GESTURE_MODIFIER_A    = INK_GESTURE_BUTTON_A; // 1
 const INK_GESTURE_MODIFIER_B    = INK_GESTURE_BUTTON_B; // 2
 
-const INK_GESTURE_WAIT_NONE     = 0;
-const INK_GESTURE_WAIT_DOUBLE   = 1 << 0; // 1
-const INK_GESTURE_WAIT_MODIFIER = 1 << 1; // 2
+const INK_GESTURE_WAIT_NONE     = INK_CONST.INK_GESTURE_WAIT_NONE ?? 0;
+const INK_GESTURE_WAIT_DOUBLE   = INK_CONST.INK_GESTURE_WAIT_DOUBLE ?? (1 << 0); // 1
+const INK_GESTURE_WAIT_MODIFIER = INK_CONST.INK_GESTURE_WAIT_MODIFIER ?? (1 << 1); // 2
 
 function u32(v) { return v >>> 0; }
 function i32(v) { return v | 0; }

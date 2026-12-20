@@ -2,9 +2,12 @@
 """Kiểm tra code có khớp quy ước và docs không. Chạy trước mỗi commit:
 
     python tools/check.py
+    python tools/check.py --diff             # kiểm tra drift giữa public boundary và Design doc
+    python tools/check.py --diff --strict-diff
 
 Lệch ở đâu thì báo lỗi kèm template đúng; code phải viết lại cho khớp (docs/design/code-structure.md).
 """
+import argparse
 import os
 import re
 import shutil
@@ -16,10 +19,8 @@ SCAN_DIRS = ["main", "components", "templates", "cmake", "tools", "test/host"]
 SKIP_DIRS = {"build", "managed_components", ".git", "__pycache__"}
 CODE_EXT = (".c", ".cpp", ".h", ".hpp")
 DESIGN_EXT = (".c", ".cpp", ".h", ".hpp", ".cmake", ".py")
-# "Design:" là mẫu mới (comment tiếng Anh); "Thiết kế:" còn ở các khối chưa chuyển.
 DESIGN_RE = re.compile(r"(?:Design|Thiết kế): (docs/[\w/.-]+\.md)")
 
-# API cấm (docs/design/esp-idf-api.md): (regex, gợi ý)
 BANNED = [
     (r'#\s*include\s*[<"]driver/i2c\.h[>"]', "driver/i2c_master.h"),
     (r'#\s*include\s*[<"]driver/adc\.h[>"]', "esp_adc/adc_oneshot.h"),
@@ -67,6 +68,7 @@ TEMPLATE_HINT = {
 }
 
 errors = []
+warnings = []
 
 
 def err(path, line, msg):
@@ -80,7 +82,6 @@ def walk_files():
         if not os.path.isdir(base):
             continue
         for dirpath, dirnames, files in os.walk(base):
-            # tools/: chỉ script của firmware nằm ngay trong tools/, không quét công cụ riêng ở thư mục con
             dirnames[:] = [] if top == "tools" else [d for d in dirnames if d not in SKIP_DIRS]
             for fname in files:
                 yield os.path.join(dirpath, fname)
@@ -127,14 +128,24 @@ def check_board_if(path, text):
 PRIV_RE = re.compile(r"(\.|->)\s*priv\b")
 
 
-def check_priv(path, text, core_dirs):
-    """Trường `priv` của khối lõi chỉ được truy cập trong thư mục khối lõi. Chưa phân biệt khối lõi này đụng `priv`
-    của khối lõi khác."""
-    if any(os.path.normpath(path).startswith(d + os.sep) for d in core_dirs):
+def core_has_own_priv(core_dir):
+    inc_dir = os.path.join(core_dir, "include")
+    if not os.path.isdir(inc_dir):
+        return False
+    for fname in os.listdir(inc_dir):
+        if fname.endswith((".h", ".hpp")):
+            if re.search(r"\bpriv\s*(?:\[[^\]]*\])?\s*;", strip_comments(read(os.path.join(inc_dir, fname)))):
+                return True
+    return False
+
+
+def check_priv(path, text, core_priv_owners):
+    norm = os.path.normpath(path)
+    if any(norm.startswith(d + os.sep) for d in core_priv_owners):
         return
     for lineno, line in enumerate(strip_comments(text).splitlines(), 1):
         if PRIV_RE.search(line):
-            err(path, lineno, "chỉ khối lõi được đụng trường priv của nó; dùng hàm của khối "
+            err(path, lineno, "chỉ khối lõi sở hữu trường priv mới được truy cập nó; dùng hàm của khối "
                 "(docs/design/code-structure.md)")
 
 
@@ -142,7 +153,6 @@ VIEW_RE = re.compile(r"/ink_app_(\w+)/views/(\w+)\.gen\.[ch]$")
 
 
 def check_view(path, text):
-    """View sinh từ Figma (docs/design/figma-to-code.md): không sửa tay (hash dòng 1), tên view có tiền tố app."""
     rel = os.path.relpath(path, ROOT).replace(os.sep, "/")
     if not rel.endswith((".gen.c", ".gen.h")):
         return
@@ -202,8 +212,6 @@ def check_public_names(path, comp, hint):
     base = os.path.basename(path)
     is_cpp = base.endswith(".hpp")
     types_suffix = "_types.hpp" if is_cpp else "_types.h"
-    # Header chỉ có kiểu dùng chung giữa nhiều tầng: <tiền tố>_types.h, tiền tố là phần đầu tên component
-    # (ink_display_types.h trong ink_display_policy). Tên bên trong theo tiền tố đó (docs/design/code-structure.md).
     if base.endswith(types_suffix) and comp.startswith(base[: -len(types_suffix)]):
         comp = base[: -len(types_suffix)]
     elif not base.startswith(comp):
@@ -247,7 +255,6 @@ def check_core_includes(path, hint):
 
 
 def check_cpp_syntax(path, text):
-    """Array designators ([X] = ...) are C99, not C++23; gnu++23 accepts them silently."""
     if not path.endswith((".cpp", ".hpp")):
         return
     for lineno, line in enumerate(strip_comments(text).splitlines(), 1):
@@ -256,7 +263,6 @@ def check_cpp_syntax(path, text):
 
 
 def check_no_heap(path, text, core_dirs):
-    """Ban dynamic allocation and heap-allocating STL headers in core/ and apps/ C++23 files."""
     if not path.endswith((".cpp", ".hpp")):
         return
     rel = "/" + os.path.relpath(path, ROOT).replace(os.sep, "/")
@@ -274,6 +280,37 @@ def check_no_heap(path, text, core_dirs):
         for rx, label in HEAP_ALLOC_RES:
             if rx.search(cleaned):
                 err(path, lineno, f"cấm cấp phát heap ({label}) trong core/ và apps/ (0 heap allocation sau boot)")
+
+
+def check_doc_links():
+    md_files = []
+    readme = os.path.join(ROOT, "README.md")
+    if os.path.isfile(readme):
+        md_files.append(readme)
+    docs_dir = os.path.join(ROOT, "docs")
+    if os.path.isdir(docs_dir):
+        for dirpath, dirnames, files in os.walk(docs_dir):
+            dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+            for fname in files:
+                if fname.endswith(".md"):
+                    md_files.append(os.path.join(dirpath, fname))
+    link_re = re.compile(r"!?\[[^\]]*\]\(([^)#\s]+)")
+    for path in md_files:
+        in_fence = False
+        base_dir = os.path.dirname(path)
+        for lineno, line in enumerate(read(path).splitlines(), 1):
+            if line.lstrip().startswith("```"):
+                in_fence = not in_fence
+                continue
+            if in_fence:
+                continue
+            cleaned = re.sub(r"`[^`]*`", "", line)
+            for target in link_re.findall(cleaned):
+                if target.startswith(("http://", "https://", "mailto:", "#")):
+                    continue
+                resolved = os.path.normpath(os.path.join(base_dir, target))
+                if not os.path.exists(resolved):
+                    err(path, lineno, f"liên kết nội bộ không tồn tại: '{target}'")
 
 
 def find_clang_format():
@@ -302,20 +339,86 @@ def check_format(files):
 
 
 def check_terms():
-    """Thuật ngữ, comment tiếng Anh, tag, Doxygen trong scope của docs/glossary.yaml (tools/terms.py)."""
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     try:
         import terms
         errors.extend(terms.run_check())
-    except SystemExit as e:  # thiếu PyYAML hoặc glossary hỏng
+    except SystemExit as e:
         errors.append(f"tools/terms.py: {e}")
+
+
+def check_synced_docs():
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import sync_docs
+    errors.extend(sync_docs.run_check())
+
+
+def is_boundary_file(rel):
+    if rel.startswith("components/") and ("/include/" in rel or rel.endswith("/CMakeLists.txt")):
+        return True
+    return rel in ("main/CMakeLists.txt", "CMakeLists.txt")
+
+
+def check_doc_drift(base_ref, staged, strict):
+    cmd = ["git", "diff", "--name-only"]
+    if staged:
+        cmd.append("--cached")
+    elif base_ref:
+        cmd.append(base_ref)
+    else:
+        cmd.append("HEAD")
+    r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+    if r.returncode != 0:
+        warnings.append(f"drift-gate: bỏ qua vì git diff lỗi ({r.stderr.strip()})")
+        return
+    changed = {line.strip().replace("\\", "/") for line in r.stdout.splitlines() if line.strip()}
+    if not changed:
+        return
+    affected_docs = {}
+    for rel in sorted(changed):
+        if not is_boundary_file(rel):
+            continue
+        full = os.path.join(ROOT, rel)
+        if not os.path.isfile(full):
+            continue
+        head = "\n".join(read(full).splitlines()[:4])
+        for doc in DESIGN_RE.findall(head):
+            affected_docs.setdefault(doc, []).append(rel)
+    for doc, sources in sorted(affected_docs.items()):
+        if doc not in changed:
+            msg = (
+                f"drift-gate: public boundary thay đổi ({', '.join(sources)}) "
+                f"nhưng '{doc}' chưa được soát/cập nhật trong diff"
+            )
+            if strict:
+                errors.append(msg)
+            else:
+                warnings.append(msg)
+
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import sync_docs
+    affected_htmls = sync_docs.visuals_for_changed_files(changed)
+    if affected_htmls:
+        warnings.append(
+            "visuals-marked: các file HTML sau bị ảnh hưởng bởi thay đổi code và sẽ được đánh dấu chờ lệnh cập nhật đồng loạt "
+            "(không sửa ngay; xem docs/generated/visuals-status.md): " + ", ".join(affected_htmls)
+        )
 
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
+    parser = argparse.ArgumentParser(description="Kiểm tra quy ước code và đồng bộ docs InkFlash.")
+    parser.add_argument("--no-format", action="store_true", help="Bỏ qua kiểm tra clang-format.")
+    parser.add_argument("--diff", nargs="?", const="HEAD", default=None,
+                        help="Bật drift gate so với ref git (mặc định HEAD).")
+    parser.add_argument("--staged", action="store_true", help="Chạy drift gate trên staged changes.")
+    parser.add_argument("--strict-diff", action="store_true", help="Biến cảnh báo drift gate thành lỗi.")
+    args = parser.parse_args()
+
     core_dirs = [os.path.normpath(c) for c in component_dirs()
                  if "ink_core_component(" in read(os.path.join(c, "CMakeLists.txt"))]
+    core_priv_owners = [c for c in core_dirs if core_has_own_priv(c)]
     code_files = []
     for path in walk_files():
         text = read(path) if path.endswith((".c", ".cpp", ".h", ".hpp", ".cmake", ".py", ".txt")) else ""
@@ -324,18 +427,25 @@ def main():
             code_files.append(path)
             check_banned(path, text)
             check_board_if(path, text)
-            check_priv(path, text, core_dirs)
+            check_priv(path, text, core_priv_owners)
             check_view(path, text)
             check_no_heap(path, text, core_dirs)
             check_cpp_syntax(path, text)
     for comp in component_dirs():
         check_component(comp)
-    check_format(code_files)
+    if not args.no_format:
+        check_format(code_files)
+    check_doc_links()
     check_terms()
+    check_synced_docs()
+    if args.diff is not None or args.staged:
+        check_doc_drift(args.diff, args.staged, args.strict_diff)
 
+    if warnings:
+        print("\n".join(f"WARN: {w}" for w in warnings))
     if errors:
         print("\n".join(errors))
-        print(f"\n{len(errors)} lỗi. Viết lại code cho khớp template và docs.")
+        print(f"\n{len(errors)} lỗi. Viết lại code hoặc đồng bộ docs cho khớp.")
         sys.exit(1)
     print(f"OK: {len(code_files)} file C/C++, không có lỗi.")
 

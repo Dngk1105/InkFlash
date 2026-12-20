@@ -100,16 +100,17 @@ typedef struct {
 
 /* ---- Config ---- */
 
-/** Time thresholds, ms. */
+/** Time thresholds, ms. Valid when debounce_ms < hold_short_ms < hold_ms < hold_long_ms, combo_ms < hold_short_ms, and
+ *  ab_short_ms < ab_long_ms. Defaults live in ink_input.c (s_default_gesture_config). */
 typedef struct {
-    uint32_t debounce_ms;
-    uint32_t double_ms;
+    uint32_t debounce_ms;   /**< lock window after an accepted edge, ms */
+    uint32_t double_ms;     /**< max gap after release for a second press, ms */
     uint32_t hold_short_ms; /**< short hold threshold, ms */
     uint32_t hold_ms;       /**< default hold threshold, ms */
     uint32_t hold_long_ms;  /**< long hold threshold, ms */
     uint32_t combo_ms;      /**< second button within this time after the first: A+B */
-    uint32_t ab_short_ms;
-    uint32_t ab_long_ms;
+    uint32_t ab_short_ms;   /**< hold A+B threshold for HOLD_AB_SHORT, ms */
+    uint32_t ab_long_ms;    /**< hold A+B threshold for HOLD_AB_LONG, ms */
 } ink_gesture_config_t;
 
 /** Wait mask bits for ink_gesture_set_wait_mask(): gesture types that make a button wait. All off by default. */

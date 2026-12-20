@@ -2,15 +2,8 @@
 
 ## Vấn đề
 
-App cần vẽ chữ, hình và bố cục lên frame mà không viết lại cùng một đoạn code ở mỗi màn. Ba việc lặp lại nhiều nhất:
-ghi từng bit vào frame, xuống dòng chữ khi cỡ chữ hoặc bề rộng đổi, và tính toạ độ bằng tay.
-
-Ví dụ: app Flashcard lật thẻ. App vẽ viền thẻ rồi submit với intent `UI`. Sau đó app vẽ chữ vào chính frame đó rồi
-submit với intent `TEXT`. Người dùng thấy viền hiện trước, chữ hiện sau. Thứ tự này do app chọn, vì chỉ app biết nội
-dung nào cần nhanh và nội dung nào cần rõ.
-
-Panel cũng có thể đổi: cỡ khác, chiều khác, sau này có thể nhiều mức xám hoặc có màu. Code của app không được viết
-lại khi panel đổi.
+App cần vẽ chữ, hình và bố cục lên frame mà không lặp lại code ghi bit, xuống dòng chữ hay tính toạ độ. Đồng thời app
+cần giữ nguyên code vẽ khi panel đổi cỡ, đổi chiều, hoặc thêm pixel format mới.
 
 ## Cách xử lý
 
@@ -18,80 +11,72 @@ lại khi panel đổi.
 
 | Việc | Ai làm |
 |---|---|
-| Acquire frame, quyết định vẽ gì và vẽ ở đâu, chia thành mấy frame, chọn intent, submit | App |
+| Acquire frame, quyết định nội dung và chia nhịp, chọn intent, submit | App |
 | Ghi pixel, vẽ chữ, đo chữ, chia chữ nhật | `ui` |
 | Tìm changed window, chọn waveform, cleanup | `display` |
 
-- `ui` không gọi `ink_display_acquire()` và không gọi `ink_display_submit()`. App bind canvas vào frame vừa acquire,
-  vẽ, rồi tự submit.
-- `ui` không giữ danh sách những gì đã vẽ. Canvas chỉ có pixel của frame. App muốn đổi một vùng thì tô lại vùng đó
-  rồi vẽ đè lên.
-- `ui` không biết app, danh sách app hay cấu hình của người dùng. App đọc những thứ đó rồi truyền vào bằng tham số.
-- `ui` là core module: không include ESP-IDF, có host test trên PC.
+- `ui` không gọi `ink_display_acquire()` hay `ink_display_submit()`.
+- `ui` không giữ danh sách những gì đã vẽ (immediate mode): canvas chỉ trỏ tới pixel của frame.
+- `ui` không biết app hay cấu hình người dùng.
+- `ui` là core module C++23 có host test trên PC và không include ESP-IDF.
+
+### API C và API C++23
+
+- **`ink_ui.h`:** API C cho view sinh từ Figma (`*.gen.c`) và các nơi gọi C23.
+- **`ink_ui.hpp`:** wrapper C++23 `ink::Canvas` (non-owning view trên `ink_ui_canvas_t`) cho code C++ viết tay trong
+  `ink_system` và `apps/`.
 
 ### Canvas
 
-Canvas là một frame kèm ba thứ: frame info (rộng, cao, pixel format), góc xoay và vùng clip.
+Canvas gắn một frame với `frame info` (rộng, cao, pixel format), góc rotation và vùng clip (`ink_ui.h`).
 
-| Việc | Cách làm |
+| Việc | Nguyên tắc |
 |---|---|
-| Khởi tạo | Một lần, từ frame info do `display` trả về và góc xoay do app chọn |
-| Bind | Mỗi lần acquire: gắn canvas vào frame vừa acquire. Canvas không cấp phát bộ nhớ ảnh; ở tầng C++23 `FrameLease` tự bind và unbind |
-| Toạ độ | App vẽ theo toạ độ sau khi xoay. Canvas đổi sang chiều gốc của panel lúc ghi pixel, nên frame luôn đúng layout mà `display` nhận |
+| Khởi tạo | Một lần từ `frame info` và góc rotation của app; struct không được di chuyển sau khi init vì backend giữ con trỏ nội bộ |
+| Bind | Gắn canvas vào frame vừa acquire (không cấp phát bộ nhớ ảnh); tầng C++23 dùng RAII `FrameLease` để tự bind/unbind |
+| Toạ độ | App vẽ theo toạ độ sau rotation; canvas chuyển sang hướng gốc panel khi ghi pixel |
 | Clip | Lệnh vẽ ngoài vùng clip không ghi pixel nào |
-| Truy cập thẳng | App lấy được con trỏ frame và frame info từ canvas để tự ghi pixel khi họa cụ không đủ |
+| Truy cập thẳng | App lấy được con trỏ frame và `frame info` khi cần ghi pixel trực tiếp |
 
-Pixel format hiện có một giá trị: `K1`, 1 bit mỗi pixel, bit 1 là trắng. Canvas từ chối frame info có pixel format
-khác.
+Canvas kiểm pixel format từ `frame info` và từ chối format chưa được hỗ trợ (hiện hỗ trợ `INK_DISPLAY_PIXEL_FORMAT_K1`,
+khai báo tại `ink_display_types.h`). Cỡ vùng đệm nội bộ của backend (`INK_UI_CANVAS_SCREEN_BYTES`) sống tại `ink_ui.h`
+và được kiểm bằng `static_assert`.
 
-### Họa cụ
+### Họa cụ và ánh xạ màu
 
-| Nhóm | Có gì |
-|---|---|
-| Primitive | Tô chữ nhật, viền chữ nhật theo độ dày, bo góc, đường thẳng, bitmap 1 bit |
-| Paint | Màu mong muốn (đỏ, lục, lam, mỗi kênh 8 bit) và cách ghi: ghi đè hoặc đảo pixel (XOR) |
-| Chữ | Font, đo kích thước một đoạn chữ khi chưa vẽ, vẽ chữ UTF-8 trong một chữ nhật: xuống dòng theo từ, giới hạn số dòng, cắt bằng dấu ba chấm, căn trái, giữa, phải |
-| Thước | Thụt lề một chữ nhật, chia chữ nhật thành hàng hoặc cột theo phần cố định và phần co giãn, căn một khối trong chữ nhật |
+Bốn nhóm họa cụ khai báo đầy đủ tại `ink_ui.h`:
 
-Paint mang màu mong muốn, không mang bit. Canvas đổi màu đó thành pixel theo pixel format của frame. Với `K1`:
+- **Primitive:** `fill`, `stroke`, `line`, `bitmap` 1 bit.
+- **Paint:** màu mong muốn (`red`, `green`, `blue`) và mode (`COPY` / `XOR`).
+- **Text:** đo chữ, vẽ chữ UTF-8 xuống dòng theo từ, giới hạn số dòng, cắt dấu ba chấm, căn trái/giữa/phải.
+- **Ruler:** `inset`, `split` (fixed + flex), `align` thuần số học, không cần canvas.
 
-| Độ sáng của màu | Tô chữ nhật | Viền, đường thẳng, chữ, bitmap |
+Paint giữ màu mong muốn để tách app khỏi pixel format. Ánh xạ sang `K1`:
+
+| Độ sáng của màu | `fill` | `stroke`, `line`, text, bitmap |
 |---|---|---|
 | Đen hoặc trắng | Pixel đen hoặc trắng | Pixel đen hoặc trắng |
-| Mức giữa | Pattern dither 4 × 4 theo độ sáng | Đen nếu độ sáng dưới 50 %, còn lại trắng |
-
-Nhờ vậy app viết "xám 50 %" một lần. Panel 1 bit hiện pattern chấm; panel có pixel format khác sẽ hiện theo cách
-của pixel format đó mà app không đổi code.
+| Mức giữa | Pattern dither 4 × 4 theo độ sáng | Đen dưới ngưỡng 50 %, còn lại trắng |
 
 ### Font
 
-Font là dữ liệu trong flash, theo định dạng font của U8g2. `tools/u8g2_font.py` chép một font theo tên từ mã nguồn
-U8g2 ra một file `.c` trong `components/core/ink_ui/fonts/`. `tools/u8g2_font_ttf.py` sinh font từ một TTF pixel
-(nét thẳng, lưới pixel đều) rồi phóng nguyên N lần, qua `bdfconv` của U8g2.
-
-| Font | Nguồn | Dòng cao | Phủ |
-|---|---|---|---|
-| `unifont_vi_16` | GNU Unifont | 16 px | Latin, tiếng Việt |
-| `fixed_10` | X11 6x10 | 10 px | Latin-1 |
-| `tiny5_8`, `tiny5_16`, `tiny5_24` | Tiny5 (OFL 1.1, `third_party/fonts/tiny5/`) 1×, 2×, 3× | 14, 28, 42 px | Latin-1, tiếng Việt, IPA (thiếu `ː`) |
-
-Dòng cao của `tiny5_*` tính theo glyph cao nhất (chữ có hai dấu chồng); dùng `line_gap` âm để thu hẹp dòng.
+Font là dữ liệu const trong flash theo định dạng U8g2, sinh bởi `tools/u8g2_font.py` hoặc `tools/u8g2_font_ttf.py` vào
+`components/core/ink_ui/fonts/`. Danh sách symbol font (`ink_ui_font_*`), chiều cao dòng và độ phủ ký tự khai báo trực
+tiếp tại `ink_ui.h`. Font có dấu chồng cao (như `tiny5_*`) dùng `line_gap` âm để thu gọn khoảng cách dòng.
 
 ### U8g2 nằm sau API của `ui`
 
-`ui` dùng thư viện U8g2 để vẽ primitive và chữ lên frame `K1`. App chỉ gọi hàm `ink_ui_*` và không thấy kiểu nào của
-U8g2. Đổi thư viện vẽ, hoặc thêm backend vẽ cho pixel format khác, không đụng tới app.
-
 | Khối | Việc |
 |---|---|
-| `third_party/u8g2` | Mã nguồn U8g2, là git submodule, ghim theo một commit |
-| `ink_u8g2` | Component bọc (C23, header có `extern "C"`): chọn các file U8g2 cần biên dịch và dựng một màn ảo trỏ vào frame |
-| `ink_ui` | API cho app (đích C++23); gọi `ink_u8g2` qua ranh giới `extern "C"` |
+| `third_party/u8g2` | Mã nguồn U8g2 (git submodule ghim theo commit) |
+| `ink_u8g2` | Component bọc C23 (header có `extern "C"`): chọn file biên dịch và dựng màn ảo trỏ vào frame |
+| `ink_ui` | API cho app; gọi `ink_u8g2` qua ranh giới `extern "C"` |
 
-U8g2 ghi buffer theo từng hàng, pixel trái nằm ở bit cao nhất, trùng layout frame `K1`. Vì vậy U8g2 ghi thẳng vào
-frame, không có bước chép đổi dạng.
+App chỉ thấy API `ink_ui_*` / `ink::Canvas`, không lộ kiểu của U8g2 nên có thể thay backend vẽ mà không sửa app.
+Layout pixel của U8g2 khớp trực tiếp với `K1` (pixel trái nhất ở bit cao nhất mỗi byte) nên ghi thẳng vào frame, không
+cần bước chép đổi dạng.
 
 ## Tham khảo
 
-- U8g2: thư viện đồ hoạ đơn sắc viết bằng C, giấy phép BSD 2 điều khoản; font đi kèm có giấy phép riêng theo từng font.
-- Flipper Zero: API canvas cho app, app tự vẽ trong hàm vẽ của mình.
+- U8g2: thư viện đồ hoạ đơn sắc C (BSD 2 điều khoản); giấy phép font đi kèm theo từng font.
+- Flipper Zero: mô hình canvas để app tự vẽ trong hàm draw.

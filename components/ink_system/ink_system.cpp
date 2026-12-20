@@ -53,6 +53,9 @@ constexpr UBaseType_t kQueueLength = 32; /* REVIEW(system): sized for one bounce
 QueueHandle_t         s_queue;
 std::atomic<unsigned> s_dropped_count{0}; /* messages dropped on a full queue; ISR/helper tasks add, main reads */
 
+/* NOTE: CONFIG_STDATOMIC_S32C1I_SPIRAM_WORKAROUND passes -mdisable-hardware-atomics (is_always_lock_free == false),
+ * but s_dropped_count is in internal DRAM and esp_libc places stdatomic/stdatomic_s32c1i in IRAM (noflash). */
+
 /* Called from helper tasks (timer, display task); never waits. */
 void post_message(const Message &message) {
     if (xQueueSend(s_queue, &message, 0) != pdTRUE) { s_dropped_count.fetch_add(1); }
@@ -138,6 +141,9 @@ esp_err_t System::start(const Config &config) noexcept {
 
     apps_.init(config.apps);
     if (sleep_.init(config.idle_ms, config.wake_pin_mask) != ESP_OK) { return ESP_ERR_INVALID_ARG; }
+    bar_.set_power(config.power);
+    sleep_.set_power(config.power);
+    sleep_.set_due_count(config.due_count);
     const ink_display_frame_info_t frame_info = {
         .width  = config.display->capabilities.width,
         .height = config.display->capabilities.height,

@@ -39,7 +39,8 @@ const char *ink_bsp_board_name(void);
 esp_err_t ink_bsp_buttons(const ink_hal_button_device_t **out_devices, size_t *out_count);
 
 /**
- * @brief Get the pins that wake the chip from deep sleep (bit n = GPIOn). BB0: button A only, GPIO46 is not an RTC GPIO.
+ * @brief Get the pins that wake the chip from deep sleep (bit n = GPIOn). BB0: button A only (GPIO46 is not an RTC
+ *        GPIO). BB1: buttons A and B (both are RTC GPIOs).
  * @par Called from
  * app_main.
  * @return Pin mask; never 0.
@@ -54,6 +55,15 @@ uint64_t ink_bsp_wake_pin_mask(void);
  * @retval ESP_ERR_INVALID_STATE not initialized.
  */
 esp_err_t ink_bsp_display(const ink_hal_display_device_t **out_device);
+
+/**
+ * @brief Get the power device of the board.
+ * @par Called from
+ * app_main, after ink_bsp_init().
+ * @retval ESP_ERR_INVALID_ARG out_device is NULL.
+ * @retval ESP_ERR_INVALID_STATE not initialized.
+ */
+esp_err_t ink_bsp_power(const ink_hal_power_device_t **out_device);
 
 #ifdef __cplusplus
 }

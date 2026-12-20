@@ -477,7 +477,9 @@
     </div>
 </main>
 
+<script src="../../../../docs/generated/ink-constants.js"></script>
 <script>
+const INK_CONST = window.INK_CONSTANTS || {};
 /* =========================================================================================
  * PHẦN 1: BẢN SAO JS CỦA LÕI C++ (ink_session.cpp, include/ink_session.hpp)
  * Luật từ docs/writing-visualizations.md: cùng tên hàm, cùng tên biến, cùng thứ tự lệnh.
@@ -485,7 +487,7 @@
  * std::span<uint8_t> -> Uint8Array (subarray dùng chung bộ nhớ); con trỏ hàm SlotCrc nullptr -> null.
  * ========================================================================================= */
 
-const kSessionKeepAwakeMaxMs = 30000; /* longest stay-awake of one KeepAwake event */
+const kSessionKeepAwakeMaxMs = INK_CONST.kSessionKeepAwakeMaxMs ?? 30000; /* longest stay-awake of one KeepAwake event */
 
 /* ---- Errors ---- */
 
@@ -636,7 +638,7 @@ class Session {
 
 /* ---- RTC slot header ---- */
 
-const kSlotMagic = 0x534B4E49; /* "INKS" in little endian */
+const kSlotMagic = INK_CONST.kSlotMagic ?? 0x534B4E49; /* "INKS" in little endian */
 const sizeof_SlotHeader = 12;  /* 4 magic + 2 version + 2 length + 4 crc; offsetof length = 6, crc = 8 */
 
 /* Payload area of a slot: the bytes right after the header; empty if the slot is not larger than the header. */

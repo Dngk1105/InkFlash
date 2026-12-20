@@ -3,37 +3,47 @@
 Máy dùng deep sleep gần như cả ngày. Trên ESP32-S3, mỗi lần wake là một lần boot lại từ đầu, nên firmware chạy theo
 **wake session**: boot → restore state → dùng → save → deep sleep.
 
-## Các module
+## Các component hiện có
 
-| Module | Việc | Task | Core module | Ngôn ngữ | Có code | Được gọi |
-|---|---|---|---|---|---|---|
-| `apps/` | Home, Settings và các app khác: hàm vòng đời, app table, scene | main | | C++23 (đích) | Có (Home) | `system`, `study`, `display`, `ui` |
-| `system/` | Nhận message từ main queue, chuyển cho `session` và app, chạy scene stack, đi ngủ | main | | C++23 (đích) | Có | `session`, `input`, `display`, `keymap`, `scene`, `bar`, `ui` (vẽ background frame và bar), `platform`; app qua con trỏ hàm do `main` đưa vào |
-| `study/` | Hàng thẻ đến hạn, chấm điểm | main | Có | C++23 (đích) | Chưa | `fsrs`, `record`; storage và đồng hồ qua port |
-| `display/` | Owner duy nhất của panel: take frame kèm intent, chọn preset và profile, cleanup khi idle, tắt analog power, gọi driver, đo thời gian | display | | C23 | Có | `display_policy`, `display_profile`, `frame_slots`, `hal`, `platform` |
-| `display_policy/` | Phần quyết định của `display`: so frame, tìm changed window, giữ debt và edge flag của từng pixel, chọn decision, cleanup stage khi idle, dựng old plane | display | Có | C++23 (đích) | Có | Chỉ thư viện chuẩn C++23, không heap |
-| `display_profile/` | Chọn profile theo band của preset và nhiệt độ; kiểm nhiệt độ đọc được có nằm trong khoảng tin được | display | Có | C++23 | Có | `display_policy` (chỉ dùng kiểu band, profile) |
-| `frame_slots/` | Owner của 3 frame của `display`: acquire, submit, take, shown frame, đếm frame bị drop | main, display (caller giữ lock) | Có | C++23 (đích) | Có | Chỉ thư viện chuẩn C++23, không heap |
-| `session/` | State machine của wake session, kiểm header của RTC slot | main | Có | C++23 (đích) | Có | Chỉ thư viện chuẩn C++23, không heap |
-| `input/` | Shell module của `gesture`: interrupt nút, timestamp, timer theo deadline của `gesture`, resync, nhận gesture config và wait mask | main | | C23 | Có | `gesture`, `hal`, `platform` |
-| `gesture/` | Edge của nút, IMU → gesture | main | Có | C++23 (đích) | Có | Chỉ thư viện chuẩn C++23, không heap |
-| `keymap/` | Gesture → command theo keymap table của app; kiểm keymap table | main | Có | C++23 (đích) | Có | `gesture` (chỉ dùng kiểu gesture) |
-| `bar/` | Gesture vừa phát và gesture đang giữ → hình của bar; hẹn lúc về hình nghỉ | main | Có | C++23 (đích) | Có | `gesture` (chỉ dùng kiểu gesture) |
-| `scene/` | Scene stack trong app | main | Có | C++23 (đích) | Có | Chỉ thư viện chuẩn C++23, không heap |
-| `fsrs/`, `record/` | Tính lịch ôn, mã hoá bản ghi | main | Có | C++23 (đích) | Chưa | Chỉ thư viện chuẩn C++23, không heap |
-| `ui/` | Họa cụ để app vẽ lên frame: canvas, primitive, paint, chữ, thước | main | Có | C++23 (đích) | Có | `u8g2`; `display_policy` (chỉ dùng kiểu frame info) |
-| `u8g2/` | Component bọc thư viện U8g2 trong `third_party/`: chọn file biên dịch, dựng màn ảo trỏ vào frame | caller | | C23 | Có | U8g2 |
-| `storage/` | Đọc ghi file trên LittleFS | main | | C23 / C++23 | Chưa | `platform` |
-| `platform/` | Log, config, giờ, timer, RTC slot, reset reason, deep sleep | caller | | C23 | Có | ESP-IDF |
-| `hal/` | Interface phần cứng | caller | | C23 | Có | |
-| `drivers/` | Mỗi chip một component; driver panel mang danh sách profile waveform do `tools/profile_gen.py` sinh | caller | | C23 | Có | Làm theo interface `hal` |
-| `bsp/` | Pin map, chọn driver theo board | boot | | C23 | Có | `hal`, `drivers` |
+Bảng dưới được sinh tự động từ `components/**/CMakeLists.txt` và `include/` bởi `python tools/sync_docs.py --apply`. Không sửa tay giữa hai thẻ `AUTO`.
 
-Module không có trong cột "Được gọi" của một module thì module đó không được gọi tới. Cột "Có code" = "Chưa": kiến
-trúc đã chốt, chưa có component trong `components/`. `system/` có code gồm main queue, main task, khởi động
-`input` và `display`, mở app, chạy scene stack và chuyển command; phần đi ngủ chờ `session`. Cột "Ngôn ngữ" ghi
-`C++23 (đích)` là các module nằm trong lộ trình chuyển từ C23 sang C++23; hai ngôn ngữ chạy song song qua header có
-`extern "C"` trong quá trình chuyển.
+<!-- BEGIN:AUTO:MODULES -->
+| Component | Nhóm | Ngôn ngữ | Host test | Phụ thuộc | Design |
+|---|---|---|---|---|---|
+| `ink_app_flashcard` | app | C++23 | - | `ink_system`, `ink_study`; priv: `ink_display`, `ink_platform`, `ink_ui`, `ink_record`, `ink_fsrs` | [app-framework.md](design/app-framework.md) |
+| `ink_app_foundations` | app | C++23 | - | `ink_system`; priv: `ink_display`, `ink_platform`, `ink_ui` | [figma-to-code.md](design/figma-to-code.md) |
+| `ink_app_home` | app | C++23 | - | `ink_system`; priv: `ink_app_flashcard`, `ink_display`, `ink_platform`, `ink_ui` | [app-framework.md](design/app-framework.md) |
+| `ink_display` | shell | C23 | - | `ink_hal`, `ink_display_policy`, `ink_display_profile`; priv: `ink_frame_slots`, `ink_platform`, `freertos`, `esp_timer`, `heap` | [display.md](design/display/display.md) |
+| `ink_input` | shell | C23 | - | `ink_gesture`, `ink_hal`; priv: `ink_platform` | [input.md](design/input/input.md) |
+| `ink_platform` | shell | C23 | - | priv: `esp_timer`, `esp_hw_support`, `esp_rom`, `esp_driver_gpio`, `freertos`, `log` | [tasks.md](design/tasks.md) |
+| `ink_storage` | shell | C++23 | - | `ink_study`, `ink_record`; priv: `joltwallet__littlefs`, `esp_partition`, `ink_platform` | [data-and-sync.md](design/data-and-sync.md) |
+| `ink_system` | shell | C++23 | - | `ink_hal`, `ink_display`, `ink_keymap`, `ink_scene`, `ink_ui`; priv: `freertos`, `ink_bar`, `ink_input`, `ink_platform`, `ink_session` | [tasks.md](design/tasks.md), [app-framework.md](design/app-framework.md) |
+| `ink_bar` | core | C++23 | Có | `ink_gesture` | [app-framework.md](design/app-framework.md) |
+| `ink_display_policy` | core | C++23 | Có | - | [display.md](design/display/display.md) |
+| `ink_display_profile` | core | C++23 | Có | `ink_display_policy` | [display.md](design/display/display.md) |
+| `ink_frame_slots` | core | C++23 | Có | - | [display.md](design/display/display.md) |
+| `ink_fsrs` | core | C++23 | Có | - | [data-and-sync.md](design/data-and-sync.md) |
+| `ink_gesture` | core | C++23 | Có | - | [input.md](design/input/input.md) |
+| `ink_keymap` | core | C++23 | Có | `ink_gesture` | [input.md](design/input/input.md) |
+| `ink_record` | core | C++23 | Có | `ink_fsrs` | [data-and-sync.md](design/data-and-sync.md) |
+| `ink_scene` | core | C++23 | Có | `ink_keymap` | [app-framework.md](design/app-framework.md) |
+| `ink_session` | core | C++23 | Có | - | [wake-session.md](design/wake-session.md) |
+| `ink_study` | core | C++23 | Có | `ink_fsrs`, `ink_record` | [data-and-sync.md](design/data-and-sync.md) |
+| `ink_ui` | core | C++23 | Có | `ink_display_policy`, `ink_u8g2` | [ui.md](design/ui.md) |
+| `ink_u8g2` | wrapper | C23 | - | - | [ui.md](design/ui.md) |
+| `ink_hal` | hal | C23 (header) | - | `esp_common`, `ink_display_policy` | [hardware-variants.md](design/hardware-variants.md), [input.md](design/input/input.md), [display.md](design/display/display.md) |
+| `ink_drv_gpio_button` | driver | C23 | - | `ink_hal`, `esp_driver_gpio` | [input.md](design/input/input.md) |
+| `ink_drv_uc8253` | driver | C23 | - | `ink_hal`, `esp_driver_gpio`, `esp_driver_spi`, `freertos`; priv: `esp_timer` | [display.md](design/display/display.md) |
+| `ink_bsp` | bsp | C23 | - | `ink_hal`; priv: `ink_drv_gpio_button`, `ink_drv_uc8253`, `esp_driver_gpio`, `esp_driver_spi`, `esp_adc` | [hardware-variants.md](design/hardware-variants.md) |
+<!-- END:AUTO:MODULES -->
+
+## Lộ trình module chưa có code
+
+Các module đã chốt vị trí trong kiến trúc nhưng chưa tạo component trong `components/`:
+
+- `study/` (core, C++23): hàng thẻ đến hạn, chấm điểm; gọi `fsrs`, `record`, port storage và đồng hồ.
+- `fsrs/`, `record/` (core, C++23): tính lịch ôn, mã hoá bản ghi; không heap.
+- `storage/` (shell, C23/C++23): đọc ghi file trên LittleFS; gọi `platform`.
 
 ## Ngôn ngữ, bộ nhớ và DI
 
@@ -70,6 +80,9 @@ Mỗi file tự đứng được; chỉ mở file khớp với vấn đề.
 | Gặp vấn đề | Đọc |
 |---|---|
 | Sản phẩm cần làm gì, tính năng có trong phạm vi không | [requirements.md](requirements.md) |
+| Lý do chọn các quyết định kiến trúc chính (ADR) để bảo vệ thiết kế / làm báo cáo | [decisions.md](decisions.md) |
+| Mục tiêu chất lượng và số đo phần cứng thực tế trên BB0 | [benchmarks.md](benchmarks.md) |
+| Tra nhanh public header, danh sách `TODO`/`REVIEW`/`WARN`, trạng thái đánh dấu sơ đồ HTML | [generated/api-index.md](generated/api-index.md), [generated/status.md](generated/status.md), [generated/visuals-status.md](generated/visuals-status.md) |
 | Module này có được gọi module kia không; logic dính FreeRTOS nên khó test; muốn thêm biến toàn cục; một thông tin nằm hai nơi; định làm sẵn cho tính năng chưa có | [design/principles.md](design/principles.md) |
 | Main task bận lâu, muốn tạo task mới, race condition, stack để RAM nội hay PSRAM | [design/tasks.md](design/tasks.md) |
 | Nút, gesture, A+B, double press, IMU, lần bấm đánh thức, gán gesture → chức năng | [design/input/input.md](design/input/input.md) |
@@ -86,6 +99,7 @@ Mỗi file tự đứng được; chỉ mở file khớp với vấn đề.
 | Viết code gọi ESP-IDF, không chắc API còn dùng được ở v6.1, build báo deprecated | [design/esp-idf-api.md](design/esp-idf-api.md) |
 | Thông số, chân, lệnh của một linh kiện; board dùng linh kiện nào, đấu chân nào | [hardware/index.md](hardware/index.md), rồi chỉ mở file cần |
 | Thuật ngữ, đổi tên identifier | [glossary.yaml](glossary.yaml) |
-| Viết hoặc sửa docs | [writing-docs.md](writing-docs.md) |
+| Viết hoặc sửa docs (mô hình 3 tầng, drift gate) | [writing-docs.md](writing-docs.md) |
 | Viết comment trong code, comment có cần không, comment lệch code | [writing-comments.md](writing-comments.md) |
 | Làm visualize, file mô phỏng chạy trên trình duyệt, mô phỏng lệch code C | [writing-visualizations.md](writing-visualizations.md) |
+| Di chuyển các file docs cũ sang mô hình 3 tầng và cập nhật đồng loạt HTML | [AGENT-DOCS-MIGRATION.md](AGENT-DOCS-MIGRATION.md) |

@@ -1,0 +1,18 @@
+# Design: docs/design/hardware-variants.md
+
+menu "InkFlash Board"
+
+    choice INK_BOARD
+        prompt "Target board"
+        default INK_BOARD_BB0
+        help
+            Select the board pin map and power configuration compiled into ink_bsp.
+
+        config INK_BOARD_BB0
+            bool "BB0 breadboard"
+
+        config INK_BOARD_BB1
+            bool "BB1 development PCB"
+    endchoice
+
+endmenu

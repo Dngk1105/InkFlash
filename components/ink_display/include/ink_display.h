@@ -39,15 +39,15 @@ typedef struct {
 typedef struct {
     ink_display_draw_preset_t draw_presets[INK_DISPLAY_INTENT_COUNT];     /**< AUTO unused */
     ink_display_preset_t      cleanup_presets[INK_DISPLAY_CLEANUP_COUNT]; /**< INVALID unused */
-    uint8_t                   auto_ui_percent;
-    uint8_t                   debt_light;
-    uint8_t                   debt_page;
-    uint8_t                   debt_ceiling;
-    uint8_t                   debt_ceiling_max;
-    uint32_t                  active_ms; /**< see ink_display_policy_config_t */
-    uint32_t                  edge_ms;   /**< cleanup stage 1 delay; 0 = skip */
-    uint32_t                  light_ms;
-    uint32_t                  strong_ms;
+    uint8_t                   auto_ui_percent;                            /**< see ink_display_policy_config_t */
+    uint8_t                   debt_light;                                 /**< see ink_display_policy_config_t */
+    uint8_t                   debt_page;                                  /**< see ink_display_policy_config_t */
+    uint8_t                   debt_ceiling;                               /**< see ink_display_policy_config_t */
+    uint8_t                   debt_ceiling_max;                           /**< see ink_display_policy_config_t */
+    uint32_t                  active_ms;                                  /**< see ink_display_policy_config_t */
+    uint32_t                  edge_ms;                                    /**< cleanup stage 1 delay; 0 = skip */
+    uint32_t                  light_ms;                                   /**< cleanup stage 2 delay; 0 = skip */
+    uint32_t                  strong_ms;                                  /**< cleanup stage 3 delay; 0 = skip */
     uint32_t                  power_off_ms; /**< no DRF for this long -> analog power off; 0 = only before sleep */
     uint8_t                   fast_limit;   /**< see ink_display_policy_config_t */
     ink_display_preset_t      strong_push;  /**< push pass right after each cleanup strong; band_count 0 = none */

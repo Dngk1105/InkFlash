@@ -70,11 +70,11 @@ def is_text(rel):
 
 
 def read(rel):
-    """File text, or None if not UTF-8 (vendor sources, data)."""
+    """File text, or None if missing or not UTF-8 (deleted in working tree, vendor sources, data)."""
     try:
         with open(os.path.join(ROOT, rel), encoding="utf-8", newline="") as f:
             return f.read()
-    except UnicodeDecodeError:
+    except (FileNotFoundError, UnicodeDecodeError):
         return None
 
 

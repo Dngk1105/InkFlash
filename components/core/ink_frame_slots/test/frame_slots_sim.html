@@ -685,24 +685,26 @@
     </div>
 </main>
 
+<script src="../../../../docs/generated/ink-constants.js"></script>
 <script>
+const INK_CONST = window.INK_CONSTANTS || {};
 /* =========================================================================================
  * PHẦN 1: BẢN SAO JS CỦA LÕI C++ (ink_frame_slots.cpp)
  * Luật từ docs/writing-visualizations.md: cùng tên hàm, cùng tên biến, cùng thứ tự lệnh.
  * ========================================================================================= */
 
-const INK_FRAME_SLOTS_COUNT = 3;
-const INK_FRAME_SLOTS_NONE = -1;
+const INK_FRAME_SLOTS_COUNT = INK_CONST.INK_FRAME_SLOTS_COUNT ?? 3;
+const INK_FRAME_SLOTS_NONE = INK_CONST.INK_FRAME_SLOTS_NONE ?? (-1);
 
 /* ---- Errors ---- */
-const INK_FRAME_SLOTS_OK = 0;
-const INK_FRAME_SLOTS_ERROR_ARGUMENT = 1;
-const INK_FRAME_SLOTS_ERROR_STATE = 2;
+const INK_FRAME_SLOTS_OK = INK_CONST.INK_FRAME_SLOTS_OK ?? 0;
+const INK_FRAME_SLOTS_ERROR_ARGUMENT = INK_CONST.INK_FRAME_SLOTS_ERROR_ARGUMENT ?? 1;
+const INK_FRAME_SLOTS_ERROR_STATE = INK_CONST.INK_FRAME_SLOTS_ERROR_STATE ?? 2;
 
 /* ---- Types ---- */
-const INK_FRAME_SLOTS_FILL_WHITE = 0;
-const INK_FRAME_SLOTS_FILL_COPY = 1;
-const INK_FRAME_SLOTS_FILL_KEEP = 2;
+const INK_FRAME_SLOTS_FILL_WHITE = INK_CONST.INK_FRAME_SLOTS_FILL_WHITE ?? 0;
+const INK_FRAME_SLOTS_FILL_COPY = INK_CONST.INK_FRAME_SLOTS_FILL_COPY ?? 1;
+const INK_FRAME_SLOTS_FILL_KEEP = INK_CONST.INK_FRAME_SLOTS_FILL_KEEP ?? 2;
 
 const OWNER_FREE = 0;
 const OWNER_MAIN = 1;

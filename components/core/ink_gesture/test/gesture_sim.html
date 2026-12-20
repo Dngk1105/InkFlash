@@ -489,36 +489,38 @@
     </section>
 </main>
 
+<script src="../../../../docs/generated/ink-constants.js"></script>
 <script>
+const INK_CONST = window.INK_CONSTANTS || {};
 /* ---- Hằng số: giống ink_gesture.h ---- */
 
-const BUTTON_A  = 1 << 0;
-const BUTTON_B  = 1 << 1;
+const BUTTON_A  = INK_CONST.INK_GESTURE_BUTTON_A ?? (1 << 0);
+const BUTTON_B  = INK_CONST.INK_GESTURE_BUTTON_B ?? (1 << 1);
 const BUTTON_AB = BUTTON_A | BUTTON_B;
 
-const MODIFIER_NONE = 0;
+const MODIFIER_NONE = INK_CONST.INK_GESTURE_MODIFIER_NONE ?? 0;
 const MODIFIER_A    = BUTTON_A;
 const MODIFIER_B    = BUTTON_B;
 
-const TYPE_PRESS         = 0;
-const TYPE_DOUBLE_PRESS  = 1;
-const TYPE_HOLD          = 2;
-const TYPE_HOLD_AB_SHORT = 3;
-const TYPE_HOLD_AB_LONG  = 4;
-const TYPE_HOLD_SHORT    = 5;
-const TYPE_HOLD_LONG     = 6;
+const TYPE_PRESS         = INK_CONST.INK_GESTURE_TYPE_PRESS ?? 0;
+const TYPE_DOUBLE_PRESS  = INK_CONST.INK_GESTURE_TYPE_DOUBLE_PRESS ?? 1;
+const TYPE_HOLD          = INK_CONST.INK_GESTURE_TYPE_HOLD ?? 2;
+const TYPE_HOLD_AB_SHORT = INK_CONST.INK_GESTURE_TYPE_HOLD_AB_SHORT ?? 3;
+const TYPE_HOLD_AB_LONG  = INK_CONST.INK_GESTURE_TYPE_HOLD_AB_LONG ?? 4;
+const TYPE_HOLD_SHORT    = INK_CONST.INK_GESTURE_TYPE_HOLD_SHORT ?? 5;
+const TYPE_HOLD_LONG     = INK_CONST.INK_GESTURE_TYPE_HOLD_LONG ?? 6;
 const TYPE_NAMES = ["press", "double", "hold", "hold_ab_short", "hold_ab_long", "hold_short", "hold_long"];
 
-const SOURCE_BUTTON = 0;
+const SOURCE_BUTTON = INK_CONST.INK_GESTURE_SOURCE_BUTTON ?? 0;
 
-const LEVEL_RELEASED = 0;
-const LEVEL_PRESSED  = 1;
+const LEVEL_RELEASED = INK_CONST.INK_GESTURE_LEVEL_RELEASED ?? 0;
+const LEVEL_PRESSED  = INK_CONST.INK_GESTURE_LEVEL_PRESSED ?? 1;
 
-const WAIT_NONE     = 0;
-const WAIT_DOUBLE   = 1 << 0;
-const WAIT_MODIFIER = 1 << 1;
+const WAIT_NONE     = INK_CONST.INK_GESTURE_WAIT_NONE ?? 0;
+const WAIT_DOUBLE   = INK_CONST.INK_GESTURE_WAIT_DOUBLE ?? (1 << 0);
+const WAIT_MODIFIER = INK_CONST.INK_GESTURE_WAIT_MODIFIER ?? (1 << 1);
 
-const OUTPUT_MAX = 4;
+const OUTPUT_MAX = INK_CONST.INK_GESTURE_OUTPUT_MAX ?? 4;
 
 const CONFIG_FIELDS = ["debounce_ms", "double_ms", "hold_short_ms", "hold_ms", "hold_long_ms", "combo_ms", "ab_short_ms", "ab_long_ms"];
 
@@ -539,7 +541,7 @@ function button_name(button)
 const u32 = (value) => value >>> 0;
 const i32 = (value) => value | 0;
 
-const INK_GESTURE_BUTTON_COUNT = 2; /* ink_gesture.h */
+const INK_GESTURE_BUTTON_COUNT = INK_CONST.INK_GESTURE_BUTTON_COUNT ?? 2; /* ink_gesture.h */
 
 const PHASE_IDLE         = 0;
 const PHASE_DOWN         = 1;

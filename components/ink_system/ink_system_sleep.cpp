@@ -28,9 +28,10 @@ namespace {
 
 constexpr const char *TAG = "ink_system";
 
-constexpr uint16_t kSystemSlotVersion = 1;    /* layout of SleepMetadata */
-constexpr uint16_t kAppSlotVersion    = 1;    /* layout of the app slot: ink::SceneSnapshot, then app-level state */
-constexpr uint8_t  kBatteryUnknown    = 0xFF; /* battery_percent when the board cannot measure it */
+constexpr uint16_t kSystemSlotVersion = 1; /* layout of SleepMetadata */
+constexpr uint16_t kAppSlotVersion    = 1; /* layout of the app slot: ink::SceneSnapshot, then app-level state */
+/* Worst-case BEFORE_SLEEP cleanup strong (tr0 <= 5 °C: 6840 ms DRF) + push pass + POF + in-flight draw. */
+constexpr uint32_t kPowerOffTimeoutMs = 15000;
 
 uint32_t crc32(const uint8_t *data, size_t length) {
     return ink_platform_crc32(data, length);
@@ -79,6 +80,14 @@ esp_err_t SleepControl::init(uint32_t idle_ms, uint64_t wake_pin_mask) noexcept 
     wake_pin_mask_ = wake_pin_mask;
     if (session_.init(idle_ms) != ink::SessionError::Ok) { return ESP_ERR_INVALID_ARG; }
     return ESP_OK;
+}
+
+void SleepControl::set_power(const ink_hal_power_device_t *power) noexcept {
+    power_ = power;
+}
+
+void SleepControl::set_due_count(uint16_t (*due_count)() noexcept) noexcept {
+    due_count_ = due_count;
 }
 
 bool SleepControl::init_background(const ink_display_frame_info_t &info) noexcept {
@@ -135,7 +144,15 @@ void SleepControl::handle_boot_message() noexcept {
 /* ---- Session ---- */
 
 void SleepControl::run_session(ink::SessionEventType type, uint32_t value) noexcept {
-    const ink::SessionEvent                                    event  = {.type = type, .time_ms = ink_platform_now_ms(), .value = value};
+    const uint32_t now_ms = ink_platform_now_ms();
+    if (type == ink::SessionEventType::Timer && session_.phase() == ink::SessionPhase::Save) {
+        if (now_ms - save_started_ms_ < kPowerOffTimeoutMs) { return; } /* stale idle timer queued before Save */
+        ESP_LOGE(TAG, "power_off report timed out after %lu ms: sleep without it, next wake is a cold boot",
+                 static_cast<unsigned long>(kPowerOffTimeoutMs));
+        invalidate_system_slot();
+        enter_deep_sleep();
+    }
+    const ink::SessionEvent                                    event  = {.type = type, .time_ms = now_ms, .value = value};
     const std::expected<ink::SessionOutput, ink::SessionError> output = session_.handle(event);
     if (!output) { return; }
     switch (output->action) {
@@ -147,8 +164,9 @@ void SleepControl::run_session(ink::SessionEventType type, uint32_t value) noexc
             save_and_draw_background();
             break;
         case ink::SessionAction::DeepSleep:
+            ESP_ERROR_CHECK_WITHOUT_ABORT(ink_platform_timer_stop(idle_timer_));
             ESP_LOGI(TAG, "deep sleep");
-            ink_platform_deep_sleep(wake_pin_mask_); /* [[noreturn]] */
+            enter_deep_sleep();
             break;
         case ink::SessionAction::None:
         case ink::SessionAction::Restore: /* BOOT is handled in boot_session() */
@@ -168,9 +186,13 @@ void SleepControl::draw_background_bound(const SleepMetadata &metadata) noexcept
     const ink_ui_rect_t bounds = canvas.bounds();
     canvas.fill(bounds, 0, INK_UI_PAINT_WHITE);
     const ink_ui_text_style_t style = {.font = &ink_ui_font_unifont_vi_16, .align = INK_UI_ALIGN_CENTER, .max_lines = 0, .line_gap = 0};
-    char                      text[64];
-    std::snprintf(text, sizeof(text), "Đang ngủ\n\nThẻ cần ôn: %u\n\nBấm A để mở", static_cast<unsigned>(metadata.due_count));
-    /* TODO(system): draw the battery level once the board can measure it (battery_percent is kBatteryUnknown on BB0). */
+    char                      text[96];
+    if (metadata.battery_percent <= 100) {
+        std::snprintf(text, sizeof(text), "Đang ngủ\n\nThẻ cần ôn: %u\nPin: %u%%\n\nBấm A để mở", static_cast<unsigned>(metadata.due_count),
+                      static_cast<unsigned>(metadata.battery_percent));
+    } else {
+        std::snprintf(text, sizeof(text), "Đang ngủ\n\nThẻ cần ôn: %u\n\nBấm A để mở", static_cast<unsigned>(metadata.due_count));
+    }
     const ink_ui_size_t size = canvas.text_measure(text, bounds.width, style);
     const ink_ui_rect_t area = ink::rect_align(bounds, size, INK_UI_ALIGN_CENTER, INK_UI_ALIGN_CENTER);
     canvas.text_draw(area, text, style, INK_UI_PAINT_BLACK);
@@ -196,15 +218,30 @@ void SleepControl::save_app_slot() noexcept {
     if (ink::slot_seal(*slot, kAppSlotVersion, payload.size(), crc32) != ink::SessionError::Ok) { ESP_LOGE(TAG, "seal app slot"); }
 }
 
+[[noreturn]] void SleepControl::enter_deep_sleep() noexcept {
+    if (power_ != nullptr && power_->operations != nullptr && power_->operations->set_periph_power != nullptr) {
+        ESP_ERROR_CHECK_WITHOUT_ABORT(power_->operations->set_periph_power(power_->context, false));
+    }
+    ink_platform_deep_sleep(wake_pin_mask_);
+}
+
 /* SAVE: every module writes its snapshot, then the background frame goes to display with BEFORE_SLEEP. Deep sleep
  * follows the POWER_OFF report of that frame. */
 void SleepControl::save_and_draw_background() noexcept {
     ESP_ERROR_CHECK_WITHOUT_ABORT(ink_platform_timer_stop(idle_timer_));
     apps_.cancel_after_report(); /* no second phase of a two-phase draw may cover the background frame */
+    uint8_t battery_percent = INK_HAL_POWER_BATTERY_UNKNOWN;
+    if (power_ != nullptr
+        && power_->capabilities.has_battery_adc
+        && power_->operations != nullptr
+        && power_->operations->read_battery_percent != nullptr) {
+        uint8_t measured = INK_HAL_POWER_BATTERY_UNKNOWN;
+        if (power_->operations->read_battery_percent(power_->context, &measured) == ESP_OK) { battery_percent = measured; }
+    }
     const SleepMetadata metadata = {
         .app_index       = apps_.open_index(),
-        .battery_percent = kBatteryUnknown, /* TODO(system): measure the battery; BB0 has no measuring pin yet */
-        .due_count       = 0,               /* TODO(system): count due cards through study once it exists */
+        .battery_percent = battery_percent,
+        .due_count       = due_count_ != nullptr ? due_count_() : static_cast<uint16_t>(0),
     };
     save_app_slot();
     save_system_slot(metadata);
@@ -212,16 +249,21 @@ void SleepControl::save_and_draw_background() noexcept {
     if (!lease) {
         ESP_LOGE(TAG, "acquire for the background frame: sleep without it, next wake is a cold boot");
         invalidate_system_slot();
-        ink_platform_deep_sleep(wake_pin_mask_);
+        enter_deep_sleep();
     }
     draw_background_bound(metadata);
     const esp_err_t error = lease.submit(ink_platform_now_ms(), INK_DISPLAY_INTENT_PAGE, INK_DISPLAY_FLAG_BEFORE_SLEEP);
     if (error != ESP_OK) {
         ESP_LOGE(TAG, "submit of the background frame: %s", esp_err_to_name(error));
         invalidate_system_slot();
-        ink_platform_deep_sleep(wake_pin_mask_);
+        enter_deep_sleep();
     }
-    /* REVIEW(system): no time limit on the POWER_OFF report; a display task that hangs keeps the machine awake. */
+    save_started_ms_ = ink_platform_now_ms();
+    if (ink_platform_timer_start(idle_timer_, kPowerOffTimeoutMs) != ESP_OK) {
+        ESP_LOGE(TAG, "power_off timeout timer: sleep without it, next wake is a cold boot");
+        invalidate_system_slot();
+        enter_deep_sleep();
+    }
 }
 
 } // namespace ink::system

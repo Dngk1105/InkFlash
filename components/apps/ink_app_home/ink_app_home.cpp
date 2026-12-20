@@ -1,5 +1,6 @@
 /* Design: docs/design/app-framework.md */
 #include "ink_app_home.hpp"
+#include "ink_app_flashcard.hpp"
 
 #include "esp_log.h"
 #include "ink_display_frame.h"
@@ -14,6 +15,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <span>
 #include <string_view>
 
@@ -112,9 +114,15 @@ const char *item_name(uint8_t item) {
     return item < MASCOT_COUNT ? s_mascot_names[item] : system::app_at(item_app(item))->name();
 }
 
-/* TODO(app_home): Flashcard shows the number of due cards once study exists. */
 const char *item_status(uint8_t item) {
     if (item == MASCOT_SLEEP) { return "Tắt màn, giữ chỗ đang xem"; }
+    if (item == MASCOT_FLASHCARD) {
+        const uint16_t due = app_flashcard_due_count();
+        if (due == 0) { return "Đã ôn hết thẻ"; }
+        static char s_due_text[40];
+        std::snprintf(s_due_text, sizeof(s_due_text), "Còn %u thẻ cần ôn", static_cast<unsigned>(due));
+        return s_due_text;
+    }
     return item_app(item) != 0 ? "Sẵn sàng" : "Chưa có app này";
 }
 

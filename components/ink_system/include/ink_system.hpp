@@ -23,6 +23,8 @@ struct Config {
     std::span<App *const>                    apps;              /**< fixed list of apps; apps[0] is Home; must live for the whole program */
     uint32_t                                 idle_ms       = 0; /**< no gesture for this long -> save and deep sleep; must not be 0 */
     uint64_t                                 wake_pin_mask = 0; /**< pins that wake the chip from deep sleep (ink_bsp_wake_pin_mask()) */
+    const ink_hal_power_device_t            *power         = nullptr; /**< board power HAL; nullptr = battery unknown */
+    uint16_t (*due_count)() noexcept                       = nullptr; /**< optional callback for due card count on sleep screen */
 };
 
 /**

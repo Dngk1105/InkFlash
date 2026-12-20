@@ -1,0 +1,30 @@
+{
+  "components/core/ink_display_policy/test/display_policy_sim.html": {
+    "forced_stale": false,
+    "reviewed_hash": "015b2829a95f2130"
+  },
+  "components/core/ink_frame_slots/test/frame_slots_sim.html": {
+    "forced_stale": false,
+    "reviewed_hash": "39e797b93d80e727"
+  },
+  "components/core/ink_gesture/test/gesture_sim.html": {
+    "forced_stale": false,
+    "reviewed_hash": "62ccab791eeca2bd"
+  },
+  "components/core/ink_keymap/test/keymap_sim.html": {
+    "forced_stale": false,
+    "reviewed_hash": "09684b46b76ada84"
+  },
+  "components/core/ink_scene/test/scene_sim.html": {
+    "forced_stale": false,
+    "reviewed_hash": "0be3f018cf61bac7"
+  },
+  "components/core/ink_session/test/session_sim.html": {
+    "forced_stale": false,
+    "reviewed_hash": "72df7a2e8afa7b60"
+  },
+  "components/drivers/ink_drv_uc8253/profiles/waveform_view.html": {
+    "forced_stale": false,
+    "reviewed_hash": "4e90ebf2d92b181a"
+  }
+}

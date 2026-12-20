@@ -49,6 +49,8 @@ bool content_equal(const BarContent &a, const BarContent &b) noexcept {
         && a.label_a == b.label_a
         && a.label_b == b.label_b
         && a.notice == b.notice
+        && a.battery_percent == b.battery_percent
+        && a.vbus_present == b.vbus_present
         && std::strcmp(a.hold_label.data(), b.hold_label.data()) == 0;
 }
 
@@ -56,8 +58,7 @@ bool has_arm(ink::BarButton button) noexcept {
     return button == ink::BarButton::Reach || button == ink::BarButton::Modifier;
 }
 
-/* TODO(system): battery level and charging once the board can measure them; landscape bar once system knows the
- * orientation. */
+/* TODO(system): landscape bar once system knows the orientation. */
 void draw_content(ink_ui_canvas_t &canvas, const BarContent &content) noexcept {
     const ink::BarButton a      = content.look.buttons[0];
     const ink::BarButton b      = content.look.buttons[1];
@@ -69,33 +70,47 @@ void draw_content(ink_ui_canvas_t &canvas, const BarContent &content) noexcept {
     const bool           notice = middle && !hold && content.notice != nullptr;
 
     system_bar_portrait_view_data_t data{};
-    data.show_a_idle          = !hug && a == ink::BarButton::Idle;
-    data.show_a_press         = !hug && a == ink::BarButton::Press;
-    data.show_a_double_press  = !hug && a == ink::BarButton::DoublePress;
-    data.show_a_hold_short    = !hug && a == ink::BarButton::HoldShort;
-    data.show_a_hold          = !hug && a == ink::BarButton::Hold;
-    data.show_a_hold_long     = !hug && a == ink::BarButton::HoldLong;
-    data.show_a_reach         = !hug && a == ink::BarButton::Reach;
-    data.show_a_modifier      = !hug && a == ink::BarButton::Modifier;
-    data.show_b_idle          = !hug && b == ink::BarButton::Idle;
-    data.show_b_press         = !hug && b == ink::BarButton::Press;
-    data.show_b_double_press  = !hug && b == ink::BarButton::DoublePress;
-    data.show_b_hold_short    = !hug && b == ink::BarButton::HoldShort;
-    data.show_b_hold          = !hug && b == ink::BarButton::Hold;
-    data.show_b_hold_long     = !hug && b == ink::BarButton::HoldLong;
-    data.show_b_reach         = !hug && b == ink::BarButton::Reach;
-    data.show_b_modifier      = !hug && b == ink::BarButton::Modifier;
-    data.show_battery_unknown = true;
-    data.show_hint            = middle && !hold && !notice;
-    data.label_a              = content.label_a;
-    data.label_b              = content.label_b;
-    data.show_notice          = notice;
-    data.notice               = content.notice != nullptr ? content.notice : "";
-    data.show_hold            = hold;
-    data.hold_label           = content.hold_label.data();
-    data.show_arm_a           = arm_a;
-    data.show_arm_b           = arm_b;
-    data.show_hug             = hug;
+    data.show_a_idle         = !hug && a == ink::BarButton::Idle;
+    data.show_a_press        = !hug && a == ink::BarButton::Press;
+    data.show_a_double_press = !hug && a == ink::BarButton::DoublePress;
+    data.show_a_hold_short   = !hug && a == ink::BarButton::HoldShort;
+    data.show_a_hold         = !hug && a == ink::BarButton::Hold;
+    data.show_a_hold_long    = !hug && a == ink::BarButton::HoldLong;
+    data.show_a_reach        = !hug && a == ink::BarButton::Reach;
+    data.show_a_modifier     = !hug && a == ink::BarButton::Modifier;
+    data.show_b_idle         = !hug && b == ink::BarButton::Idle;
+    data.show_b_press        = !hug && b == ink::BarButton::Press;
+    data.show_b_double_press = !hug && b == ink::BarButton::DoublePress;
+    data.show_b_hold_short   = !hug && b == ink::BarButton::HoldShort;
+    data.show_b_hold         = !hug && b == ink::BarButton::Hold;
+    data.show_b_hold_long    = !hug && b == ink::BarButton::HoldLong;
+    data.show_b_reach        = !hug && b == ink::BarButton::Reach;
+    data.show_b_modifier     = !hug && b == ink::BarButton::Modifier;
+    if (content.vbus_present) {
+        data.show_battery_charging = true;
+    } else if (content.battery_percent > 100) {
+        data.show_battery_unknown = true;
+    } else if (content.battery_percent <= 20) {
+        data.show_battery_level_1 = true;
+    } else if (content.battery_percent <= 40) {
+        data.show_battery_level_2 = true;
+    } else if (content.battery_percent <= 60) {
+        data.show_battery_level_3 = true;
+    } else if (content.battery_percent <= 80) {
+        data.show_battery_level_4 = true;
+    } else {
+        data.show_battery_level_5 = true;
+    }
+    data.show_hint   = middle && !hold && !notice;
+    data.label_a     = content.label_a;
+    data.label_b     = content.label_b;
+    data.show_notice = notice;
+    data.notice      = content.notice != nullptr ? content.notice : "";
+    data.show_hold   = hold;
+    data.hold_label  = content.hold_label.data();
+    data.show_arm_a  = arm_a;
+    data.show_arm_b  = arm_b;
+    data.show_hug    = hug;
     system_bar_portrait_view_draw_bar(&canvas, &data);
 }
 
@@ -106,6 +121,10 @@ void draw_content(ink_ui_canvas_t &canvas, const BarContent &content) noexcept {
 bool BarView::init(const ink_display_frame_info_t &info) noexcept {
     bar_.reset();
     return ink::Canvas(canvas_).init(info, INK_UI_ROTATION_0) == INK_UI_OK;
+}
+
+void BarView::set_power(const ink_hal_power_device_t *power) noexcept {
+    power_ = power;
 }
 
 esp_err_t BarView::create_timer(ink_platform_timer_callback_t callback) noexcept {
@@ -155,6 +174,16 @@ BarContent BarView::build_content(const BarLabels &labels) const noexcept {
     content.label_a = press_label(labels, INK_GESTURE_BUTTON_A);
     content.label_b = press_label(labels, INK_GESTURE_BUTTON_B);
     content.notice  = notice_;
+    if (power_ != nullptr && power_->operations != nullptr) {
+        if (power_->capabilities.has_battery_adc && power_->operations->read_battery_percent != nullptr) {
+            uint8_t percent = INK_HAL_POWER_BATTERY_UNKNOWN;
+            if (power_->operations->read_battery_percent(power_->context, &percent) == ESP_OK) { content.battery_percent = percent; }
+        }
+        if (power_->capabilities.has_vbus_detect && power_->operations->is_vbus_present != nullptr) {
+            bool present = false;
+            if (power_->operations->is_vbus_present(power_->context, &present) == ESP_OK) { content.vbus_present = present; }
+        }
+    }
     if (!content.look.is_held) { return content; }
     const char *label = gesture_command_label(labels, content.look.held);
     if (label[0] != '\0') { std::snprintf(content.hold_label.data(), content.hold_label.size(), "Thả: %s", label); }
