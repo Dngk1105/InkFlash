@@ -5,14 +5,15 @@
 Các file `*_sim.html` đọc hằng số động từ `docs/generated/ink-constants.js` (tự sinh từ header C/C++). Khi logic hoặc cấu trúc code liên quan thay đổi, `tools/sync_docs.py` tự đánh dấu `MARKED` tại đây để cập nhật đồng loạt khi có lệnh, sau đó chốt lại bằng `python tools/sync_docs.py --mark-visuals-reviewed`.
 
 - Tổng số file HTML theo dõi: **7**
-- Đã đánh dấu chờ cập nhật đồng loạt (`MARKED`): **1**
-- Khớp baseline (`OK`): **6**
+- Đã đánh dấu chờ cập nhật đồng loạt (`MARKED`): **2**
+- Khớp baseline (`OK`): **5**
 
 ## Danh sách đang đánh dấu chờ lệnh cập nhật đồng loạt
 
 | File HTML | Phạm vi | Lý do | Nguồn theo dõi |
 |---|---|---|---|
 | `components/core/ink_gesture/test/gesture_sim.html` | `ink_gesture` | Code/header theo dõi đã đổi | `ink_gesture.h`, `ink_gesture.hpp`, `ink_gesture_types.h`, `ink_gesture.cpp` (+1) |
+| `components/drivers/ink_drv_uc8253/profiles/waveform_view.html` | `ink_drv_uc8253` | Code/header theo dõi đã đổi | `ink_drv_uc8253.h`, `ink_drv_uc8253_profiles.h`, `ink_drv_uc8253.c`, `ink_drv_uc8253_profiles.c` (+1) |
 
 ## Toàn bộ danh mục sơ đồ & simulator HTML
 
@@ -24,4 +25,4 @@ Các file `*_sim.html` đọc hằng số động từ `docs/generated/ink-const
 | `OK` | `components/core/ink_keymap/test/keymap_sim.html` | `ink_keymap` | `09684b46b76ada84` |
 | `OK` | `components/core/ink_scene/test/scene_sim.html` | `ink_scene` | `0be3f018cf61bac7` |
 | `OK` | `components/core/ink_session/test/session_sim.html` | `ink_session` | `72df7a2e8afa7b60` |
-| `OK` | `components/drivers/ink_drv_uc8253/profiles/waveform_view.html` | `ink_drv_uc8253` | `4e90ebf2d92b181a` |
+| `MARKED` | `components/drivers/ink_drv_uc8253/profiles/waveform_view.html` | `ink_drv_uc8253` | `310812ffc94e0917` |

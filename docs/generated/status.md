@@ -9,7 +9,7 @@ Tổng hợp tự động từ mã nguồn (`components/`, `main/`).
 | `REVIEW` | 9 |
 | `TODO` | 6 |
 | `PERF` | 2 |
-| `EXTEND` | 10 |
+| `EXTEND` | 9 |
 | `WARN` | 37 |
 
 ## Actionable items (`BUG`, `FIXME`, `REVIEW`, `TODO`, `PERF`, `HACK`)
@@ -31,5 +31,5 @@ Tổng hợp tự động từ mã nguồn (`components/`, `main/`).
 | `TODO` | `components/ink_system/ink_system_bar.cpp:61` | landscape bar once system knows the orientation. |
 | `PERF` | `components/ink_system/ink_system_bar.cpp:194` | the debt of the bar counts for the whole panel, so a bar change can end in a whole-panel cleanup. |
 | `REVIEW` | `components/ink_system/ink_system_bar.cpp:195` | intent UI adds debt 2 per change; not measured on BB0. |
-| `TODO` | `components/ink_system/ink_system_sleep.cpp:183` | temporary screen drawn with ui; replace with the Figma view. |
+| `TODO` | `components/ink_system/ink_system_sleep.cpp:184` | temporary screen drawn with ui; replace with the Figma view. |
 | `TODO` | `main/main.cpp:36` | add detected chips (IMU...) to this line once bsp probes them, as hardware-variants.md requires. |

@@ -30,7 +30,7 @@ constexpr int16_t kBarHeight          = 32;
 constexpr int16_t kHeaderHeight       = 32;
 constexpr int16_t kPaddingX           = 8;
 constexpr uint8_t kRatingCount        = 4;
-constexpr uint8_t kDefaultRatingIndex = 2; /* Good ("Tốt") */
+constexpr uint8_t kDefaultRatingIndex = 2; /* Good (third rating label) */
 
 constexpr std::array<const char *, kRatingCount> s_rating_labels{"Lại", "Khó", "Tốt", "Dễ"};
 constexpr std::array<FsrsRating, kRatingCount>   s_rating_values{
