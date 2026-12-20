@@ -15,6 +15,19 @@
       "env": {
         "PYTHONUTF8": "1"
       }
+    },
+    "kicad": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["E:\\tools\\KiCAD-MCP-Server\\dist\\index.js"],
+      "env": {
+        "KICAD_PYTHON": "C:\\Program Files\\KiCad\\10.0\\bin\\python.exe",
+        "NODE_ENV": "production",
+        "LOG_LEVEL": "info",
+        "KICAD_AUTO_LAUNCH": "false",
+        "KICAD_MCP_DEV": "0",
+        "PYTHONUTF8": "1"
+      }
     }
   }
 }
