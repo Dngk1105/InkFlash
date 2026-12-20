@@ -11,9 +11,9 @@ Datasheet: `source/tps22916-datasheet.pdf` (Texas Instruments, SLVSDO5F, rev th�
 | A1 | VOUT | Ngõ ra công tắc | `source/tps22916-datasheet.pdf` tr.3 | Đọc từ datasheet, chưa đo, 2026-12-21 |
 | A2 | VIN | Ngõ vào công tắc (nguồn) | `source/tps22916-datasheet.pdf` tr.3 | Đọc từ datasheet, chưa đo, 2026-12-21 |
 | B1 | GND | Đất | `source/tps22916-datasheet.pdf` tr.3 | Đọc từ datasheet, chưa đo, 2026-12-21 |
-| B2 | ON | Chân bật. Tương thích GPIO logic chuẩn, dùng được với MCU GPIO 1,2 / 1,8 / 2,5 / 3,3 / 5,5 V | `source/tps22916-datasheet.pdf` tr.3; tr.16 | Đọc từ datasheet, chưa đo, 2026-12-21 |
+| B2 | ON | Chân bật. Tương thích GPIO logic chuẩn, dùng được với MCU GPIO 1,2 / 1,8 / 2,5 / 3,3 / 5,5 V. VIH min 1 V, VIL max 0,35 V, không phụ thuộc VIN. Không để hở: có pull-down thông minh 750 kΩ giữ ON ở mức thấp khi chưa lái | `source/tps22916-datasheet.pdf` tr.3; tr.16 | Đọc từ datasheet, chưa đo, 2026-12-21 |
 
-Hình trên bản vẽ: nhìn từ mặt bump, hàng B là GND, ON; hàng A là VOUT, VIN; cột 1, 2. Nhìn từ mặt laser marking thì đảo cột. `source/tps22916-datasheet.pdf` tr.3.
+Hình trên bản vẽ: nhìn từ mặt bump, hàng B là GND, ON; hàng A là VOUT, VIN; cột 1, 2. Nhìn từ mặt laser marking thì đảo cột và đảo hàng: hàng B là ON, GND; hàng A là VIN, VOUT; cột 2, 1. Cả bốn bump đều dùng, không có bump NC. `source/tps22916-datasheet.pdf` tr.3.
 
 ## Biến thể
 
@@ -27,6 +27,8 @@ Hình trên bản vẽ: nhìn từ mặt bump, hàng B là GND, ON; hàng A là 
 | TPS22916CNL | Chậm | Không | Active Low | `source/tps22916-datasheet.pdf` tr.1; tr.17 | Đọc từ datasheet, chưa đo, 2026-12-21 |
 
 Bảng so sánh ở trang 1 bị lẫn dòng khi trích; bảng này đối chiếu thêm với Table 8-1 (tr.17), mục 8.3.2 (tr.16) và dòng "N version has no QOD" ở tr.1.
+
+Bảng chức năng (Table 8-1, tr.17): bản active high (B, C, CN) bật khi ON ≥ VIH, tắt khi ON ≤ VIL. Bản active low (BL, CL, CNL) ngược lại: bật khi ON ≤ VIL, tắt khi ON ≥ VIH. Smart pull-down chỉ nối khi ON ≤ VIL (Table 8-3): ở bản active low, ON chưa được lái thì công tắc bật (suy ra từ Table 8-1 và 8-3).
 
 ## Điện áp, dòng, RON
 
@@ -68,14 +70,21 @@ Bảng so sánh ở trang 1 bị lẫn dòng khi trích; bảng này đối chi�
 | Thông số | Giá trị | Nguồn | Trạng thái |
 |---|---|---|---|
 | QOD | Khi tắt, nối điện trở xả từ VOUT xuống GND. RQOD typ 150 Ω. Không có ở bản CN, CNL. tFALL = −RDIS × CL × ln(V10% / V90%), RDIS = RQOD song song RL | `source/tps22916-datasheet.pdf` tr.5; tr.16; tr.17 | Đọc từ datasheet, chưa đo, 2026-12-21 |
-| Reverse Current Blocking (RCB) | Luôn bật khi công tắc đang bật: khi VOUT > VIN và dòng ngược vượt IRCB (typ −500 mA), tắt công tắc trong tRCB (10 µs). Thả khi VOUT dưới VIN + VRCB (25 mV). Dòng rò ngược vào VIN tối đa ±300 nA | `source/tps22916-datasheet.pdf` tr.5; tr.17 | Đọc từ datasheet, chưa đo, 2026-12-21 |
+| Reverse Current Blocking (RCB) | Luôn bật khi công tắc đang bật: khi VOUT > VIN và dòng ngược vượt IRCB (typ −500 mA), tắt công tắc trong tRCB (10 µs). Thả khi VOUT dưới VIN + VRCB (typ 25 mV; điều kiện đo tRCB: VOUT > VIN + 200 mV). Dòng rò ngược vào VIN IIN,RCB: −300 nA (cột MIN; điều kiện 0 V ≤ VIN + VRCB ≤ VOUT ≤ 5,5 V) | `source/tps22916-datasheet.pdf` tr.5; tr.17 | Đọc từ datasheet, chưa đo, 2026-12-21 |
 
 ## Gói, layout, nhiệt
 
 | Thông số | Giá trị | Nguồn | Trạng thái |
 |---|---|---|---|
 | Gói | WCSP (DSBGA) 4 bump, mã YFP, 0,78 mm × 0,78 mm, bước 0,4 mm, cao 0,5 mm | `source/tps22916-datasheet.pdf` tr.1; tr.3 | Đọc từ datasheet, chưa đo, 2026-12-21 |
-| Nhiệt | RθJA 193 °C/W; RθJC(top) 2,3 °C/W; RθJB 36 °C/W; ψJT 12; ψJB 36 °C/W. Nhãn từng hàng trong bảng PDF bị lẫn khi trích, cần kiểm lại. Giữ TJ ≤ 125 °C: PD(max) = (TJ(max) − TA) / RθJA | `source/tps22916-datasheet.pdf` tr.4; tr.20 | Đọc từ datasheet, chưa đo, 2026-12-21 |
+| Nhiệt | RθJA 193 °C/W; RθJC(top) 2,3 °C/W; RθJB 36 °C/W; ψJT 12 °C/W; ψJB 36 °C/W (đã đối chiếu lại với hình bảng trong PDF, nhãn khớp). Giữ TJ ≤ 125 °C: PD(max) = (TJ(max) − TA) / RθJA | `source/tps22916-datasheet.pdf` tr.4; tr.20 | Đọc từ datasheet, chưa đo, 2026-12-21 |
 | Tụ vào | CIN 1 µF thường đủ để tránh sụt áp khi bật; thêm tụ bulk nếu nguồn đáp ứng chậm | `source/tps22916-datasheet.pdf` tr.19 | Đọc từ datasheet, chưa đo, 2026-12-21 |
 | Layout | Đường VIN, VOUT, GND ngắn, rộng; tụ vào và ra sát IC; nối GND của tụ VOUT vào đất hệ thống tạo rào cản nhiễu đất | `source/tps22916-datasheet.pdf` tr.20 | Đọc từ datasheet, chưa đo, 2026-12-21 |
-| Marking | Datasheet không in mã marking trên bản vẽ; tr.3 chỉ ghi hình "Laser Marking View" | `source/tps22916-datasheet.pdf` tr.3 | Đọc từ datasheet, chưa đo, 2026-12-21 |
+| Marking | Theo phụ lục đóng gói: B (BYFPR/BYFPT) `BA` hoặc `R`; BL `Q`; C `B7`; CN `B8`; CL `B9`; CNL `S`. Datasheet không vẽ vị trí marking, chỉ có hình Laser Marking View ở tr.3 | `source/tps22916-datasheet.pdf` tr.27; tr.3 | Đọc từ datasheet, chưa đo, 2026-12-21 |
+| Kích thước thân, bump | D = E = 0,75–0,81 mm; cao tối đa 0,5 mm; bump cao 0,13–0,19 mm; bump Ø 0,21–0,25 mm; bước 0,4 mm; lưới 2 × 2. Bump A1 ở góc có dấu A1 trên bản vẽ | `source/tps22916-datasheet.pdf` tr.24 | Đọc từ datasheet, chưa đo, 2026-12-21 |
+| Land pattern khuyến nghị | 4 pad tròn Ø 0,23 mm, bước 0,4 mm cả hai chiều; ưu tiên non-solder-mask-defined, mở mask lớn hơn pad tối đa 0,05 mm; dạng solder-mask-defined: mask mở Ø 0,23 mm, đồng lớn hơn mask tối thiểu 0,05 mm | `source/tps22916-datasheet.pdf` tr.25 | Đọc từ datasheet, chưa đo, 2026-12-21 |
+| Stencil khuyến nghị | Lỗ vuông 0,25 mm, góc bo R0,05 mm, dày 0,1 mm; nên cắt laser vách hình thang | `source/tps22916-datasheet.pdf` tr.26 | Đọc từ datasheet, chưa đo, 2026-12-21 |
+| MSL, ball, hàn | MSL 1 (không giới hạn thời gian), nhiệt đỉnh reflow 260 °C; ball SnAgCu; hàn mỏ: tối đa 300 °C trong 10 s (mục Absolute Maximum) | `source/tps22916-datasheet.pdf` tr.27; tr.4 | Đọc từ datasheet, chưa đo, 2026-12-21 |
+| Băng cuộn | Cuộn 180 mm, rộng 8,4 mm; túi A0 0,86 mm, B0 0,86 mm, K0 0,59 mm; P1 4,0 mm; W 8,0 mm; chân 1 ở góc phần tư Q1; SPQ 3000 (hậu tố R) hoặc 250 (hậu tố T) | `source/tps22916-datasheet.pdf` tr.22 | Đọc từ datasheet, chưa đo, 2026-12-21 |
+| Mạch ứng dụng | VIN → CIN 1 µF → GND, VOUT → tải RL, CL, ON từ GPIO. Ví dụ thiết kế: VIN 3,6 V, CL 47 µF, dòng inrush tối đa 300 mA; IRUSH = CL × SRON (47 µF × 3,2 mV/µs = 150 mA) nên chọn bản C. Datasheet không ghi tụ ra tối thiểu | `source/tps22916-datasheet.pdf` tr.18; tr.19 | Đọc từ datasheet, chưa đo, 2026-12-21 |
+| Điều kiện đo tON, tFALL | 25 °C, CL = 0,1 µF, RL = 10 Ω, trừ khi ghi khác. Bản B giảm thời gian chờ khi tải điện dung nhỏ; bản C hạn chế dòng inrush khi tải điện dung lớn | `source/tps22916-datasheet.pdf` tr.6; tr.7; tr.1 | Đọc từ datasheet, chưa đo, 2026-12-21 |
