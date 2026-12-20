@@ -16,9 +16,9 @@ Mã LCSC lấy từ `docs/hardware/boards/bb1.md` (mục #12–17, #35). Mã par
 | 1 kΩ | C17513 | 0805W8F1001T5E | LED báo sạc; nối tiếp dây data WS2812B | `docs/hardware/boards/bb1.md` #13; trang LCSC C17513 | Theo trang LCSC, chưa đo, 2026-12-21 |
 | 2 kΩ | C17604 | 0805W8F2001T5E | PROG của TP4056 | `docs/hardware/boards/bb1.md` #14; trang LCSC C17604 | Theo trang LCSC, chưa đo, 2026-12-21 |
 | 5,1 kΩ | C27834 | 0805W8F5101T5E | CC1, CC2 của USB-C, mỗi chân một con | `docs/hardware/boards/bb1.md` #15; trang LCSC C27834 | Theo trang LCSC, chưa đo, 2026-12-21 |
-| 10 kΩ | C17414 | 0805W8F1002T5E | Kéo lên chân EN và GPIO0 của ESP32 | `docs/hardware/boards/bb1.md` #16; trang LCSC C17414 | Theo trang LCSC, chưa đo, 2026-12-21 |
+| 10 kΩ | C17414 | 0805W8F1002T5E | Kéo lên chân EN và GPIO0 của ESP32; kéo gate AO3401 power path xuống GND; nối tiếp GPIO14 (soft-start load switch) | `docs/hardware/boards/bb1.md` #16; trang LCSC C17414 | Theo trang LCSC, chưa đo, 2026-12-21 |
 | 150 kΩ | chưa có | `0805W8F1503T5E` (suy từ quy tắc đặt tên, chưa có trang LCSC) | Nhánh dưới cầu chia dò VBUS | `docs/hardware/boards/bb1.md` #35 | Chưa có datasheet riêng, 2026-12-21 |
-| 100 kΩ | C17407 | 0805W8F1003T5E (SMT) | Cổng hai AO3401; kéo EN của RT9080 xuống GND; nhánh trên cầu chia dò VBUS | `docs/hardware/boards/bb1.md` #17; trang LCSC C17407 | Theo trang LCSC, chưa đo, 2026-12-21 |
+| 100 kΩ | C17407 | 0805W8F1003T5E (SMT) | Kéo gate AO3401 load switch lên 3V3; kéo EN của RT9080 xuống GND; nhánh trên cầu chia dò VBUS | `docs/hardware/boards/bb1.md` #17; trang LCSC C17407 | Theo trang LCSC, chưa đo, 2026-12-21 |
 | 1 MΩ | chưa có | `0805W8F1004T5E` (suy từ quy tắc đặt tên, chưa có trang LCSC) | Cầu chia đo pin BAT/2 vào ADC1 (2 con), cộng 100 nF | `docs/hardware/boards/bb1.md` #36 | Chưa có mã LCSC, chưa có datasheet của hàng thực tế |
 
 Datasheet gắn trên trang LCSC: C17477, C17513, C27834, C17475 gắn `resistor-0805-datasheet.pdf` (V.3). C17407 gắn `resistor-0805-spec-approval.pdf` (bản 2014). Trang C17604 và C17414 khi tải chỉ thấy file chứng nhận RoHS, không thấy link datasheet riêng; coi như cùng dòng với `resistor-0805-datasheet.pdf` (cùng tiền tố 0805W8F).

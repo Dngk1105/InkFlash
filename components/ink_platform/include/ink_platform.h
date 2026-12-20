@@ -89,12 +89,13 @@ bool ink_platform_woke_from_deep_sleep(void);
 
 /**
  * @brief Wait until every pin of `wake_pin_mask` is released (high), then enter deep sleep; any of them pulled low
- *        wakes the chip. Does not return.
+ *        wakes the chip (ext1). `vbus_pin` wakes it when it changes level (ext0). Does not return.
  * @par Called from
  * Main task (stack in internal RAM), after display reported power off.
  * @param wake_pin_mask Bit n = GPIOn; every pin must be an RTC GPIO, buttons wired to GND.
+ * @param vbus_pin RTC GPIO high while USB VBUS is present (external divider, no internal pull), or -1 for none.
  */
-[[noreturn]] void ink_platform_deep_sleep(uint64_t wake_pin_mask);
+[[noreturn]] void ink_platform_deep_sleep(uint64_t wake_pin_mask, int vbus_pin);
 
 #ifdef __cplusplus
 }

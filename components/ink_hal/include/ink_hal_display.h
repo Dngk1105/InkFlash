@@ -76,6 +76,14 @@ typedef struct {
      * @retval other SPI error or BUSY timeout.
      */
     esp_err_t (*read_temperature)(void *context, int8_t *out_celsius);
+    /**
+     * @brief Put the controller into deep sleep after power off: image RAM is lost, only a hardware reset wakes it.
+     *        Optional (NULL = controller has no deep sleep); the next draw resets the controller first.
+     * @par Called from
+     * Display task, after power_off of a BEFORE_SLEEP frame.
+     * @retval other SPI error or BUSY timeout of the power off before it.
+     */
+    esp_err_t (*deep_sleep)(void *context);
 } ink_hal_display_operations_t;
 
 typedef struct {

@@ -96,7 +96,7 @@ static bool any_pin_low(uint64_t pin_mask) {
     return false;
 }
 
-void ink_platform_deep_sleep(uint64_t wake_pin_mask) {
+void ink_platform_deep_sleep(uint64_t wake_pin_mask, int vbus_pin) {
     /* ext1 wakes on ANY_LOW: sleeping while a button is still held (HOLD_AB_LONG fires before release) wakes at once.
      * WARN: a stuck button keeps the machine awake here. */
     if (any_pin_low(wake_pin_mask)) { ESP_LOGI(TAG, "deep sleep: waiting for the wake buttons to be released"); }
@@ -109,5 +109,14 @@ void ink_platform_deep_sleep(uint64_t wake_pin_mask) {
         }
     }
     ESP_ERROR_CHECK_WITHOUT_ABORT(esp_sleep_enable_ext1_wakeup_io(wake_pin_mask, ESP_EXT1_WAKEUP_ANY_LOW));
+    /* ext1 has one level for all its pins (no per-pin mode on ESP32-S3), so active-high VBUS uses ext0. ext0 is level
+     * triggered: arm the level opposite to now, or sleeping with USB plugged wakes the chip at once. Plug in wakes,
+     * and unplug wakes once so the next plug in is armed again. */
+    if (vbus_pin >= 0) {
+        const int wake_level = gpio_get_level(vbus_pin) != 0 ? 0 : 1;
+        rtc_gpio_pullup_dis(vbus_pin);
+        rtc_gpio_pulldown_dis(vbus_pin);
+        ESP_ERROR_CHECK_WITHOUT_ABORT(esp_sleep_enable_ext0_wakeup(vbus_pin, wake_level));
+    }
     esp_deep_sleep_start();
 }

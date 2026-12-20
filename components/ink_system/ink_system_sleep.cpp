@@ -76,8 +76,9 @@ void invalidate_system_slot() {
 
 /* ---- Boot ---- */
 
-esp_err_t SleepControl::init(uint32_t idle_ms, uint64_t wake_pin_mask) noexcept {
+esp_err_t SleepControl::init(uint32_t idle_ms, uint64_t wake_pin_mask, int vbus_wake_pin) noexcept {
     wake_pin_mask_ = wake_pin_mask;
+    vbus_wake_pin_ = vbus_wake_pin;
     if (session_.init(idle_ms) != ink::SessionError::Ok) { return ESP_ERR_INVALID_ARG; }
     return ESP_OK;
 }
@@ -222,7 +223,7 @@ void SleepControl::save_app_slot() noexcept {
     if (power_ != nullptr && power_->operations != nullptr && power_->operations->set_periph_power != nullptr) {
         ESP_ERROR_CHECK_WITHOUT_ABORT(power_->operations->set_periph_power(power_->context, false));
     }
-    ink_platform_deep_sleep(wake_pin_mask_);
+    ink_platform_deep_sleep(wake_pin_mask_, vbus_wake_pin_);
 }
 
 /* SAVE: every module writes its snapshot, then the background frame goes to display with BEFORE_SLEEP. Deep sleep

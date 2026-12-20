@@ -21,6 +21,7 @@ static const char *TAG = "ink_drv_uc8253";
 #define CMD_PSR    0x00
 #define CMD_PWR    0x01
 #define CMD_POF    0x02
+#define CMD_DSLP   0x07
 #define CMD_PON    0x04
 #define CMD_DTM1   0x10
 #define CMD_DRF    0x12
@@ -275,6 +276,9 @@ static esp_err_t power_on(ink_drv_uc8253_t *driver, uint32_t *power_us) {
     return ESP_OK;
 }
 
+/* DSLP (0x07) runs only with check code 0xA5; only a hardware reset leaves deep sleep (UC8253 p.20, commands.md). */
+#define DSLP_CHECK_CODE 0xA5
+
 static esp_err_t send_power_off(ink_drv_uc8253_t *driver) {
     if (!driver->power_on) { return ESP_OK; }
     ESP_RETURN_ON_ERROR(run_busy_command(driver, CMD_POF, nullptr, 0, BUSY_SHORT_TIMEOUT_MS), TAG, "pof");
@@ -375,11 +379,25 @@ static esp_err_t power_off(void *context) {
     return send_power_off(context);
 }
 
+/* Deep sleep draws 1 µA typ instead of 25 µA in sleep with RAM kept (GDEY037T03 p.27). The RAM is not needed across
+ * a chip deep sleep: init always resets the controller and the background frame rewrites both planes. */
+static esp_err_t deep_sleep(void *context) {
+    ink_drv_uc8253_t *driver = context;
+    ESP_RETURN_ON_FALSE(driver, ESP_ERR_INVALID_ARG, TAG, "arg");
+    ESP_RETURN_ON_ERROR(send_power_off(driver), TAG, "pof");
+    const uint8_t check_code = DSLP_CHECK_CODE;
+    ESP_RETURN_ON_ERROR(send_command(driver, CMD_DSLP, &check_code, 1), TAG, "dslp");
+    forget_controller_state(driver);
+    driver->needs_reset = true; /* the next draw or temperature read starts with a hardware reset */
+    return ESP_OK;
+}
+
 /* Command 0x40 pulls BUSY low while measuring; first byte is TS[7:0], signed °C (UC8253 p.27).
  * Verified on BB0 with REG = 1 (2026-11-04). */
 static esp_err_t read_temperature(void *context, int8_t *out_celsius) {
     ink_drv_uc8253_t *driver = context;
     ESP_RETURN_ON_FALSE(driver && out_celsius, ESP_ERR_INVALID_ARG, TAG, "arg");
+    if (driver->needs_reset) { ESP_RETURN_ON_ERROR(reset_controller(driver), TAG, "reset"); }
     ESP_RETURN_ON_ERROR(read_after_command(driver, CMD_TSC, true, 2), TAG, "tsc");
     *out_celsius = (int8_t)driver->window_buffer[0];
     return ESP_OK;
@@ -389,6 +407,7 @@ static const ink_hal_display_operations_t s_operations = {
     .draw             = draw,
     .power_off        = power_off,
     .read_temperature = read_temperature,
+    .deep_sleep       = deep_sleep,
 };
 
 /* ---- Init ---- */

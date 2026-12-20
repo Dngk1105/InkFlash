@@ -30,8 +30,12 @@ static const ink_drv_gpio_button_config_t s_button_pins[BUTTON_COUNT] = {
 };
 
 uint64_t ink_bsp_wake_pin_mask(void) {
-    /* EXTEND(bsp): add high-level ext0 wake for VBUS on GPIO2. */
     return (1ULL << s_button_pins[0].pin) | (1ULL << s_button_pins[1].pin);
+}
+
+/* Active high, unlike the buttons: ext1 has one level for all its pins, so VBUS goes to ext0 (ink_platform). */
+int ink_bsp_vbus_wake_pin(void) {
+    return GPIO_NUM_2; /* same pin as POWER_VBUS_PIN below */
 }
 #else
 /* BB0 (docs/hardware/boards/bb0.md). WARN: GPIO46 is a strapping pin; use the internal pull-up only. */
@@ -42,6 +46,10 @@ static const ink_drv_gpio_button_config_t s_button_pins[BUTTON_COUNT] = {
 
 uint64_t ink_bsp_wake_pin_mask(void) {
     return 1ULL << s_button_pins[0].pin; /* button A; GPIO46 (B) cannot wake (docs/hardware/boards/bb0.md) */
+}
+
+int ink_bsp_vbus_wake_pin(void) {
+    return -1; /* DevKitC-1: no VBUS detect */
 }
 #endif
 

@@ -140,7 +140,7 @@ esp_err_t System::start(const Config &config) noexcept {
     if (s_queue != nullptr) { return ESP_ERR_INVALID_STATE; }
 
     apps_.init(config.apps);
-    if (sleep_.init(config.idle_ms, config.wake_pin_mask) != ESP_OK) { return ESP_ERR_INVALID_ARG; }
+    if (sleep_.init(config.idle_ms, config.wake_pin_mask, config.vbus_wake_pin) != ESP_OK) { return ESP_ERR_INVALID_ARG; }
     bar_.set_power(config.power);
     sleep_.set_power(config.power);
     sleep_.set_due_count(config.due_count);

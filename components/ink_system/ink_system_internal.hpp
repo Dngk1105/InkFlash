@@ -236,7 +236,7 @@ class SleepControl {
     SleepControl &operator=(const SleepControl &) = delete;
 
     /** @brief Set the wake pins and reset the session. @retval ESP_ERR_INVALID_ARG idle_ms is 0. */
-    [[nodiscard]] esp_err_t init(uint32_t idle_ms, uint64_t wake_pin_mask) noexcept;
+    [[nodiscard]] esp_err_t init(uint32_t idle_ms, uint64_t wake_pin_mask, int vbus_wake_pin) noexcept;
 
     /** @brief Set the optional board power HAL (nullptr = battery unknown, no peripheral rail switch). @par Called from System::start(). */
     void set_power(const ink_hal_power_device_t *power) noexcept;
@@ -280,6 +280,7 @@ class SleepControl {
     ink::Session                  session_{};
     ink_platform_timer_t          idle_timer_      = nullptr;
     uint64_t                      wake_pin_mask_   = 0;
+    int                           vbus_wake_pin_   = -1;
     uint32_t                      save_started_ms_ = 0; /* timestamp when Save armed the POWER_OFF timeout */
     ink_ui_canvas_t               background_canvas_{}; /* WARN: must not move after init_background() */
     std::optional<SleepMetadata>  restored_{};          /* read after a deep sleep wake with a valid system RTC slot */

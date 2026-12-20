@@ -19,6 +19,7 @@ Mã LCSC lấy từ `docs/hardware/boards/bb1.md` (mục #18–21).
 | 1 µF | C28323 | CL21B105KBFNNNE | Samsung | X7R (`B`) | 50 V | ±10 % | RC chân EN của ESP32 | `source/cap-0805-samsung-catalog.pdf` tr.27 (bảng X7R, dòng CL21B105KBFNNN); `docs/hardware/boards/bb1.md` #19 | Đọc từ datasheet, chưa đo, 2026-12-21 |
 | 10 µF | C15850 | CL21A106KAYNNNE | Samsung | X5R (`A`) | 25 V | ±10 % | Vào/ra TP4056, LDO | `source/cap-0805-samsung-catalog.pdf` tr.21 (bảng X5R, dòng CL21A106KAYNNN); `docs/hardware/boards/bb1.md` #20 | Đọc từ datasheet, chưa đo, 2026-12-21 |
 | 22 µF | C45783 | CL21A226MAQNNNE | Samsung | X5R (`A`) | 25 V | ±20 % | Tụ lớn cạnh ESP32 | `source/cap-0805-samsung-catalog.pdf` tr.21 (dòng CL21A226MAQNNN); `docs/hardware/boards/bb1.md` #21 | Đọc từ datasheet, chưa đo, 2026-12-21 |
+| 47 nF | chưa có | chưa chọn | — | — | — | — | Giữa gate và source AO3401 load switch, soft-start (`docs/hardware/boards/bb1.md` #37) | — | Chưa chọn linh kiện, chưa có datasheet, 2026-12-21 |
 
 Điện môi `A` = X5R, `B` = X7R suy từ tiêu đề bảng lineup của catalog ("Standard & High Capacitors-X5R" ở tr.21, "-X7R" ở tr.27). Ký tự điện áp của part number (`A` = 25 V, `B` = 50 V) khớp cột "Rated Voltage" của hai bảng ấy.
 

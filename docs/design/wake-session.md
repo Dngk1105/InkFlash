@@ -68,9 +68,24 @@ của `ink_display_start()`.
 3. Vẽ background frame từ metadata đó với flag `BEFORE_SLEEP`: còn debt thì `display` vẽ bằng cleanup strong rồi tắt
    analog power. Debt và edge flag của từng pixel nằm trong PSRAM và mất khi deep sleep, nên panel phải sạch trước khi
    ngủ.
-4. Chờ report `POWER_OFF` của display tới main queue.
-5. Chờ thả hết nút wake (tránh mức thấp kích wake lại ngay), rồi vào deep sleep với chân wake do board cấu hình (xem
+4. Sau POF của frame `BEFORE_SLEEP`, `display` đưa controller màn vào deep sleep (nếu driver có), rồi mới gửi report
+   `POWER_OFF`. RAM ảnh của controller mất, nhưng không cần: boot nào cũng reset cứng controller và background frame ghi
+   lại cả hai vùng ảnh. Dòng màn khi ngủ giảm từ 25 µA (sleep giữ RAM) còn 1 µA (deep sleep), theo
+   `docs/hardware/parts/weact-epaper-3.7/electrical.md`.
+5. Chờ report `POWER_OFF` của display tới main queue.
+6. Chờ thả hết nút wake (tránh mức thấp kích wake lại ngay), rồi vào deep sleep với chân wake do board cấu hình (xem
    `docs/hardware/boards/`).
+
+Nguồn wake của chip:
+
+| Nguồn | Chân | Mức kích |
+|---|---|---|
+| ext1 | Nút wake, nối GND | Một chân bất kỳ xuống thấp |
+| ext0 | Chân dò VBUS, nếu board có | Ngược mức lúc đi ngủ: đang rút USB thì kích mức cao, đang cắm thì kích mức thấp |
+
+ext1 chỉ có một mức chung cho mọi chân, nên VBUS (mức cao khi cắm) không gộp với nút. ext0 kích theo mức, không theo
+cạnh: kích mức cao trong lúc USB đang cắm thì chip thức ngay. Vì vậy cắm USB đánh thức máy, rút USB cũng đánh thức một
+lần để lần cắm sau được kích lại.
 
 Không lấy được frame để vẽ background frame thì `system` xoá RTC slot của mình rồi ngủ luôn; lần wake sau là cold boot.
 

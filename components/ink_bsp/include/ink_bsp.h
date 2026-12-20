@@ -48,6 +48,15 @@ esp_err_t ink_bsp_buttons(const ink_hal_button_device_t **out_devices, size_t *o
 uint64_t ink_bsp_wake_pin_mask(void);
 
 /**
+ * @brief Get the RTC GPIO that reads high while USB VBUS is present, used as a second deep sleep wake source.
+ *        BB0: none. BB1: GPIO2 (100 kOhm / 150 kOhm divider from VBUS).
+ * @par Called from
+ * app_main.
+ * @return GPIO number, or -1 when the board has no VBUS wake.
+ */
+int ink_bsp_vbus_wake_pin(void);
+
+/**
  * @brief Get the display device of the board.
  * @par Called from
  * app_main, after ink_bsp_init().

@@ -50,6 +50,7 @@ extern "C" void app_main() {
         .apps          = s_apps,
         .idle_ms       = kIdleMs,
         .wake_pin_mask = ink_bsp_wake_pin_mask(),
+        .vbus_wake_pin = ink_bsp_vbus_wake_pin(),
         .power         = power,
         .due_count     = ink::app_flashcard_due_count,
     };

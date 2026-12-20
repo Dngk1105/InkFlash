@@ -294,6 +294,13 @@ static void draw_latest(void) {
     if ((frame->flags & INK_DISPLAY_FLAG_BEFORE_SLEEP) != 0) {
         ink_display_report_t off = {.take_us = esp_timer_get_time()};
         power_off(&off);
+        const ink_hal_display_operations_t *operations = display_device()->operations;
+        if (off.error == ESP_OK && operations->deep_sleep != NULL) {
+            /* The chip deep sleeps next; the controller RAM is not needed (wake-session.md). A failure only costs
+             * sleep current, so the POWER_OFF report stays OK. */
+            const esp_err_t error = operations->deep_sleep(display_device()->context);
+            if (error != ESP_OK) { ESP_LOGW(TAG, "deep_sleep: %s", esp_err_to_name(error)); }
+        }
         notify_report(&off);
     }
 }
