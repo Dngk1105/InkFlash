@@ -12,14 +12,15 @@ Mỗi linh kiện một thư mục trong `parts/`, mỗi board một file trong 
 |---|---|---|
 | `esp32-s3-wroom-1` | MCU | `overview` (CPU, PSRAM, RTC memory, nguồn), `pins` (ràng buộc chân, strapping); PDF trong `source/` |
 | `weact-epaper-3.7` | Màn e-paper (controller UC8253; panel GDEY037T03) | Bắt đầu từ `index` (chỉ mục tra cứu). `overview`, `pins`, `electrical`, `mechanical`, `interface` (SPI, reset, BUSY), `image-memory`, `commands`, `waveform`, `sequences`, `refresh`, `glossary`, `sources`; PDF gốc trong `source/` |
-| `bq25180` | Sạc pin, ship mode | `overview` |
+| `bq25180` | Sạc pin, ship mode | `overview`; PDF trong `source/` |
 | `rt9080` | LDO 3,3 V | `overview`; PDF trong `source/` |
-| `tps22916` | Công tắc tải cho khối phụ | `overview` |
-| `lipo-503450` | Pin | `overview` |
-| `max98357a` | Amp loa | `overview` |
+| `tps22916` | Công tắc tải cho khối phụ (biến thể chưa chốt) | `overview`; PDF trong `source/` |
+| `lipo-503450` | Pin sản phẩm | `overview` |
+| `lipo-603450` | Pin 1200 mAh trên BB1 | `overview` (theo trang bán hàng) |
+| `max98357a` | Amp loa | `overview`; PDF trong `source/` |
 | `speaker-8ohm-1w` | Loa | `overview` |
-| `bno055` | IMU, chỉ trên breadboard | `overview` |
-| `inmp441` | Mic, chỉ trên breadboard | `overview` |
+| `bno055` | IMU, breakout trên BB0 và BB1 | `overview`; PDF trong `source/` |
+| `inmp441` | Mic, breakout trên BB0 và BB1 | `overview`; PDF trong `source/` |
 | `ws2812` | LED RGB trên DevKit và BB1 | `overview`; PDF trong `source/` |
 | `tp4056` | Sạc pin trên BB1 | `overview`; PDF trong `source/` |
 | `ao3401` | P-MOSFET power path, công tắc tải trên BB1 | `overview`; PDF trong `source/` |
@@ -28,6 +29,9 @@ Mỗi linh kiện một thư mục trong `parts/`, mỗi board một file trong 
 | `usb-c-16p` | Cổng USB-C 16P trên BB1 | `overview`; bản vẽ trong `source/` |
 | `ss12d00g3` | Công tắc gạt nguồn SS-12D00-G3 trên BB1 | `overview`; PDF trong `source/` |
 | `tact-switch-6x6` | Nút nhấn 6×6 trên BB1 | `overview`; bản vẽ trong `source/` |
+| `resistor-0805` | Điện trở 0805 trên BB1 | `overview`; PDF trong `source/` |
+| `capacitor-0805` | Tụ MLCC 0805 trên BB1 | `overview`; PDF trong `source/` |
+| `led-0805` | LED đỏ, xanh lá báo sạc trên BB1 | `overview`; PDF trong `source/` |
 
 Không dùng MPU6050 làm IMU.
 
