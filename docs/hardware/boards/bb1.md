@@ -145,12 +145,18 @@ Mỗi breakout và màn có một tụ 100 nF sát chân nguồn trên BB1. Th�
 
 ## Schema
 
-Project KiCad 10 ở `hardware/bb1/`. Sheet gốc chứa 5 sheet con, nối bằng hierarchical label:
+Project KiCad 10 ở `hardware/bb1/`: một sheet A3 (`bb1.kicad_sch`), chia vùng theo khối. Trong vùng nối bằng dây, giữa các vùng nối bằng net label và ký hiệu nguồn. Không sửa tay file này: mạch khai báo ở `gen/netlist.py`, vị trí và dây ở `gen/gen_sch.py`; chạy `python gen_sch.py` để sinh lại, script tự so netlist KiCad với `netlist.py`.
 
-| Sheet | Nội dung |
+| Vùng | Nội dung |
 |---|---|
-| Nguồn | USB-C, USBLC6-2SC6, TP4056, LED sạc, pad pin, power path, RT9080, công tắc, load switch, đo pin, dò VBUS, R 0 Ω đo dòng |
-| MCU | ESP32-S3-WROOM-1, tụ 3V3, RESET, BOOT, nút A/B, WS2812B |
-| Màn | Header 2×4, lỗ bắt M3 |
-| Âm thanh + IMU | GY-BNO055, INMP441, MAX98357A |
-| Header mở rộng | Hàng 1×11 |
+| Cổng USB-C | USB-C, R CC, USBLC6-2SC6 |
+| Sạc pin | TP4056, LED sạc, pad pin, R 0 Ω đo dòng pin |
+| Power path | SS34, AO3401 |
+| LDO 3,3 V + công tắc nguồn | RT9080, SS12D00G3, R 0 Ω đo dòng ESP32 |
+| MCU | ESP32-S3-WROOM-1, tụ 3V3 |
+| Load switch | AO3401, soft-start, R 0 Ω đo dòng `3V3_PERIPH` |
+| Đo pin, dò VBUS | Hai cầu chia điện trở |
+| LED RGB debug | WS2812B |
+| RESET, BOOT, nút A/B | 4 nút nhấn |
+| Màn, IMU, mic, loa | Header 2×4, GY-BNO055, INMP441, MAX98357A |
+| Header mở rộng, lỗ bắt | Hàng 1×11, 4 lỗ M3 |

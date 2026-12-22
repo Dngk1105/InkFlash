@@ -99,3 +99,6 @@ tools/vision_test/captures/
 # File do host test và build template sinh ra
 ink_ui_preview.pbm
 templates/dependencies.lock
+
+# Project KiCad, không commit. Mô tả mạch nằm ở docs/hardware/boards/
+/hardware/
