@@ -71,6 +71,17 @@ uint32_t debt_after(uint32_t debt, Charge charge) {
     return charge.max == 0 ? sum : std::max(debt, std::min(sum, charge.max));
 }
 
+/* would_exceed() for the 8 pixels from (x, y) rightwards; `diff` has a bit for each changed one. */
+bool byte_would_exceed(const State &state, uint8_t diff, uint32_t x, uint32_t y, Charge charge, uint32_t ceiling) {
+    for (uint32_t pixel = 0; pixel < 8; pixel++) {
+        if ((diff & pixel_bit(pixel)) == 0) { continue; }
+        const uint32_t debt  = debt_of(state_at(state, x + pixel, y));
+        const uint32_t after = debt_after(debt, charge);
+        if (after > ceiling && (charge.max == 0 || after > debt)) { return true; }
+    }
+    return false;
+}
+
 } // namespace
 
 namespace ink::policy {
@@ -83,13 +94,7 @@ bool would_exceed(const State &state, const uint8_t *shown, const uint8_t *next,
     for (uint32_t y = bounds.top; y <= bounds.bottom; y++) {
         for (size_t i = bounds.left / 8; i <= bounds.right / 8; i++) {
             const uint8_t diff = diff_byte(config, shown, next, y, i);
-            if (diff == 0) { continue; }
-            for (uint32_t pixel = 0; pixel < 8; pixel++) {
-                if ((diff & pixel_bit(pixel)) == 0) { continue; }
-                const uint32_t debt  = debt_of(state_at(state, static_cast<uint32_t>(i) * 8 + pixel, y));
-                const uint32_t after = debt_after(debt, charge);
-                if (after > ceiling && (charge.max == 0 || after > debt)) { return true; }
-            }
+            if (diff != 0 && byte_would_exceed(state, diff, static_cast<uint32_t>(i) * 8, y, charge, ceiling)) { return true; }
         }
     }
     return false;

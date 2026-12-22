@@ -20,7 +20,7 @@ Các file `*_sim.html` đọc hằng số động từ `docs/generated/ink-const
 
 | Trạng thái | File HTML | Phạm vi | Hash nguồn |
 |---|---|---|---|
-| `MARKED` | `components/core/ink_display_policy/test/display_policy_sim.html` | `ink_display_policy` | `bc21c936611f9bb0` |
+| `MARKED` | `components/core/ink_display_policy/test/display_policy_sim.html` | `ink_display_policy` | `9fd0fd43ef73293f` |
 | `OK` | `components/core/ink_frame_slots/test/frame_slots_sim.html` | `ink_frame_slots` | `39e797b93d80e727` |
 | `MARKED` | `components/core/ink_gesture/test/gesture_sim.html` | `ink_gesture` | `d5252048b0d62b34` |
 | `OK` | `components/core/ink_keymap/test/keymap_sim.html` | `ink_keymap` | `09684b46b76ada84` |

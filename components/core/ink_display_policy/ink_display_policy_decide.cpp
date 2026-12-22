@@ -38,6 +38,12 @@ ink_display_intent_t resolve_intent(const Config &config, ink_display_intent_t i
     return area * 100 < screen * config.auto_ui_percent ? INK_DISPLAY_INTENT_UI : INK_DISPLAY_INTENT_TEXT;
 }
 
+/* UI toggles the same few pixels (cursor, glyph on the bar) with one balanced waveform: they stay marked dirty for the
+ * idle and before-sleep cleanup, but must not make the panel flash while the user is pressing buttons. */
+Charge charge_of(const Config &config, ink_display_intent_t intent) {
+    return {.weight = config.debt_weights[intent], .max = intent == INK_DISPLAY_INTENT_UI ? config.debt_ui_max : uint32_t{0}};
+}
+
 /* ---- Decisions: built only here, so the action and its field always match ---- */
 
 /* No designated initializers: -Wextra warns about the C struct's omitted fields, and the struct cannot get defaults. */
@@ -106,11 +112,8 @@ ink_display_policy_decision_t decide(State &state, const uint8_t *shown, const u
     const bool                 after_wake = state.priv.after_wake;
     const ink_display_rect_t   window     = after_wake ? whole_screen(config) : make_window(config, changed);
     const ink_display_intent_t intent     = resolve_intent(config, request.intent, window);
-    const uint32_t             weight     = config.debt_weights[intent];
-    /* UI toggles the same few pixels (cursor, glyph on the bar) with one balanced waveform: they stay marked dirty for the
-     * idle and before-sleep cleanup, but must not make the panel flash while the user is pressing buttons. */
-    const uint32_t debt_max = intent == INK_DISPLAY_INTENT_UI ? config.debt_ui_max : 0;
-    state.priv.after_wake   = false;
+    const Charge               charge     = charge_of(config, intent);
+    state.priv.after_wake                 = false;
 
     if (intent == INK_DISPLAY_INTENT_PAGE && state.priv.max_debt >= config.debt_page) {
         /* PAGE debt reached debt_page: clean the whole panel before it accumulates further. */
@@ -120,19 +123,19 @@ ink_display_policy_decision_t decide(State &state, const uint8_t *shown, const u
         /* The app opened or closed a layer, or switched page: drive the whole window, not only the pixels that changed
          * colour. A PAGE draw with the old plane = shown frame leaves unchanged black pixels undriven and faint next to
          * driven ones, so the other page shows through. decide_fast() turns this into cleanup strong at fast_limit. */
-        mark_window_dirty(state, shown, next, window, std::max<uint32_t>(weight, 1));
+        mark_window_dirty(state, shown, next, window, std::max<uint32_t>(charge.weight, 1));
         return decide_fast(state, window);
     }
-    if (!after_wake && would_exceed(state, shown, next, changed, {.weight = weight, .max = debt_max}, state.priv.ceiling)) {
+    if (!after_wake && would_exceed(state, shown, next, changed, charge, state.priv.ceiling)) {
         if (!active) { return decide_clean(state, INK_DISPLAY_CLEANUP_STRONG); }
         /* Changed pixels get debt (at least 1), so cleanup_plane() selects them with the other dirty pixels; clean
          * pixels around them (text) are not driven. */
         /* REVIEW(display_policy): local cleanup fast with clean_full50 is not benched yet; rerun the cell flip test
          * on BB0 (whole-panel clean_full100 greyed the text, 2026-11-09). */
-        add_debt(state, shown, next, changed, {.weight = std::max<uint32_t>(weight, 1), .max = debt_max});
+        add_debt(state, shown, next, changed, {.weight = std::max<uint32_t>(charge.weight, 1), .max = charge.max});
         return decide_fast(state, window);
     }
-    add_debt(state, shown, next, changed, {.weight = weight, .max = debt_max});
+    add_debt(state, shown, next, changed, charge);
     if (config.marks_edges[intent]) { mark_edges(state, shown, next, changed); }
 
     return decision_draw(intent, window);
