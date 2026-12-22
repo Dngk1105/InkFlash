@@ -1,17 +1,19 @@
 /* Design: docs/design/data-and-sync.md */
 #include "ink_storage.hpp"
 
+#include "esp_attr.h"
 #include "esp_littlefs.h"
 #include "esp_log.h"
-#include "ink_platform.h"
 
 #include <algorithm>
 #include <array>
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
+#include <expected>
 #include <string_view>
 #include <sys/stat.h>
+#include <sys/time.h>
 #include <unistd.h>
 
 namespace ink {
@@ -23,6 +25,8 @@ constexpr const char *kDecksTmpPath = "/littlefs/decks.bin.tmp";
 constexpr const char *kCardsPath    = "/littlefs/cards.bin";
 constexpr const char *kCardsTmpPath = "/littlefs/cards.bin.tmp";
 constexpr const char *kReviewsPath  = "/littlefs/reviews.bin";
+constexpr const char *kClockPath    = "/littlefs/clock.bin";
+constexpr const char *kClockTmpPath = "/littlefs/clock.bin.tmp";
 
 constexpr size_t kMaxDeckFrameBytes   = kRecordFrameOverhead + sizeof(DeckRecord);
 constexpr size_t kMaxCardFrameBytes   = kRecordFrameOverhead + sizeof(CardRecord);
@@ -31,6 +35,11 @@ constexpr size_t kMaxReviewFrameBytes = kRecordFrameOverhead + sizeof(ReviewReco
 constexpr uint32_t kSeedDeckId    = 1u;
 constexpr uint32_t kSeedTimestamp = 1u;
 constexpr uint32_t kSeedDeviceId  = 1u;
+
+/* Set while the system time is a guess from advance_to(). It lives in RTC memory without init, so it lasts as long as the
+ * system time does: a reset that clears the RTC domain (power on) sends the time back to 0 and leaves random bytes here. */
+constexpr uint32_t       kEstimatedMark = 0x45535431u;
+RTC_NOINIT_ATTR uint32_t s_estimated_mark;
 
 struct SeedCard {
     std::string_view front;
@@ -120,61 +129,57 @@ template <size_t FrameBytes, typename EncodeAtFn>
     return ESP_OK;
 }
 
-template <size_t FrameBytes, typename RecordT, typename DecodeFn>
-[[nodiscard]] size_t load_records(const char *path, std::span<RecordT> out, DecodeFn decode_fn) noexcept {
-    if (out.empty()) { return 0u; }
+/* Next frame of the file. Empty at the end of the file and at the first bad frame: the records before it stay usable. */
+template <size_t FrameBytes>
+[[nodiscard]] std::span<const uint8_t> read_frame(std::FILE *file, const char *path, std::array<uint8_t, FrameBytes> &buffer) noexcept {
+    const size_t header_read = std::fread(buffer.data(), 1u, kRecordHeaderBytes, file);
+    if (header_read == 0u && std::ferror(file) == 0) { return {}; } /* end of file */
+    if (header_read < kRecordHeaderBytes) {
+        ESP_LOGW(kTag, "%s: truncated header; keeping valid prefix", path);
+        return {};
+    }
+    const auto frame_bytes = record_frame_size(std::span<const uint8_t>{buffer}.first(kRecordHeaderBytes));
+    if (!frame_bytes.has_value() || *frame_bytes > buffer.size() || *frame_bytes < kRecordFrameOverhead) {
+        ESP_LOGW(kTag, "%s: bad frame header; keeping valid prefix", path);
+        return {};
+    }
+    const size_t rest = *frame_bytes - kRecordHeaderBytes;
+    if (std::fread(buffer.data() + kRecordHeaderBytes, 1u, rest, file) < rest) {
+        ESP_LOGW(kTag, "%s: truncated payload; keeping valid prefix", path);
+        return {};
+    }
+    return std::span<const uint8_t>{buffer}.first(*frame_bytes);
+}
 
+/* Hand each valid record of the file to on_record until it returns false. */
+template <size_t FrameBytes, typename DecodeFn, typename OnRecord>
+void for_each_record(const char *path, DecodeFn decode, OnRecord on_record) noexcept {
     std::FILE *file = std::fopen(path, "rb");
     if (file == nullptr) {
         if (errno != ENOENT) { ESP_LOGW(kTag, "open %s for read failed: errno=%d", path, errno); }
-        return 0u;
+        return;
     }
 
-    std::array<uint8_t, FrameBytes> frame{};
-    size_t                          count = 0u;
-
-    while (count < out.size()) {
-        const size_t hdr_read = std::fread(frame.data(), 1u, kRecordHeaderBytes, file);
-        if (hdr_read == 0u) {
-            if (std::ferror(file) != 0) { ESP_LOGW(kTag, "read error on %s at record %zu", path, count); }
+    std::array<uint8_t, FrameBytes> buffer{};
+    for (auto frame = read_frame(file, path, buffer); !frame.empty(); frame = read_frame(file, path, buffer)) {
+        const auto record = decode(frame);
+        if (!record.has_value()) {
+            ESP_LOGW(kTag, "%s: corrupt record, err=%u; keeping valid prefix", path, static_cast<unsigned>(record.error()));
             break;
         }
-        if (hdr_read < kRecordHeaderBytes) {
-            ESP_LOGW(kTag, "truncated header in %s at record %zu (%zu/%zu bytes); keeping valid prefix", path, count, hdr_read,
-                     kRecordHeaderBytes);
-            break;
-        }
-
-        const auto frame_sz = record_frame_size(std::span<const uint8_t>{frame.data(), kRecordHeaderBytes});
-        if (!frame_sz.has_value()) {
-            ESP_LOGW(kTag, "bad frame header in %s at record %zu: err=%u; keeping valid prefix", path, count,
-                     static_cast<unsigned>(frame_sz.error()));
-            break;
-        }
-        if (*frame_sz > frame.size() || *frame_sz < kRecordFrameOverhead) {
-            ESP_LOGW(kTag, "unexpected frame size %zu in %s at record %zu; keeping valid prefix", *frame_sz, path, count);
-            break;
-        }
-
-        const size_t rest_len  = *frame_sz - kRecordHeaderBytes;
-        const size_t rest_read = std::fread(frame.data() + kRecordHeaderBytes, 1u, rest_len, file);
-        if (rest_read < rest_len) {
-            ESP_LOGW(kTag, "truncated payload/crc in %s at record %zu (%zu/%zu bytes); keeping valid prefix", path, count, rest_read,
-                     rest_len);
-            break;
-        }
-
-        const auto decoded = decode_fn(std::span<const uint8_t>{frame.data(), *frame_sz});
-        if (!decoded.has_value()) {
-            ESP_LOGW(kTag, "corrupt record in %s at index %zu: err=%u; keeping valid prefix", path, count,
-                     static_cast<unsigned>(decoded.error()));
-            break;
-        }
-
-        out[count++] = *decoded;
+        if (!on_record(*record)) { break; }
     }
-
     (void)std::fclose(file);
+}
+
+template <size_t FrameBytes, typename RecordT, typename DecodeFn>
+[[nodiscard]] size_t load_records(const char *path, std::span<RecordT> out, DecodeFn decode) noexcept {
+    size_t count = 0u;
+    if (out.empty()) { return count; }
+    for_each_record<FrameBytes>(path, decode, [&](const RecordT &record) {
+        out[count++] = record;
+        return count < out.size();
+    });
     return count;
 }
 
@@ -271,9 +276,12 @@ size_t LittleFsStorage::load_cards(std::span<CardRecord> out) noexcept {
     return load_records<kMaxCardFrameBytes>(kCardsPath, out, decode_card);
 }
 
-size_t LittleFsStorage::load_reviews(std::span<ReviewRecord> out) noexcept {
-    if (!mounted_) { return 0u; }
-    return load_records<kMaxReviewFrameBytes>(kReviewsPath, out, decode_review);
+void LittleFsStorage::for_each_review(ReviewCallback on_review, void *context) noexcept {
+    if (!mounted_) { return; }
+    for_each_record<kMaxReviewFrameBytes>(kReviewsPath, decode_review, [&](const ReviewRecord &review) {
+        on_review(context, review);
+        return true;
+    });
 }
 
 bool LittleFsStorage::append_review(const ReviewRecord &review) noexcept {
@@ -308,16 +316,45 @@ bool LittleFsStorage::append_review(const ReviewRecord &review) noexcept {
     return ok;
 }
 
+/* clock.bin: the time, then its complement as a check. */
+uint32_t LittleFsStorage::load_last_time() noexcept {
+    std::FILE *file = mounted_ ? std::fopen(kClockPath, "rb") : nullptr;
+    if (file == nullptr) { return 0u; }
+    std::array<uint32_t, 2> words{};
+    const size_t            read = std::fread(words.data(), sizeof(uint32_t), words.size(), file);
+    (void)std::fclose(file);
+    return (read == words.size() && words[1] == ~words[0]) ? words[0] : 0u;
+}
+
+bool LittleFsStorage::save_last_time(uint32_t now_s) noexcept {
+    if (!mounted_) { return false; }
+    const std::array<uint32_t, 2> words{now_s, ~now_s};
+    const auto                    encode = [&](size_t, std::span<uint8_t> out) noexcept -> std::expected<size_t, RecordError> {
+        std::memcpy(out.data(), words.data(), sizeof(words));
+        return sizeof(words);
+    };
+    return write_atomic_records<sizeof(words)>(kClockPath, kClockTmpPath, 1u, encode) == ESP_OK;
+}
+
 /* ---- SystemStudyClock ---- */
 
 uint32_t SystemStudyClock::now_seconds() const noexcept {
-    const std::time_t now = std::time(nullptr);
-    if (now >= kMinTrustedEpoch) { return static_cast<uint32_t>(now); }
-    return ink_platform_now_ms() / 1000u;
+    return static_cast<uint32_t>(std::time(nullptr));
+}
+
+/* EXTEND(storage): code that sets the real time (USB, SNTP) must clear s_estimated_mark. */
+void SystemStudyClock::advance_to(uint32_t now_s) noexcept {
+    const timeval now{.tv_sec = static_cast<std::time_t>(now_s), .tv_usec = 0};
+    if (::settimeofday(&now, nullptr) != 0) {
+        ESP_LOGE(kTag, "settimeofday failed: errno=%d", errno);
+        return;
+    }
+    s_estimated_mark = kEstimatedMark;
+    ESP_LOGW(kTag, "clock lost its time: continue from the latest known time (%lu s)", static_cast<unsigned long>(now_s));
 }
 
 bool SystemStudyClock::time_trusted() const noexcept {
-    return std::time(nullptr) >= kMinTrustedEpoch;
+    return s_estimated_mark != kEstimatedMark && std::time(nullptr) >= kMinTrustedEpoch;
 }
 
 } // namespace ink

@@ -16,7 +16,7 @@ Bảng dưới được sinh tự động từ `components/**/CMakeLists.txt` v�
 | `ink_display` | shell | C23 | - | `ink_hal`, `ink_display_policy`, `ink_display_profile`; priv: `ink_frame_slots`, `ink_platform`, `freertos`, `esp_timer`, `heap` | [display.md](design/display/display.md) |
 | `ink_input` | shell | C23 | - | `ink_gesture`, `ink_hal`; priv: `ink_platform` | [input.md](design/input/input.md) |
 | `ink_platform` | shell | C23 | - | priv: `esp_timer`, `esp_hw_support`, `esp_rom`, `esp_driver_gpio`, `freertos`, `log` | [tasks.md](design/tasks.md) |
-| `ink_storage` | shell | C++23 | - | `ink_study`, `ink_record`; priv: `joltwallet__littlefs`, `esp_partition`, `ink_platform` | [data-and-sync.md](design/data-and-sync.md) |
+| `ink_storage` | shell | C++23 | - | `ink_study`, `ink_record`; priv: `joltwallet__littlefs`, `esp_partition` | [data-and-sync.md](design/data-and-sync.md) |
 | `ink_system` | shell | C++23 | - | `ink_hal`, `ink_display`, `ink_keymap`, `ink_scene`, `ink_ui`; priv: `freertos`, `ink_bar`, `ink_input`, `ink_platform`, `ink_session` | [tasks.md](design/tasks.md), [app-framework.md](design/app-framework.md) |
 | `ink_bar` | core | C++23 | Có | `ink_gesture` | [app-framework.md](design/app-framework.md) |
 | `ink_display_policy` | core | C++23 | Có | - | [display.md](design/display/display.md) |

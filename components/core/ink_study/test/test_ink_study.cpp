@@ -24,17 +24,23 @@ class MockClock final : public ink::StudyClock {
     [[nodiscard]] bool time_trusted() const noexcept override {
         return trusted;
     }
+
+    void advance_to(uint32_t time_s) noexcept override {
+        now_s = time_s;
+    }
 };
 
 class MockStorage final : public ink::StudyStorage {
   public:
-    std::array<ink::DeckRecord, ink::kStudyMaxDecks>     decks{};
-    size_t                                               deck_count = 0u;
-    std::array<ink::CardRecord, ink::kStudyMaxCards>     cards{};
-    size_t                                               card_count = 0u;
-    std::array<ink::ReviewRecord, ink::kStudyMaxReviews> reviews{};
-    size_t                                               review_count = 0u;
-    bool                                                 allow_append = true;
+    std::array<ink::DeckRecord, ink::kStudyMaxDecks> decks{};
+    size_t                                           deck_count = 0u;
+    std::array<ink::CardRecord, ink::kStudyMaxCards> cards{};
+    size_t                                           card_count = 0u;
+    std::array<ink::ReviewRecord, 600>               reviews{};
+    size_t                                           review_count = 0u;
+    bool                                             allow_append = true;
+    uint32_t                                         last_time_s  = 0u;
+    uint32_t                                         save_count   = 0u;
 
     [[nodiscard]] size_t load_decks(std::span<ink::DeckRecord> out) noexcept override {
         const size_t n = std::min(deck_count, out.size());
@@ -48,10 +54,18 @@ class MockStorage final : public ink::StudyStorage {
         return n;
     }
 
-    [[nodiscard]] size_t load_reviews(std::span<ink::ReviewRecord> out) noexcept override {
-        const size_t n = std::min(review_count, out.size());
-        for (size_t i = 0u; i < n; ++i) { out[i] = reviews[i]; }
-        return n;
+    void for_each_review(ReviewCallback on_review, void *context) noexcept override {
+        for (size_t i = 0u; i < review_count; ++i) { on_review(context, reviews[i]); }
+    }
+
+    [[nodiscard]] uint32_t load_last_time() noexcept override {
+        return last_time_s;
+    }
+
+    [[nodiscard]] bool save_last_time(uint32_t now_s) noexcept override {
+        last_time_s = now_s;
+        ++save_count;
+        return true;
     }
 
     [[nodiscard]] bool append_review(const ink::ReviewRecord &review) noexcept override {
@@ -249,6 +263,155 @@ static void test_snapshot_roundtrip(void) {
     TEST_ASSERT_FALSE(g_session.restore_snapshot(bad));
 }
 
+/* First power on, `now_s` seconds ago: nothing set the time and nothing was saved. */
+static void start_new_machine(uint32_t now_s) {
+    g_clock.trusted       = false;
+    g_clock.now_s         = now_s;
+    g_storage.last_time_s = 0u;
+}
+
+/* One deck and one card, rated Good; returns the interval in days. */
+static uint16_t rate_single_card_good(void) {
+    g_storage.decks[0]   = make_deck(1u, "Clock");
+    g_storage.deck_count = 1u;
+    g_storage.cards[0]   = make_card(1u, 1u, "q", "a");
+    g_storage.card_count = 1u;
+    g_session.reload();
+    const auto result = g_session.rate(ink::FsrsRating::Good);
+    TEST_ASSERT_TRUE(result.has_value());
+    TEST_ASSERT_GREATER_THAN_UINT16(0u, result->next_interval_days);
+    TEST_ASSERT_EQUAL_UINT16(0u, g_session.due_count());
+    return result->next_interval_days;
+}
+
+static void test_card_comes_due_after_sleep(void) {
+    start_new_machine(40u);
+    const uint32_t wait_s = rate_single_card_good() * 86400u;
+
+    g_clock.now_s = 40u + wait_s - 1u;
+    g_session.reload();
+    TEST_ASSERT_EQUAL_UINT16(0u, g_session.due_count());
+
+    g_clock.now_s = 40u + wait_s;
+    g_session.reload();
+    TEST_ASSERT_EQUAL_UINT16(1u, g_session.due_count());
+}
+
+static void test_untrusted_clock_catches_up_after_power_loss(void) {
+    start_new_machine(500000u);
+    const uint32_t wait_s = rate_single_card_good() * 86400u;
+
+    g_clock.now_s = 3u; /* power loss */
+    g_session.reload();
+    TEST_ASSERT_EQUAL_UINT32(500000u, g_clock.now_s);
+
+    /* The next reload must not pull the clock back. */
+    g_clock.now_s += wait_s;
+    g_session.reload();
+    TEST_ASSERT_EQUAL_UINT32(500000u + wait_s, g_clock.now_s);
+    TEST_ASSERT_EQUAL_UINT16(1u, g_session.due_count());
+
+    /* A review made after the power loss sorts last, so replay keeps it. */
+    TEST_ASSERT_TRUE(g_session.rate(ink::FsrsRating::Good).has_value());
+    g_session.reload();
+    TEST_ASSERT_EQUAL_UINT16(0u, g_session.due_count());
+}
+
+/* The power switch is used every day, long after the last review. */
+static void test_clock_keeps_time_seen_before_power_loss(void) {
+    start_new_machine(40u);
+    const uint32_t wait_s = rate_single_card_good() * 86400u;
+
+    uint32_t days = 0u;
+    while (g_session.due_count() == 0u && days < 60u) {
+        g_clock.now_s += 43200u; /* 12 h on, then the machine wakes once more */
+        g_session.reload();
+        g_clock.now_s = 0u; /* switched off */
+        g_session.reload();
+        ++days;
+    }
+    TEST_ASSERT_EQUAL_UINT32(wait_s / 43200u, days);
+}
+
+static void test_last_time_is_saved_at_most_hourly(void) {
+    g_clock.now_s += 3599u; /* the fixture saved the start time */
+    g_session.reload();
+    TEST_ASSERT_EQUAL_UINT32(1u, g_storage.save_count);
+    g_clock.now_s += 1u;
+    g_session.reload();
+    TEST_ASSERT_EQUAL_UINT32(2u, g_storage.save_count);
+}
+
+static void test_long_log_keeps_newest_review(void) {
+    start_new_machine(1000u);
+    g_storage.decks[0]   = make_deck(1u, "Long");
+    g_storage.deck_count = 1u;
+    g_storage.cards[0]   = make_card(1u, 1u, "q", "a");
+    g_storage.card_count = 1u;
+    g_session.reload();
+    for (uint32_t i = 0u; i < 300u; ++i) {
+        TEST_ASSERT_TRUE(g_session.rate(ink::FsrsRating::Again).has_value());
+        g_clock.now_s += 60u;
+    }
+    TEST_ASSERT_TRUE(g_session.rate(ink::FsrsRating::Good).has_value());
+    const uint32_t newest_s = g_clock.now_s;
+
+    g_storage.last_time_s = 0u;
+    g_clock.now_s         = 0u; /* power loss */
+    g_session.reload();
+    TEST_ASSERT_EQUAL_UINT32(newest_s, g_clock.now_s);
+    TEST_ASSERT_EQUAL_UINT16(0u, g_session.due_count());
+
+    g_storage.cards[1]   = make_card(2u, 1u, "q2", "a2");
+    g_storage.card_count = 2u;
+    g_session.reload();
+    TEST_ASSERT_TRUE(g_session.rate(ink::FsrsRating::Good).has_value());
+    TEST_ASSERT_EQUAL_UINT32(302u, g_storage.reviews[301].seq);
+}
+
+static void test_replay_ignores_log_order_and_duplicates(void) {
+    (void)rate_single_card_good();
+    const ink::ReviewRecord newest = g_storage.reviews[0];
+    ink::ReviewRecord       older  = newest;
+    older.seq                      = 9u;
+    older.reviewed_at_s -= 100u;
+    older.next_interval_days = 0u;
+    g_storage.reviews[1]     = newest;
+    g_storage.reviews[2]     = older;
+    g_storage.review_count   = 3u;
+    g_session.reload();
+    TEST_ASSERT_EQUAL_UINT16(0u, g_session.due_count());
+}
+
+static void test_trusted_clock_is_never_moved(void) {
+    (void)rate_single_card_good();
+    g_clock.now_s -= 100u;
+    const uint32_t before_s = g_clock.now_s;
+    g_session.reload();
+    TEST_ASSERT_EQUAL_UINT32(before_s, g_clock.now_s);
+}
+
+static void test_reload_merges_duplicates(void) {
+    g_storage.decks[0]              = make_deck(1u, "Old");
+    g_storage.decks[1]              = make_deck(1u, "New");
+    g_storage.decks[1].updated_at_s = 5u;
+    g_storage.deck_count            = 2u;
+
+    g_storage.cards[0]              = make_card(1u, 1u, "new", "a");
+    g_storage.cards[0].updated_at_s = 9u;
+    g_storage.cards[1]              = make_card(1u, 1u, "old", "a");
+    g_storage.cards[2]              = make_card(2u, 1u, "gone", "a");
+    g_storage.cards[3]              = make_card(2u, 1u, "", "", ink::kRecordFlagDeleted);
+    g_storage.cards[3].updated_at_s = 9u;
+    g_storage.card_count            = 4u;
+    g_session.reload();
+
+    TEST_ASSERT_EQUAL_UINT32(1u, static_cast<uint32_t>(g_session.deck_count()));
+    TEST_ASSERT_EQUAL_MEMORY("New", g_session.deck_at(0u)->name.data(), 3u);
+    TEST_ASSERT_EQUAL_UINT16(1u, g_session.total_due_count());
+    TEST_ASSERT_EQUAL_MEMORY("new", g_session.current_card()->record.front.data(), 3u);
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_empty_storage);
@@ -256,5 +419,13 @@ int main(void) {
     RUN_TEST(test_rate_all_ratings_and_replay);
     RUN_TEST(test_append_failure_keeps_state);
     RUN_TEST(test_snapshot_roundtrip);
+    RUN_TEST(test_card_comes_due_after_sleep);
+    RUN_TEST(test_untrusted_clock_catches_up_after_power_loss);
+    RUN_TEST(test_clock_keeps_time_seen_before_power_loss);
+    RUN_TEST(test_last_time_is_saved_at_most_hourly);
+    RUN_TEST(test_long_log_keeps_newest_review);
+    RUN_TEST(test_replay_ignores_log_order_and_duplicates);
+    RUN_TEST(test_trusted_clock_is_never_moved);
+    RUN_TEST(test_reload_merges_duplicates);
     return UNITY_END();
 }

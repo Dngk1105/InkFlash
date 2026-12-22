@@ -28,7 +28,7 @@ namespace ink {
  * @param storage Mounted StudyStorage backend whose lifetime must exceed the program.
  * @param clock StudyClock source whose lifetime must exceed the program.
  */
-void app_flashcard_bind(StudyStorage &storage, const StudyClock &clock) noexcept;
+void app_flashcard_bind(StudyStorage &storage, StudyClock &clock) noexcept;
 
 /**
  * @brief Return the total number of due cards across all active decks.

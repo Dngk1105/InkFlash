@@ -101,7 +101,6 @@
   "kSessionKeepAwakeMaxMs": 30000,
   "kSlotMagic": 1397444169,
   "kStudyMaxCards": 32,
-  "kStudyMaxDecks": 4,
-  "kStudyMaxReviews": 256
+  "kStudyMaxDecks": 4
 });
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -3,22 +3,23 @@
 
 #include <algorithm>
 #include <limits>
+#include <tuple>
 #include <utility>
 
 namespace ink {
 namespace {
 
-constexpr uint32_t kSecondsPerDay = 86400u;
+constexpr uint32_t kSecondsPerDay  = 86400u;
+constexpr uint32_t kClockSaveStepS = 3600u; /* flash wear: at most one save per hour */
 
 [[nodiscard]] constexpr uint32_t saturating_add_days(uint32_t base_s, uint16_t days) noexcept {
     const uint64_t due = static_cast<uint64_t>(base_s) + static_cast<uint64_t>(days) * kSecondsPerDay;
     return (due > std::numeric_limits<uint32_t>::max()) ? std::numeric_limits<uint32_t>::max() : static_cast<uint32_t>(due);
 }
 
-[[nodiscard]] bool is_review_before(const ReviewRecord &a, const ReviewRecord &b) noexcept {
-    if (a.reviewed_at_s != b.reviewed_at_s) { return a.reviewed_at_s < b.reviewed_at_s; }
-    if (a.device_id != b.device_id) { return a.device_id < b.device_id; }
-    return a.seq < b.seq;
+/* Ties on time are broken by device, then sequence number, so every device replays the log to the same state. */
+[[nodiscard]] bool is_newer_review(const ReviewRecord &review, const StudyCard &card) noexcept {
+    return std::tie(review.reviewed_at_s, review.device_id, review.seq) > std::tie(card.last_review_s, card.last_device_id, card.last_seq);
 }
 
 [[nodiscard]] bool is_deck_newer(const DeckRecord &candidate, const DeckRecord &existing) noexcept {
@@ -30,129 +31,127 @@ constexpr uint32_t kSecondsPerDay = 86400u;
     return candidate.device_id >= existing.device_id;
 }
 
+[[nodiscard]] bool is_deleted(uint8_t flags) noexcept {
+    return (flags & kRecordFlagDeleted) != 0u;
+}
+
 [[nodiscard]] bool is_valid_state_byte(uint8_t value) noexcept {
     return value <= static_cast<uint8_t>(FsrsState::Relearning);
 }
 
 } // namespace
 
-StudySession::StudySession(StudyStorage &storage, const StudyClock &clock, uint32_t device_id) noexcept
+StudySession::StudySession(StudyStorage &storage, StudyClock &clock, uint32_t device_id) noexcept
     : storage_(storage), clock_(clock), device_id_(device_id) {
 }
 
+/* ---- Rebuild from storage ---- */
+
 void StudySession::reload() noexcept {
-    const uint32_t prev_deck_id = selected_deck_id_;
-
-    /* Load and deduplicate decks by deck_id, dropping tombstones. */
-    std::array<DeckRecord, kStudyMaxDecks> raw_decks{};
-    const size_t                           raw_deck_count = std::min(storage_.load_decks(raw_decks), kStudyMaxDecks);
-
-    std::array<DeckRecord, kStudyMaxDecks> merged_decks{};
-    size_t                                 merged_deck_count = 0u;
-    for (size_t i = 0u; i < raw_deck_count; ++i) {
-        const DeckRecord &rec = raw_decks[i];
-        size_t            pos = merged_deck_count;
-        for (size_t j = 0u; j < merged_deck_count; ++j) {
-            if (merged_decks[j].deck_id == rec.deck_id) {
-                pos = j;
-                break;
-            }
-        }
-        if (pos == merged_deck_count) {
-            merged_decks[merged_deck_count++] = rec;
-        } else if (is_deck_newer(rec, merged_decks[pos])) {
-            merged_decks[pos] = rec;
-        }
-    }
-
-    deck_count_ = 0u;
-    for (size_t i = 0u; i < merged_deck_count; ++i) {
-        if ((merged_decks[i].flags & kRecordFlagDeleted) == 0u) { decks_[deck_count_++] = merged_decks[i]; }
-    }
-
-    /* Load and deduplicate cards by (card_id), picking highest (updated_at_s, device_id). */
-    std::array<CardRecord, kStudyMaxCards> raw_cards{};
-    const size_t                           raw_card_count = std::min(storage_.load_cards(raw_cards), kStudyMaxCards);
-
-    std::array<CardRecord, kStudyMaxCards> merged_cards{};
-    size_t                                 merged_card_count = 0u;
-    for (size_t i = 0u; i < raw_card_count; ++i) {
-        const CardRecord &rec = raw_cards[i];
-        size_t            pos = merged_card_count;
-        for (size_t j = 0u; j < merged_card_count; ++j) {
-            if (merged_cards[j].card_id == rec.card_id) {
-                pos = j;
-                break;
-            }
-        }
-        if (pos == merged_card_count) {
-            merged_cards[merged_card_count++] = rec;
-        } else if (is_card_newer(rec, merged_cards[pos])) {
-            merged_cards[pos] = rec;
-        }
-    }
-
-    card_count_ = 0u;
-    for (size_t i = 0u; i < merged_card_count; ++i) {
-        if ((merged_cards[i].flags & kRecordFlagDeleted) == 0u) {
-            StudyCard entry{};
-            entry.record          = merged_cards[i];
-            cards_[card_count_++] = entry;
-        }
-    }
-
-    /* Load, sort, deduplicate by (device_id, seq), and replay reviews. */
-    const size_t review_count = std::min(storage_.load_reviews(review_buf_), kStudyMaxReviews);
-    for (size_t i = 1u; i < review_count; ++i) {
-        const ReviewRecord key = review_buf_[i];
-        size_t             j   = i;
-        while (j > 0u && is_review_before(key, review_buf_[j - 1u])) {
-            review_buf_[j] = review_buf_[j - 1u];
-            --j;
-        }
-        review_buf_[j] = key;
-    }
-
-    next_seq_ = 1u;
-    for (size_t i = 0u; i < review_count; ++i) {
-        const ReviewRecord &rev = review_buf_[i];
-        bool                dup = false;
-        for (size_t j = 0u; j < i; ++j) {
-            if (review_buf_[j].device_id == rev.device_id && review_buf_[j].seq == rev.seq) {
-                dup = true;
-                break;
-            }
-        }
-        if (dup) { continue; }
-
-        if (rev.device_id == device_id_ && rev.seq >= next_seq_) { next_seq_ = (rev.seq < UINT32_MAX) ? (rev.seq + 1u) : UINT32_MAX; }
-
-        const int card_idx = find_card_index(rev.card_id);
-        if (card_idx < 0) { continue; }
-
-        StudyCard &card      = cards_[static_cast<size_t>(card_idx)];
-        card.fsrs.stability  = rev.stability;
-        card.fsrs.difficulty = rev.difficulty;
-        card.fsrs.reps       = rev.reps;
-        card.fsrs.lapses     = rev.lapses;
-        card.fsrs.state      = is_valid_state_byte(rev.state) ? static_cast<FsrsState>(rev.state) : FsrsState::Review;
-        card.last_review_s   = rev.reviewed_at_s;
-        card.due_at_s = (rev.next_interval_days == 0u) ? rev.reviewed_at_s : saturating_add_days(rev.reviewed_at_s, rev.next_interval_days);
-    }
-
-    if (deck_count_ == 0u) {
-        selected_deck_id_ = 0u;
-    } else if (find_deck_index(prev_deck_id) >= 0) {
-        selected_deck_id_ = prev_deck_id;
-    } else {
-        selected_deck_id_ = decks_[0].deck_id;
-    }
+    const uint32_t previous_deck_id = selected_deck_id_;
+    load_decks();
+    load_cards();
+    replay_reviews();
+    catch_up_clock();
+    select_deck_or_first(previous_deck_id);
 
     const uint32_t now_s = clock_.now_seconds();
     rebuild_due_counts(now_s);
     rebuild_due_queue(now_s);
     revealed_ = false;
 }
+
+void StudySession::load_decks() noexcept {
+    std::array<DeckRecord, kStudyMaxDecks> stored{};
+    const size_t                           stored_count = std::min(storage_.load_decks(stored), stored.size());
+
+    deck_count_ = 0u;
+    for (const DeckRecord &deck : std::span{stored}.first(stored_count)) {
+        const int index = find_deck_index(deck.deck_id);
+        if (index < 0) {
+            decks_[deck_count_++] = deck;
+        } else if (is_deck_newer(deck, decks_[static_cast<size_t>(index)])) {
+            decks_[static_cast<size_t>(index)] = deck;
+        }
+    }
+
+    /* A tombstone must win the merge above before it is dropped. */
+    const auto live     = std::span{decks_}.first(deck_count_);
+    const auto live_end = std::remove_if(live.begin(), live.end(), [](const DeckRecord &deck) { return is_deleted(deck.flags); });
+    deck_count_         = static_cast<size_t>(live_end - live.begin());
+}
+
+void StudySession::load_cards() noexcept {
+    const size_t stored_count = std::min(storage_.load_cards(stored_cards_), stored_cards_.size());
+
+    card_count_ = 0u;
+    for (const CardRecord &card : std::span{stored_cards_}.first(stored_count)) {
+        const int index = find_card_index(card.card_id);
+        if (index < 0) {
+            cards_[card_count_++] = StudyCard{.record = card};
+        } else if (is_card_newer(card, cards_[static_cast<size_t>(index)].record)) {
+            cards_[static_cast<size_t>(index)].record = card;
+        }
+    }
+
+    /* A tombstone must win the merge above before it is dropped. */
+    const auto live     = std::span{cards_}.first(card_count_);
+    const auto live_end = std::remove_if(live.begin(), live.end(), [](const StudyCard &card) { return is_deleted(card.record.flags); });
+    card_count_         = static_cast<size_t>(live_end - live.begin());
+}
+
+/* Every review stores the card state it produced, so the newest review of each card is enough: no sorting, no buffer.
+ * PERF(study): reads the whole log on every reload; not measured with a long log. */
+void StudySession::replay_reviews() noexcept {
+    next_seq_        = 1u;
+    newest_review_s_ = 0u;
+    storage_.for_each_review([](void *context, const ReviewRecord &review) { static_cast<StudySession *>(context)->apply_review(review); },
+                             this);
+}
+
+void StudySession::apply_review(const ReviewRecord &review) noexcept {
+    if (review.device_id == device_id_ && review.seq >= next_seq_) {
+        next_seq_ = (review.seq < UINT32_MAX) ? (review.seq + 1u) : UINT32_MAX;
+    }
+    /* TODO(study): once sync exists, reject a review far in the future: it would drag an untrusted clock with it. */
+    newest_review_s_ = std::max(newest_review_s_, review.reviewed_at_s);
+
+    const int index = find_card_index(review.card_id);
+    if (index < 0) { return; }
+    StudyCard &card = cards_[static_cast<size_t>(index)];
+    if (!is_newer_review(review, card)) { return; }
+    card.fsrs.stability  = review.stability;
+    card.fsrs.difficulty = review.difficulty;
+    card.fsrs.reps       = review.reps;
+    card.fsrs.lapses     = review.lapses;
+    card.fsrs.state      = is_valid_state_byte(review.state) ? static_cast<FsrsState>(review.state) : FsrsState::Review;
+    card.last_review_s   = review.reviewed_at_s;
+    card.last_device_id  = review.device_id;
+    card.last_seq        = review.seq;
+    card.due_at_s        = saturating_add_days(review.reviewed_at_s, review.next_interval_days);
+}
+
+/* Power loss restarts the clock near 0. New reviews would then count as older than the old ones and no card would come
+ * due, so an untrusted clock continues from the latest time known to have passed. */
+void StudySession::catch_up_clock() noexcept {
+    const uint32_t saved_s = storage_.load_last_time();
+    const uint32_t known_s = std::max(saved_s, newest_review_s_);
+    if (!clock_.time_trusted() && clock_.now_seconds() < known_s) { clock_.advance_to(known_s); }
+
+    /* Unsigned: a trusted clock behind saved_s wraps to a large step, so a wrong saved time is replaced too. */
+    const uint32_t now_s = clock_.now_seconds();
+    if (now_s - saved_s >= kClockSaveStepS) { (void)storage_.save_last_time(now_s); }
+}
+
+void StudySession::select_deck_or_first(uint32_t deck_id) noexcept {
+    if (find_deck_index(deck_id) >= 0) {
+        selected_deck_id_ = deck_id;
+    } else {
+        selected_deck_id_ = (deck_count_ > 0u) ? decks_[0].deck_id : 0u;
+    }
+}
+
+/* ---- Decks and due cards ---- */
 
 size_t StudySession::deck_count() const noexcept {
     return deck_count_;

@@ -52,6 +52,23 @@ Mỗi thiết bị nhớ đã gửi tới số thứ tự nào, mỗi lần ch�
 
 Bản ghi tạo lúc giờ chưa đáng tin (RTC mất giờ sau ship mode hoặc hết pin) được gắn cờ.
 
+### Đồng hồ
+
+Lịch ôn cần khoảng cách giữa hai lần chấm, không cần máy chạy ngầm: RTC timer của chip đếm tiếp trong deep sleep và
+qua mọi reset, trừ khi mất nguồn.
+
+| Tình huống | Cách xử lý |
+|---|---|
+| Chưa có giờ thật | Đồng hồ đếm từ 0 lúc cấp nguồn; khoảng cách giữa hai lần chấm vẫn đúng |
+| Máy đang chạy | Mỗi lần nạp lại dữ liệu, `study` lưu giờ hiện tại vào flash, cách nhau tối thiểu `kClockSaveStepS` (`ink_study.cpp`) |
+| Mất nguồn | Đồng hồ về 0; `study` đẩy nó tới mốc muộn hơn giữa giờ đã lưu và bản ghi mới nhất, nên bản ghi mới luôn xếp sau bản ghi cũ |
+| Giờ do `study` đẩy tới | Vẫn là giờ chưa đáng tin, bản ghi tạo ra vẫn gắn cờ |
+
+Đồng hồ mất khoảng từ lần lưu cuối tới lúc có nguồn lại, gồm cả thời gian tắt máy. Thẻ đến hạn trễ bằng tổng các khoảng
+đó. Người dùng gạt công tắc tắt máy ngay sau mỗi lần học thì lịch ôn gần như không chạy, cho tới khi có giờ thật.
+
+Nguồn: `C:\esp\v6.1\esp-idf\docs\en\api-reference\system\system_time.rst`.
+
 ### Phiên bản dữ liệu
 
 - Mỗi file có số version ở đầu.

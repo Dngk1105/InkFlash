@@ -1,6 +1,7 @@
 /* Design: docs/design/app-framework.md */
 #include "ink_app_flashcard.hpp"
 
+#include "esp_attr.h"
 #include "esp_log.h"
 #include "ink_display_frame.h"
 #include "ink_fsrs.hpp"
@@ -9,6 +10,7 @@
 #include "ink_system_frame.hpp"
 #include "ink_ui.h"
 #include "ink_ui.hpp"
+#include "sdkconfig.h"
 
 #include <algorithm>
 #include <array>
@@ -95,9 +97,14 @@ constexpr ink_keymap_table_t s_card_front_table = {
                   },
 };
 
-/* ---- Static session storage (zero heap, ~19 KB in .bss) ---- */
+/* ---- Study session ---- */
 
-std::optional<StudySession> s_session;
+#if !CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY
+#error "EXT_RAM_BSS_ATTR is empty without CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY: delete sdkconfig to load sdkconfig.defaults"
+#endif
+
+/* WARN: in PSRAM: only the CPU may use it, never DMA or an ISR. */
+EXT_RAM_BSS_ATTR constinit std::optional<StudySession> s_session;
 
 /* ---- Text helpers ---- */
 
@@ -604,7 +611,7 @@ App &app_flashcard() noexcept {
     return s_app;
 }
 
-void app_flashcard_bind(StudyStorage &storage, const StudyClock &clock) noexcept {
+void app_flashcard_bind(StudyStorage &storage, StudyClock &clock) noexcept {
     s_session.emplace(storage, clock);
     s_session->reload();
 }

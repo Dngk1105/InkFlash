@@ -69,13 +69,11 @@ class LittleFsStorage final : public StudyStorage {
     [[nodiscard]] size_t load_cards(std::span<CardRecord> out) noexcept override;
 
     /**
-     * @brief Load framed ReviewRecord entries from /littlefs/reviews.bin.
+     * @brief Read every framed ReviewRecord of /littlefs/reviews.bin, up to the first bad frame.
      * @par Called from
      * StudySession::reload on the main task.
-     * @param out Destination span receiving decoded records.
-     * @return Number of valid review records written to out.
      */
-    [[nodiscard]] size_t load_reviews(std::span<ReviewRecord> out) noexcept override;
+    void for_each_review(ReviewCallback on_review, void *context) noexcept override;
 
     /**
      * @brief Append one CRC-protected ReviewRecord to /littlefs/reviews.bin and fsync it.
@@ -87,29 +85,54 @@ class LittleFsStorage final : public StudyStorage {
      */
     [[nodiscard]] bool append_review(const ReviewRecord &review) noexcept override;
 
+    /**
+     * @brief Load the time of /littlefs/clock.bin.
+     * @par Called from
+     * StudySession::reload on the main task.
+     * @return Time in seconds, or 0 if the file is missing or damaged.
+     */
+    [[nodiscard]] uint32_t load_last_time() noexcept override;
+
+    /**
+     * @brief Replace /littlefs/clock.bin atomically.
+     * @par Called from
+     * StudySession::reload on the main task.
+     * @retval true Time was written, fsynced and renamed into place.
+     * @retval false Storage is unmounted or file I/O failed; the old file is kept.
+     */
+    [[nodiscard]] bool save_last_time(uint32_t now_s) noexcept override;
+
   private:
     bool mounted_ = false;
 };
 
-/** StudyClock backed by wall-clock Unix time when trusted, else monotonic uptime seconds. */
+/** StudyClock backed by the system time, which the RTC timer keeps through deep sleep and every reset except power on. */
 class SystemStudyClock final : public StudyClock {
   public:
     static constexpr std::time_t kMinTrustedEpoch = 1700000000; /**< 2023-11-14T22:13:20Z */
 
     /**
-     * @brief Return Unix seconds if wall time is trusted, otherwise uptime seconds since boot.
+     * @brief Return the system time; it counts from 0 at power on until something sets it.
      * @par Called from
      * StudySession::reload and StudySession::rate.
-     * @return Timestamp in seconds so scheduling advances even before SNTP sync.
+     * @return Timestamp in seconds so scheduling advances even before the real time is known.
      */
     [[nodiscard]] uint32_t now_seconds() const noexcept override;
 
     /**
-     * @brief Report whether the system wall clock is at or past kMinTrustedEpoch.
+     * @brief Set the system time to a guess after power loss; time_trusted() stays false until the next power on.
+     * @par Called from
+     * StudySession::reload on the main task.
+     * @param now_s Latest time known to have passed, in seconds.
+     */
+    void advance_to(uint32_t now_s) noexcept override;
+
+    /**
+     * @brief Report whether the system time was set to a real time (at or past kMinTrustedEpoch, not from advance_to()).
      * @par Called from
      * StudySession::rate when tagging kRecordFlagClockUntrusted.
-     * @retval true Wall clock is valid (time(nullptr) >= 1700000000).
-     * @retval false Wall clock has not been synchronized; caller flags records untrusted.
+     * @retval true System time is a real time.
+     * @retval false System time was never set or is a guess; caller flags records untrusted.
      */
     [[nodiscard]] bool time_trusted() const noexcept override;
 };

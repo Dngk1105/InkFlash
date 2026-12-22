@@ -20,13 +20,12 @@ namespace ink {
 
 /* ---- Pool limits ---- */
 
-inline constexpr size_t kStudyMaxDecks   = 4u;
-inline constexpr size_t kStudyMaxCards   = 32u;
-inline constexpr size_t kStudyMaxReviews = 256u;
+inline constexpr size_t kStudyMaxDecks = 4u;
+inline constexpr size_t kStudyMaxCards = 32u;
 
 /* ---- Injected interfaces ---- */
 
-/** Wall-clock interface injected by the platform shell or host tests. */
+/** Clock interface injected by the platform shell or host tests. It must keep counting through deep sleep. */
 class StudyClock {
   public:
     virtual ~StudyClock() = default;
@@ -35,9 +34,17 @@ class StudyClock {
      * @brief Return the current Unix time in seconds.
      * @par Called from
      * StudySession::reload and StudySession::rate.
-     * @return Unix timestamp in seconds.
+     * @return Unix timestamp in seconds; while the clock is untrusted, seconds that only move forward.
      */
     [[nodiscard]] virtual uint32_t now_seconds() const noexcept = 0;
+
+    /**
+     * @brief Move an untrusted clock forward to a time known to have passed; the clock stays untrusted.
+     * @par Called from
+     * StudySession::reload, after power loss set the clock back.
+     * @param now_s Later than now_seconds(), in seconds.
+     */
+    virtual void advance_to(uint32_t now_s) noexcept = 0;
 
     /**
      * @brief Report whether the current wall clock is trusted.
@@ -72,13 +79,17 @@ class StudyStorage {
      */
     [[nodiscard]] virtual size_t load_cards(std::span<CardRecord> out) noexcept = 0;
 
+    /** Receives one review; `context` is the pointer given to for_each_review(). */
+    using ReviewCallback = void (*)(void *context, const ReviewRecord &review);
+
     /**
-     * @brief Load review log records into the caller-supplied span.
+     * @brief Read the whole review log and hand each record to the callback, in log order.
      * @par Called from
      * StudySession::reload.
-     * @return Number of reviews written to out.
+     * @param on_review Called on the caller's task for every valid record.
+     * @param context Passed to on_review unchanged.
      */
-    [[nodiscard]] virtual size_t load_reviews(std::span<ReviewRecord> out) noexcept = 0;
+    virtual void for_each_review(ReviewCallback on_review, void *context) noexcept = 0;
 
     /**
      * @brief Append one review record to persistent storage.
@@ -88,6 +99,23 @@ class StudyStorage {
      * @retval false Persistence failed; caller keeps prior in-memory state.
      */
     [[nodiscard]] virtual bool append_review(const ReviewRecord &review) noexcept = 0;
+
+    /**
+     * @brief Load the time saved by save_last_time().
+     * @par Called from
+     * StudySession::reload.
+     * @return Time in seconds, or 0 if none was saved.
+     */
+    [[nodiscard]] virtual uint32_t load_last_time() noexcept = 0;
+
+    /**
+     * @brief Save the current time, so the clock can continue from it after power loss.
+     * @par Called from
+     * StudySession::reload.
+     * @retval true Time was persisted.
+     * @retval false Persistence failed; the previous saved time is kept.
+     */
+    [[nodiscard]] virtual bool save_last_time(uint32_t now_s) noexcept = 0;
 };
 
 /* ---- Session state structs ---- */
@@ -96,8 +124,10 @@ class StudyStorage {
 struct StudyCard {
     CardRecord record{};
     FsrsCard   fsrs{};
-    uint32_t   due_at_s      = 0; /**< Unix seconds when card becomes due; 0 means due now */
-    uint32_t   last_review_s = 0; /**< Unix seconds of the most recent review; 0 if unreviewed */
+    uint32_t   due_at_s       = 0; /**< Unix seconds when card becomes due; 0 means due now */
+    uint32_t   last_review_s  = 0; /**< Unix seconds of the most recent review; 0 if unreviewed */
+    uint32_t   last_device_id = 0; /**< device of the review last replayed */
+    uint32_t   last_seq       = 0; /**< sequence number of the review last replayed */
 };
 
 /** Compact snapshot saved across sleep cycles in RTC memory. */
@@ -123,7 +153,7 @@ class StudySession {
      * @param clock Clock source whose lifetime must exceed this session.
      * @param device_id Device identifier written to newly created ReviewRecord entries.
      */
-    explicit StudySession(StudyStorage &storage, const StudyClock &clock, uint32_t device_id = 1u) noexcept;
+    explicit StudySession(StudyStorage &storage, StudyClock &clock, uint32_t device_id = 1u) noexcept;
 
     /**
      * @brief Reload decks, cards, and review log from storage and rebuild due queues.
@@ -239,17 +269,24 @@ class StudySession {
     [[nodiscard]] bool restore_snapshot(const StudySnapshot &snapshot) noexcept;
 
   private:
+    void              load_decks() noexcept;
+    void              load_cards() noexcept;
+    void              replay_reviews() noexcept;
+    void              apply_review(const ReviewRecord &review) noexcept;
+    void              catch_up_clock() noexcept;
+    void              select_deck_or_first(uint32_t deck_id) noexcept;
     void              rebuild_due_counts(uint32_t now_s) noexcept;
     void              rebuild_due_queue(uint32_t now_s) noexcept;
     [[nodiscard]] int find_deck_index(uint32_t deck_id) const noexcept;
     [[nodiscard]] int find_card_index(uint64_t card_id) const noexcept;
 
-    StudyStorage     &storage_;
-    const StudyClock &clock_;
-    uint32_t          device_id_        = 1u;
-    uint32_t          next_seq_         = 1u;
-    uint32_t          selected_deck_id_ = 0u;
-    bool              revealed_         = false;
+    StudyStorage &storage_;
+    StudyClock   &clock_;
+    uint32_t      device_id_        = 1u;
+    uint32_t      next_seq_         = 1u;
+    uint32_t      newest_review_s_  = 0u;
+    uint32_t      selected_deck_id_ = 0u;
+    bool          revealed_         = false;
 
     size_t                                 deck_count_ = 0u;
     std::array<DeckRecord, kStudyMaxDecks> decks_{};
@@ -261,7 +298,7 @@ class StudySession {
     uint16_t                            due_count_ = 0u;
     std::array<uint8_t, kStudyMaxCards> due_queue_{};
 
-    std::array<ReviewRecord, kStudyMaxReviews> review_buf_{};
+    std::array<CardRecord, kStudyMaxCards> stored_cards_{}; /* buffer of load_cards(): too large for a task stack */
 };
 
 } // namespace ink
