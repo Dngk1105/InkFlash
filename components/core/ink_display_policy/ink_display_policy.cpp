@@ -14,6 +14,7 @@ bool config_valid(const Config &config) {
         && config.x_align != 0
         && config.auto_ui_percent <= 100
         && config.debt_light != 0
+        && config.debt_ui_max <= INK_DISPLAY_POLICY_MAX_DEBT
         && config.debt_ceiling != 0
         && config.debt_ceiling <= config.debt_ceiling_max
         && config.debt_ceiling_max <= INK_DISPLAY_POLICY_MAX_DEBT

@@ -52,6 +52,7 @@ typedef struct {
     uint8_t  auto_ui_percent;                        /**< AUTO: window smaller than this % of the panel area -> UI */
     uint8_t  debt_light;                             /**< cleanup light covers pixels with debt >= this */
     uint8_t  debt_page;                              /**< PAGE with max debt >= this -> cleanup strong */
+    uint8_t  debt_ui_max;                            /**< UI stops adding debt to a pixel at this value; 0 = no limit */
     uint8_t  debt_ceiling;                           /**< debt ceiling after idle */
     uint8_t  debt_ceiling_max;                       /**< highest debt ceiling during an active period */
     uint32_t active_ms;  /**< frame arriving within this time after the previous one = active period: ceiling +1; 0 = off */

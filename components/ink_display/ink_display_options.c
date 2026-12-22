@@ -11,6 +11,7 @@
 #define DEFAULT_AUTO_UI_PERCENT  10
 #define DEFAULT_DEBT_LIGHT       2
 #define DEFAULT_DEBT_PAGE        6
+#define DEFAULT_DEBT_UI_MAX      5
 #define DEFAULT_DEBT_CEILING     8
 #define DEFAULT_DEBT_CEILING_MAX 15
 #define DEFAULT_ACTIVE_MS        2000
@@ -20,6 +21,9 @@
 #define DEFAULT_STRONG_MS    20000
 #define DEFAULT_POWER_OFF_MS 4000
 #define DEFAULT_FAST_LIMIT   4
+
+/* UI debt alone must reach neither the ceiling nor the PAGE limit. */
+static_assert(DEFAULT_DEBT_UI_MAX < DEFAULT_DEBT_PAGE && DEFAULT_DEBT_UI_MAX <= DEFAULT_DEBT_CEILING);
 
 static ink_display_preset_t default_preset(const ink_hal_display_preset_default_t *preset_default) {
     ink_display_preset_t preset = {.config = preset_default->config};
@@ -33,6 +37,7 @@ ink_display_options_t ink_display_default_options(const ink_hal_display_capabili
         .auto_ui_percent  = DEFAULT_AUTO_UI_PERCENT,
         .debt_light       = DEFAULT_DEBT_LIGHT,
         .debt_page        = DEFAULT_DEBT_PAGE,
+        .debt_ui_max      = DEFAULT_DEBT_UI_MAX,
         .debt_ceiling     = DEFAULT_DEBT_CEILING,
         .debt_ceiling_max = DEFAULT_DEBT_CEILING_MAX,
         .active_ms        = DEFAULT_ACTIVE_MS,
@@ -72,6 +77,7 @@ ink_display_policy_config_t display_policy_config(const ink_hal_display_capabili
         .auto_ui_percent  = options->auto_ui_percent,
         .debt_light       = options->debt_light,
         .debt_page        = options->debt_page,
+        .debt_ui_max      = options->debt_ui_max,
         .debt_ceiling     = options->debt_ceiling,
         .debt_ceiling_max = options->debt_ceiling_max,
         .active_ms        = options->active_ms,

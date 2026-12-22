@@ -19,7 +19,7 @@ Tổng hợp tự động từ mã nguồn (`components/`, `main/`).
 | `REVIEW` | `components/apps/ink_app_home/ink_app_home.cpp:43` | A+B PRESS for help is meant for every app; system does not reserve it yet. |
 | `TODO` | `components/apps/ink_app_home/ink_app_home.cpp:167` | landscape view (home_main_landscape) once system knows the orientation. |
 | `PERF` | `components/apps/ink_app_home/ink_app_home.cpp:168` | every object of the room is its own bitmap; draw time is not measured. |
-| `REVIEW` | `components/core/ink_display_policy/ink_display_policy_decide.cpp:127` | local cleanup fast with clean_full50 is not benched yet; rerun the cell flip test |
+| `REVIEW` | `components/core/ink_display_policy/ink_display_policy_decide.cpp:130` | local cleanup fast with clean_full50 is not benched yet; rerun the cell flip test |
 | `PERF` | `components/core/ink_study/ink_study.cpp:104` | reads the whole log on every reload; not measured with a long log. |
 | `TODO` | `components/core/ink_study/ink_study.cpp:116` | once sync exists, reject a review far in the future: it would drag an untrusted clock with it. |
 | `TODO` | `components/core/ink_ui/ink_ui_canvas.cpp:341` | rounded corners for dithered fills. |

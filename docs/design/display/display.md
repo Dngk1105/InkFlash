@@ -164,7 +164,7 @@ Policy xét các điều kiện theo thứ tự, gặp điều kiện đúng tr�
 | 4 | Lần vẽ đầu sau wake (shown frame là background frame) | Preset của intent, window cả panel |
 | 5 | Intent `PAGE` và debt lớn nhất ≥ `debt_page` | Cleanup strong |
 | 6 | Flag `REDRAW_WINDOW`, hoặc intent `PAGE` | Cleanup fast trên mọi pixel của changed window (đã căn `x_align`); đủ `fast_limit` lần thì cleanup strong |
-| 7 | Một pixel trong changed window sẽ vượt debt ceiling | Trong active period: cleanup fast (chỉ pixel bẩn) hoặc cleanup strong nếu đủ `fast_limit`; ngoài active period: cleanup strong. Vẽ luôn frame mới |
+| 7 | Một pixel trong changed window sẽ vượt debt ceiling (frame `UI` chỉ cộng tới `debt_ui_max`) | Trong active period: cleanup fast (chỉ pixel bẩn) hoặc cleanup strong nếu đủ `fast_limit`; ngoài active period: cleanup strong. Vẽ luôn frame mới |
 | 8 | Còn lại | Preset của intent, chỉ changed window |
 
 **Vì sao `PAGE` chạy như `REDRAW_WINDOW`:** chuyển qua lại giữa màn có ô đen/dither và màn chữ bằng draw preset `PAGE`
@@ -187,6 +187,16 @@ lần vẽ đầu không chớp.
 - **Debt và debt ceiling co giãn:** debt tối đa mỗi pixel là `INK_DISPLAY_POLICY_MAX_DEBT` (`ink_display_policy.h`) và
   không tự giảm theo thời gian; chỉ cleanup mới xoá. Trong active period (frame tới trong `active_ms`), debt ceiling
   tăng dần tới `debt_ceiling_max` để ít ngắt người dùng. Idle quá `active_ms` thì debt ceiling quay về `debt_ceiling`.
+- **Debt của `UI` có giới hạn riêng (`debt_ui_max`):** con trỏ và glyph trên bar bật tắt cùng một nhóm pixel ở mỗi lần
+  bấm. Nếu cộng debt như chữ thì vài chục pixel đó chạm debt ceiling trước và cả màn chớp đúng lúc người dùng bấm nút.
+  Frame `UI` vì vậy ngừng cộng khi debt của pixel tới `debt_ui_max`, và không hạ debt mà chữ đã để lại. Giới hạn này thấp
+  hơn `debt_page` và debt ceiling (`static_assert` trong `ink_display_options.c`), nên riêng `UI` không gây cleanup trong
+  lúc bấm, nhưng pixel vẫn được đánh dấu bẩn để cleanup khi idle và trước khi ngủ.
+  - Luật này dựa vào việc vẽ và xoá dùng cùng waveform `UI`, vốn cân bằng điện tích. Vẽ bằng `UI` rồi để frame `TEXT` xoá
+    thì điện tích lệch dần mà debt không thấy.
+  - Không nâng debt ceiling chung thay cho luật này: chữ cũng để bẩn lâu hơn, và `PAGE` vẫn chớp vì `debt_page` không đổi.
+  - Chưa đo trên BB0 vùng glyph sau vài trăm lần bật tắt. Số gần nhất: 100 lần đổi màu bằng 10 LUT frame ở 50 Hz còn xám
+    nhẹ, một lần full refresh xoá sạch (`docs/hardware/parts/weact-epaper-3.7/refresh.md`).
 - **Cleanup strong là cách làm sạch chính:** cleanup fast xoá debt cục bộ nhưng không cân bằng triệt để bằng cleanup
   strong. Đủ `fast_limit` lần cleanup fast liên tiếp kể từ lần cleanup strong trước thì policy ép cleanup strong kể cả
   trong active period.

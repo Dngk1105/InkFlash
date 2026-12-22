@@ -42,6 +42,7 @@ typedef struct {
     uint8_t                   auto_ui_percent;                            /**< see ink_display_policy_config_t */
     uint8_t                   debt_light;                                 /**< see ink_display_policy_config_t */
     uint8_t                   debt_page;                                  /**< see ink_display_policy_config_t */
+    uint8_t                   debt_ui_max;                                /**< see ink_display_policy_config_t */
     uint8_t                   debt_ceiling;                               /**< see ink_display_policy_config_t */
     uint8_t                   debt_ceiling_max;                           /**< see ink_display_policy_config_t */
     uint32_t                  active_ms;                                  /**< see ink_display_policy_config_t */

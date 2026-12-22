@@ -31,7 +31,7 @@ cleanup stage, `auto_ui_percent`) sống tại `ink_frame_slots.h`, `ink_display
 | Frame | Ảnh 1 bit cả màn theo `frame info` (`ink_display_frame.h`). Frame vừa acquire đã chứa sẵn ảnh của lần submit trước |
 | Intent | App khai loại nội dung (`AUTO`, `TEXT`, `UI`, `PAGE`); display chọn preset tương ứng |
 | Flag | Yêu cầu thêm cho một frame (`DEFER_CLEANUP`, `REDRAW_WINDOW`; `BEFORE_SLEEP` chỉ `system` dùng) |
-| Debt và debt ceiling | Mỗi pixel đổi màu cộng `debt_weight` của intent; sắp vượt ceiling thì display cleanup ngay trong lần vẽ |
+| Debt và debt ceiling | Mỗi pixel đổi màu cộng `debt_weight` của intent; sắp vượt ceiling thì display cleanup ngay trong lần vẽ. Frame `UI` chỉ cộng tới `debt_ui_max` nên không tự gây chớp |
 | Active period | Frame tới liên tục trong `active_ms` khiến display ưu tiên cleanup fast thay cho cleanup strong |
 | Cleanup strong | Chớp cả màn, làm sạch toàn bộ pixel và đưa debt về 0 |
 | Cleanup fast | Lắc các pixel bẩn trong changed window và vẽ luôn frame mới |
@@ -67,6 +67,8 @@ Quy tắc khi submit:
 | Không chắc | `AUTO` | |
 
 - **`AUTO`:** chọn `UI` khi changed window nhỏ hơn `auto_ui_percent` diện tích panel, ngược lại chọn `TEXT`.
+- **Vẽ và xoá cùng intent:** con trỏ, glyph hoặc dấu chọn vẽ bằng `UI` thì xoá cũng bằng `UI`. Để frame `TEXT` xoá hộ thì
+  hai waveform kéo mực khác thời gian, điện tích của pixel lệch dần.
 - **Vẽ hai nhịp:** với màn có cả viền và chữ (ví dụ mặt thẻ), submit viền với `UI` để phản hồi nhanh, sau đó gọi
   `ink::system::wait_report()` và vẽ chữ với `TEXT` trong `after_report()`. Không tự chờ bằng delay.
 - **`REDRAW_WINDOW`:** popup nền đen đè lên chữ đen tạo chuyển tiếp đen → đen nên chữ cũ hiện mờ nếu không lắc pixel

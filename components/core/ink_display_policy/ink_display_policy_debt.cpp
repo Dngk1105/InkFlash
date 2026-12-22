@@ -65,22 +65,30 @@ uint8_t near_change(const Config &config, const uint8_t *shown, const uint8_t *n
                                 | sideways);
 }
 
+/* Debt of a changed pixel after the draw. */
+uint32_t debt_after(uint32_t debt, Charge charge) {
+    const uint32_t sum = debt + charge.weight;
+    return charge.max == 0 ? sum : std::max(debt, std::min(sum, charge.max));
+}
+
 } // namespace
 
 namespace ink::policy {
 
 /* Changed pixels are walked per byte: an unchanged byte skips all 8 pixels (PSRAM is slow; their state is not read). */
 
-/* Some changed pixel in window would exceed `ceiling` after adding `weight`. */
-bool would_exceed(const State &state, const uint8_t *shown, const uint8_t *next, const Bounds &bounds, uint32_t weight, uint32_t ceiling) {
+/* Some changed pixel in window would exceed `ceiling` after adding `charge`. A pixel already above charge.max does not count. */
+bool would_exceed(const State &state, const uint8_t *shown, const uint8_t *next, const Bounds &bounds, Charge charge, uint32_t ceiling) {
     const Config &config = state.priv.config;
     for (uint32_t y = bounds.top; y <= bounds.bottom; y++) {
         for (size_t i = bounds.left / 8; i <= bounds.right / 8; i++) {
             const uint8_t diff = diff_byte(config, shown, next, y, i);
             if (diff == 0) { continue; }
             for (uint32_t pixel = 0; pixel < 8; pixel++) {
-                const bool changed = (diff & pixel_bit(pixel)) != 0;
-                if (changed && debt_of(state_at(state, static_cast<uint32_t>(i) * 8 + pixel, y)) + weight > ceiling) { return true; }
+                if ((diff & pixel_bit(pixel)) == 0) { continue; }
+                const uint32_t debt  = debt_of(state_at(state, static_cast<uint32_t>(i) * 8 + pixel, y));
+                const uint32_t after = debt_after(debt, charge);
+                if (after > ceiling && (charge.max == 0 || after > debt)) { return true; }
             }
         }
     }
@@ -88,7 +96,7 @@ bool would_exceed(const State &state, const uint8_t *shown, const uint8_t *next,
 }
 
 /* Changed pixel: add debt, clear its old edge flag (the waveform just drove it again). */
-void add_debt(State &state, const uint8_t *shown, const uint8_t *next, const Bounds &bounds, uint32_t weight) {
+void add_debt(State &state, const uint8_t *shown, const uint8_t *next, const Bounds &bounds, Charge charge) {
     const Config &config = state.priv.config;
     for (uint32_t y = bounds.top; y <= bounds.bottom; y++) {
         for (size_t i = bounds.left / 8; i <= bounds.right / 8; i++) {
@@ -97,7 +105,7 @@ void add_debt(State &state, const uint8_t *shown, const uint8_t *next, const Bou
                 if ((diff & pixel_bit(pixel)) == 0) { continue; }
                 uint8_t &state_pixel = state_at(state, static_cast<uint32_t>(i) * 8 + pixel, y);
                 set_flag(state, state_pixel, FLAG_NONE);
-                set_debt(state_pixel, debt_of(state_pixel) + weight);
+                set_debt(state_pixel, debt_after(debt_of(state_pixel), charge));
                 state.priv.max_debt = std::max(state.priv.max_debt, debt_of(state_pixel));
             }
         }

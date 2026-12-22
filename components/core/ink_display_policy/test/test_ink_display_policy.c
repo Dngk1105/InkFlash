@@ -125,6 +125,9 @@ static void test_init_rejects_bad_config(void) {
     config                  = default_config();
     config.debt_ceiling_max = INK_DISPLAY_POLICY_MAX_DEBT + 1;
     TEST_ASSERT_EQUAL(INK_DISPLAY_POLICY_ERROR_ARGUMENT, ink_display_policy_init(&s_state, &config, s_pixels));
+    config             = default_config();
+    config.debt_ui_max = INK_DISPLAY_POLICY_MAX_DEBT + 1;
+    TEST_ASSERT_EQUAL(INK_DISPLAY_POLICY_ERROR_ARGUMENT, ink_display_policy_init(&s_state, &config, s_pixels));
     config                 = default_config();
     config.auto_ui_percent = 101;
     TEST_ASSERT_EQUAL(INK_DISPLAY_POLICY_ERROR_ARGUMENT, ink_display_policy_init(&s_state, &config, s_pixels));
@@ -363,6 +366,69 @@ static void test_ceiling_grows_while_active_and_resets_after_rest(void) {
     set_white(s_next, 4, 4);
     expect_decision_cleanup(INK_DISPLAY_CLEANUP_STRONG, draw_next(INK_DISPLAY_INTENT_UI, 0));
     TEST_ASSERT_EQUAL_UINT8(8, ink_display_policy_ceiling(&s_state));
+}
+
+/* ---- UI debt limit ---- */
+
+#define DEBT_UI_MAX 5
+
+static void start_with_ui_limit(void) {
+    ink_display_policy_config_t config = default_config();
+    config.debt_ui_max                 = DEBT_UI_MAX;
+    start(&config);
+}
+
+/* Flip (4, 4) `count` times, each after a rest longer than active_ms, so the ceiling stays 8. Every flip must be a plain draw. */
+static void flip_cell_rested(ink_display_intent_t intent, int count) {
+    for (int i = 0; i < count; i++) {
+        s_now_ms += 5000;
+        if (is_white(s_next, 4, 4)) {
+            set_black(s_next, 4, 4);
+        } else {
+            set_white(s_next, 4, 4);
+        }
+        TEST_ASSERT_EQUAL(INK_DISPLAY_ACTION_DRAW, draw_next(intent, 0).action);
+    }
+}
+
+static void test_ui_debt_stops_at_limit_and_never_cleans(void) {
+    start_with_ui_limit();
+    flip_cell_rested(INK_DISPLAY_INTENT_UI, 40);
+    TEST_ASSERT_EQUAL_UINT8(DEBT_UI_MAX, ink_display_policy_max_debt(&s_state));
+}
+
+static void test_ui_draw_keeps_debt_above_its_limit(void) {
+    start_with_ui_limit();
+    flip_cell_rested(INK_DISPLAY_INTENT_TEXT, 8);
+    TEST_ASSERT_EQUAL_UINT8(8, ink_display_policy_max_debt(&s_state));
+    flip_cell_rested(INK_DISPLAY_INTENT_UI, 1);
+    TEST_ASSERT_EQUAL_UINT8(8, ink_display_policy_max_debt(&s_state));
+}
+
+static void test_text_still_reaches_ceiling_on_top_of_ui_debt(void) {
+    start_with_ui_limit();
+    flip_cell_rested(INK_DISPLAY_INTENT_UI, 4);
+    flip_cell_rested(INK_DISPLAY_INTENT_TEXT, 3);
+    TEST_ASSERT_EQUAL_UINT8(8, ink_display_policy_max_debt(&s_state));
+    s_now_ms += 5000;
+    set_white(s_next, 4, 4);
+    expect_decision_cleanup(INK_DISPLAY_CLEANUP_STRONG, draw_next(INK_DISPLAY_INTENT_TEXT, 0));
+}
+
+static void test_page_after_ui_only_debt_is_cleanup_fast(void) {
+    start_with_ui_limit();
+    flip_cell_rested(INK_DISPLAY_INTENT_UI, 10);
+    s_now_ms += 5000;
+    set_black(s_next, 10, 2);
+    TEST_ASSERT_EQUAL(INK_DISPLAY_CLEANUP_FAST, draw_next(INK_DISPLAY_INTENT_PAGE, 0).cleanup);
+}
+
+static void test_ui_debt_at_limit_is_still_cleaned_when_idle_and_before_sleep(void) {
+    start_with_ui_limit();
+    flip_cell_rested(INK_DISPLAY_INTENT_UI, 10);
+    s_state.priv.stages_done = 0x03; /* stages 1 and 2 done: only cleanup strong is left */
+    expect_idle_cleanup(INK_DISPLAY_CLEANUP_STRONG, idle_at(s_now_ms + 60000));
+    expect_decision_cleanup(INK_DISPLAY_CLEANUP_STRONG, draw_next(INK_DISPLAY_INTENT_UI, INK_DISPLAY_POLICY_FLAG_BEFORE_SLEEP));
 }
 
 static void test_page_with_high_debt_draws_cleanup_strong(void) {
@@ -892,6 +958,11 @@ int main(void) {
     RUN_TEST(test_cleanup_fast_drives_dirty_pixels_only);
     RUN_TEST(test_cleanup_fast_leaves_dirty_pixels_outside_window);
     RUN_TEST(test_ceiling_grows_while_active_and_resets_after_rest);
+    RUN_TEST(test_ui_debt_stops_at_limit_and_never_cleans);
+    RUN_TEST(test_ui_draw_keeps_debt_above_its_limit);
+    RUN_TEST(test_text_still_reaches_ceiling_on_top_of_ui_debt);
+    RUN_TEST(test_page_after_ui_only_debt_is_cleanup_fast);
+    RUN_TEST(test_ui_debt_at_limit_is_still_cleaned_when_idle_and_before_sleep);
     RUN_TEST(test_page_with_high_debt_draws_cleanup_strong);
     RUN_TEST(test_page_with_low_debt_draws_cleanup_fast_over_changed_window);
     RUN_TEST(test_page_after_fast_limit_is_cleanup_strong);

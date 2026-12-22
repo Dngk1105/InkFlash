@@ -68,6 +68,12 @@ struct Point {
     uint32_t y;
 };
 
+/* What one draw adds to the debt of a changed pixel. */
+struct Charge {
+    uint32_t weight;
+    uint32_t max; /* the draw never raises debt above this; 0 = no limit */
+};
+
 /* ---- Inline per-pixel and frame indexing ---- */
 
 inline size_t row_bytes(const Config &config) {
@@ -119,11 +125,11 @@ void recompute_max_debt(State &state);
 
 /* ---- ink_display_policy_debt.cpp ---- */
 
-/* Some changed pixel in window would exceed `ceiling` after adding `weight`. */
-bool would_exceed(const State &state, const uint8_t *shown, const uint8_t *next, const Bounds &bounds, uint32_t weight, uint32_t ceiling);
+/* Some changed pixel in window would exceed `ceiling` after adding `charge`. A pixel already above charge.max does not count. */
+bool would_exceed(const State &state, const uint8_t *shown, const uint8_t *next, const Bounds &bounds, Charge charge, uint32_t ceiling);
 
 /* Changed pixel: add debt, clear its old edge flag (the waveform just drove it again). */
-void add_debt(State &state, const uint8_t *shown, const uint8_t *next, const Bounds &bounds, uint32_t weight);
+void add_debt(State &state, const uint8_t *shown, const uint8_t *next, const Bounds &bounds, Charge charge);
 
 /*
  * REDRAW_WINDOW: every pixel of `window` gets debt `weight`, changed or not, and cleanup_plane() then selects all of them.
