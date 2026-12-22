@@ -21,6 +21,7 @@ void ink_periph_examples_deep_sleep(uint64_t wake_pin_mask) {
      * must be an RTC GPIO. */
     for (int pin = 0; pin < GPIO_NUM_MAX; pin++) {
         if (wake_pin_mask & (1ULL << pin)) {
+            rtc_gpio_init(pin); /* first: it turns on the RTC IO clock that the pull settings need */
             rtc_gpio_pulldown_dis(pin);
             rtc_gpio_pullup_en(pin);
         }

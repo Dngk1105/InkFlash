@@ -11,7 +11,7 @@ Máy dùng deep sleep để dòng ngủ thấp. Deep sleep trên ESP32-S3 làm m
 
 | Trạng thái | Sang trạng thái | Khi |
 |---|---|---|
-| Deep sleep | Boot | Bấm nút wake |
+| Deep sleep | Boot | Một nguồn wake kích: nút wake hoặc VBUS (bảng ở mục "Đi ngủ") |
 | Boot | Restore | Boot xong |
 | Restore | Active | Đọc xong snapshot |
 | Active | Save | Hết giờ chờ, giữ `HOLD_AB_LONG`, hoặc chọn Ngủ trong Home |
@@ -58,8 +58,8 @@ Một frame K1 đầy đủ vượt dung lượng RTC slow memory (8 KB). Vì v�
 vào RTC slot của mình (chi tiết trường và giới hạn hiện hành xem trong `ink_system_sleep.cpp`).
 
 Wake xong, `system` vẽ lại background frame bằng chính hàm vẽ đã dùng trước khi ngủ từ metadata đọc trong RTC slot.
-Cùng firmware, cùng hàm, cùng metadata thì ra cùng pixel. `system` đưa frame này cho `display` qua trường `background`
-của `ink_display_start()`.
+Cùng firmware, cùng hàm, cùng metadata thì ra cùng pixel. `system` đưa callback `draw_background` cho
+`ink_display_start()`; `display` gọi nó để vẽ thẳng vào frame sẽ thành shown frame.
 
 ### Đi ngủ
 
@@ -73,19 +73,32 @@ của `ink_display_start()`.
    lại cả hai vùng ảnh. Dòng màn khi ngủ giảm từ 25 µA (sleep giữ RAM) còn 1 µA (deep sleep), theo
    `docs/hardware/parts/weact-epaper-3.7/electrical.md`.
 5. Chờ report `POWER_OFF` của display tới main queue.
-6. Chờ thả hết nút wake (tránh mức thấp kích wake lại ngay), rồi vào deep sleep với chân wake do board cấu hình (xem
-   `docs/hardware/boards/`).
+6. Chờ thả hết nút wake (tránh mức thấp kích wake lại ngay), tối đa `RELEASE_TIMEOUT_MS` (`ink_platform.c`). Có giới hạn
+   vì nút kẹt (chập, bị đè trong túi) không được giữ máy thức tới cạn pin.
+7. Vào deep sleep với chân wake do board cấu hình (xem `docs/hardware/boards/`).
 
 Nguồn wake của chip:
 
 | Nguồn | Chân | Mức kích |
 |---|---|---|
-| ext1 | Nút wake, nối GND | Một chân bất kỳ xuống thấp |
+| ext1 | Nút wake, nối GND | Theo bảng nút kẹt bên dưới |
 | ext0 | Chân dò VBUS, nếu board có | Ngược mức lúc đi ngủ: đang rút USB thì kích mức cao, đang cắm thì kích mức thấp |
 
-ext1 chỉ có một mức chung cho mọi chân, nên VBUS (mức cao khi cắm) không gộp với nút. ext0 kích theo mức, không theo
-cạnh: kích mức cao trong lúc USB đang cắm thì chip thức ngay. Vì vậy cắm USB đánh thức máy, rút USB cũng đánh thức một
-lần để lần cắm sau được kích lại.
+ext1 kích theo mức và chỉ có một mức chung cho mọi chân, nên một nút kẹt ở mức thấp quyết định cách cấu hình cả nhóm:
+
+| Nút wake khi hết thời gian chờ | Chân vào ext1 | Mức kích |
+|---|---|---|
+| Đã thả hết | Mọi nút wake | Một chân bất kỳ xuống thấp |
+| Có nút kẹt, còn nút đã thả | Chỉ nút đã thả; nút kẹt tắt pull-up để không tốn dòng qua chỗ chập | Một chân bất kỳ xuống thấp |
+| Mọi nút đều kẹt | Mọi nút wake | Một chân bất kỳ lên cao: thả nút thì máy thức |
+
+Board chỉ có một nút wake mà nút đó kẹt thì rơi vào dòng cuối; bỏ nút đó khỏi ext1 thì chỉ còn nút RESET mở được máy.
+Wake do thả nút vẫn là deep sleep wake: máy về đúng màn cũ, không có gesture nào, hết giờ chờ thì ngủ lại. Vì vậy deep
+sleep wake không có nghĩa là người dùng vừa bấm nút.
+
+VBUS (mức cao khi cắm) không gộp với nút, cũng vì ext1 chỉ có một mức. ext0 kích theo mức, không theo cạnh: kích mức cao
+trong lúc USB đang cắm thì chip thức ngay. Vì vậy cắm USB đánh thức máy, rút USB cũng đánh thức một lần để lần cắm sau
+được kích lại.
 
 Không lấy được frame để vẽ background frame thì `system` xoá RTC slot của mình rồi ngủ luôn; lần wake sau là cold boot.
 

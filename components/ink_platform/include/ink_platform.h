@@ -88,8 +88,11 @@ uint32_t ink_platform_crc32(const uint8_t *data, size_t length);
 bool ink_platform_woke_from_deep_sleep(void);
 
 /**
- * @brief Wait until every pin of `wake_pin_mask` is released (high), then enter deep sleep; any of them pulled low
- *        wakes the chip (ext1). `vbus_pin` wakes it when it changes level (ext0). Does not return.
+ * @brief Wait a bounded time for the wake buttons to be released (high), then enter deep sleep. Does not return.
+ *
+ * Wake sources: a released button pulled low (ext1); if every button is stuck low, any of them released (ext1), so
+ * a deep sleep wake does not imply a press; `vbus_pin` changing level (ext0). A button stuck while another one is
+ * released does not wake the chip.
  * @par Called from
  * Main task (stack in internal RAM), after display reported power off.
  * @param wake_pin_mask Bit n = GPIOn; every pin must be an RTC GPIO, buttons wired to GND.

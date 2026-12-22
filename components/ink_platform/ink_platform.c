@@ -88,35 +88,73 @@ bool ink_platform_woke_from_deep_sleep(void) {
     return esp_reset_reason() == ESP_RST_DEEPSLEEP;
 }
 
-/* true while any pin of the mask reads low (a button to GND still pressed). */
-static bool any_pin_low(uint64_t pin_mask) {
+/* REVIEW(platform): 5 s picked by hand; a hold kept longer on every wake button wakes the machine again at release. */
+#define RELEASE_TIMEOUT_MS 5000
+#define RELEASE_POLL_MS    20
+
+/* Pins of the mask that read low (a button to GND still pressed). */
+static uint64_t pins_low(uint64_t pin_mask) {
+    uint64_t low_mask = 0;
     for (int pin = 0; pin < GPIO_NUM_MAX; pin++) {
-        if ((pin_mask & (1ULL << pin)) && gpio_get_level(pin) == 0) { return true; }
+        if ((pin_mask & (1ULL << pin)) && gpio_get_level(pin) == 0) { low_mask |= 1ULL << pin; }
     }
-    return false;
+    return low_mask;
+}
+
+/* HOLD_AB_LONG fires before the buttons are released, so wait for that. The wait is bounded: a stuck button (shorted,
+ * jammed in a bag) must not keep the machine awake until the battery is empty. Returns the pins still low. */
+static uint64_t wait_for_release(uint64_t pin_mask) {
+    const uint32_t start_ms = ink_platform_now_ms();
+    uint64_t       low_mask = pins_low(pin_mask);
+    if (low_mask != 0) { ESP_LOGI(TAG, "deep sleep: waiting for the wake buttons to be released"); }
+    while (low_mask != 0 && ink_platform_now_ms() - start_ms < RELEASE_TIMEOUT_MS) {
+        vTaskDelay(pdMS_TO_TICKS(RELEASE_POLL_MS));
+        low_mask = pins_low(pin_mask);
+    }
+    return low_mask;
+}
+
+/* ext1 is level triggered with one level for all its pins (no per-pin mode on ESP32-S3), so a stuck pin armed on
+ * ANY_LOW wakes the chip at once. Arm the released buttons on ANY_LOW; with none released, arm all on ANY_HIGH so that
+ * letting go wakes the machine. An armed button that changes between the check and sleep entry is at its wake level when
+ * the chip sleeps, so it wakes at once.
+ * TODO(platform): test a stuck button on BB0 (ANY_HIGH) and BB1 (one stuck, both stuck); measure the sleep current. */
+static void arm_wake_buttons(uint64_t pin_mask, uint64_t stuck_mask) {
+    const uint64_t                     released_mask = pin_mask & ~stuck_mask;
+    const uint64_t                     armed_mask    = released_mask != 0 ? released_mask : pin_mask;
+    const esp_sleep_ext1_wakeup_mode_t level         = released_mask != 0 ? ESP_EXT1_WAKEUP_ANY_LOW : ESP_EXT1_WAKEUP_ANY_HIGH;
+    /* unsigned long: RTC GPIOs are GPIO0-21 */
+    if (stuck_mask != 0) { ESP_LOGW(TAG, "wake buttons stuck low: pin mask 0x%lx", (unsigned long)stuck_mask); }
+    for (int pin = 0; pin < GPIO_NUM_MAX; pin++) {
+        if (!(pin_mask & (1ULL << pin))) { continue; }
+        rtc_gpio_init(pin); /* first: it turns on the RTC IO clock that the pull settings need */
+        rtc_gpio_pulldown_dis(pin);
+        if (armed_mask & (1ULL << pin)) {
+            rtc_gpio_pullup_en(pin); /* button to GND: holds the pin high during sleep once released */
+        } else {
+            /* A pull-up into a shorted pin draws about 73 uA (3.3 V / 45 kOhm typ), against 8 uA for the sleeping chip
+             * (docs/hardware/parts/esp32-s3-wroom-1/). */
+            /* WARN: not rtc_gpio_isolate(): boot releases the hold of ext1 pins only, so this button would stay dead
+             * after wake. */
+            rtc_gpio_pullup_dis(pin);
+        }
+    }
+    ESP_ERROR_CHECK_WITHOUT_ABORT(esp_sleep_enable_ext1_wakeup_io(armed_mask, level));
+}
+
+/* VBUS is active high and ext1 is taken by the buttons, so it uses ext0. ext0 is level triggered: arm the level opposite
+ * to now, or sleeping with USB plugged wakes the chip at once. Plug in wakes, and unplug wakes once so the next plug in
+ * is armed again. */
+static void arm_wake_vbus(int vbus_pin) {
+    const int wake_level = gpio_get_level(vbus_pin) != 0 ? 0 : 1;
+    rtc_gpio_pullup_dis(vbus_pin);
+    rtc_gpio_pulldown_dis(vbus_pin);
+    ESP_ERROR_CHECK_WITHOUT_ABORT(esp_sleep_enable_ext0_wakeup(vbus_pin, wake_level));
 }
 
 void ink_platform_deep_sleep(uint64_t wake_pin_mask, int vbus_pin) {
-    /* ext1 wakes on ANY_LOW: sleeping while a button is still held (HOLD_AB_LONG fires before release) wakes at once.
-     * WARN: a stuck button keeps the machine awake here. */
-    if (any_pin_low(wake_pin_mask)) { ESP_LOGI(TAG, "deep sleep: waiting for the wake buttons to be released"); }
-    while (any_pin_low(wake_pin_mask)) { vTaskDelay(pdMS_TO_TICKS(20)); }
-    /* Button to GND: the RTC pull-up holds the pin high during sleep. */
-    for (int pin = 0; pin < GPIO_NUM_MAX; pin++) {
-        if (wake_pin_mask & (1ULL << pin)) {
-            rtc_gpio_pulldown_dis(pin);
-            rtc_gpio_pullup_en(pin);
-        }
-    }
-    ESP_ERROR_CHECK_WITHOUT_ABORT(esp_sleep_enable_ext1_wakeup_io(wake_pin_mask, ESP_EXT1_WAKEUP_ANY_LOW));
-    /* ext1 has one level for all its pins (no per-pin mode on ESP32-S3), so active-high VBUS uses ext0. ext0 is level
-     * triggered: arm the level opposite to now, or sleeping with USB plugged wakes the chip at once. Plug in wakes,
-     * and unplug wakes once so the next plug in is armed again. */
-    if (vbus_pin >= 0) {
-        const int wake_level = gpio_get_level(vbus_pin) != 0 ? 0 : 1;
-        rtc_gpio_pullup_dis(vbus_pin);
-        rtc_gpio_pulldown_dis(vbus_pin);
-        ESP_ERROR_CHECK_WITHOUT_ABORT(esp_sleep_enable_ext0_wakeup(vbus_pin, wake_level));
-    }
+    const uint64_t stuck_mask = wait_for_release(wake_pin_mask);
+    arm_wake_buttons(wake_pin_mask, stuck_mask);
+    if (vbus_pin >= 0) { arm_wake_vbus(vbus_pin); }
     esp_deep_sleep_start();
 }

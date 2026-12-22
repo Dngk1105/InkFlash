@@ -14,7 +14,6 @@
 
 #include <atomic>
 #include <cstdint>
-#include <cstdlib>
 #include <span>
 #include <type_traits>
 
@@ -113,6 +112,13 @@ void post_idle(void *user_data) {
 constexpr uint32_t    kTaskStackBytes = 8192;
 constexpr UBaseType_t kTaskPriority   = 5;
 
+/* Core of the main task; system passes it to display, so the display task is on the same core.
+ * NOTE: FreeRTOS pins a task to its current core at its first FPU instruction, and the main task uses float (ink_fsrs):
+ * tskNO_AFFINITY only makes the core depend on timing. app_main, the esp_timer task and the GPIO and SPI ISRs are on core 0.
+ * REVIEW(system): both tasks have priority 5, so they share core 1 in 1 ms time slices while both have work; the delay
+ * from submit to take and the length of decide are not measured on a board. */
+constexpr BaseType_t kTaskCore = 1;
+
 void task_main(void *user_data) {
     (void)user_data;
     s_system.run();
@@ -123,12 +129,34 @@ void task_main(void *user_data) {
 esp_err_t create_queue_task() {
     s_queue = xQueueCreate(kQueueLength, sizeof(Message));
     if (s_queue == nullptr) { return ESP_ERR_NO_MEM; }
-    if (xTaskCreatePinnedToCore(task_main, "ink_main", kTaskStackBytes, nullptr, kTaskPriority, nullptr, tskNO_AFFINITY) != pdPASS) {
+    if (xTaskCreatePinnedToCore(task_main, "ink_main", kTaskStackBytes, nullptr, kTaskPriority, nullptr, kTaskCore) != pdPASS) {
         vQueueDelete(s_queue);
         s_queue = nullptr;
         return ESP_ERR_NO_MEM;
     }
     return ESP_OK;
+}
+
+/* Runs inside ink_display_start(), on the app_main stack.
+ * REVIEW(system): static frames from main_task to the deepest glyph call add up to 2096 B of the 6144 B (BB0 build, objdump);
+ * the high-water mark is not measured on a board. */
+void draw_background(uint8_t *frame, void *user_data) {
+    static_cast<SleepControl *>(user_data)->draw_restored_background(frame);
+}
+
+/* After a deep sleep wake the panel still shows the background frame; on cold boot its image is unknown. */
+esp_err_t start_display(const Config &config, SleepControl &sleep) {
+    const bool restoring = sleep.restoring();
+    ESP_LOGI(TAG, "boot: %s", restoring ? "deep sleep wake" : "cold boot");
+    const ink_display_config_t display_config = {
+        .device          = config.display,
+        .draw_background = restoring ? draw_background : nullptr,
+        .options         = config.display_options,
+        .on_report       = post_display_report,
+        .user_data       = &sleep,
+        .task_core       = kTaskCore,
+    };
+    return ink_display_start(&display_config);
 }
 
 } // namespace
@@ -168,26 +196,7 @@ esp_err_t System::start(const Config &config) noexcept {
     error = ink_input_start(config.buttons.data(), config.buttons.size(), post_input, post_input_from_isr);
     if (error != ESP_OK) { return error; }
 
-    uint8_t *background = nullptr; /* rebuilt background frame; display copies it at start */
-    if (sleep_.restoring()) {
-        /* REVIEW(system): text layout runs on the app_main stack here (6144 B); not measured. */
-        background = static_cast<uint8_t *>(malloc((static_cast<size_t>(frame_info.width) + 7) / 8 * frame_info.height));
-        if (background != nullptr) {
-            sleep_.draw_restored_background(background);
-        } else {
-            ESP_LOGE(TAG, "no memory for the background frame: first draw is cleanup strong");
-        }
-    }
-    ESP_LOGI(TAG, "boot: %s", sleep_.restoring() ? "deep sleep wake" : "cold boot");
-    const ink_display_config_t display_config = {
-        .device     = config.display,
-        .background = background,
-        .options    = config.display_options,
-        .on_report  = post_display_report,
-        .user_data  = nullptr,
-    };
-    error = ink_display_start(&display_config);
-    free(background);
+    error = start_display(config, sleep_);
     if (error != ESP_OK) { return error; }
 
     post_message_without_payload(MessageSource::Boot);

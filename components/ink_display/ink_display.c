@@ -241,9 +241,9 @@ static esp_err_t allocate_buffers(size_t pixel_count) {
     return ESP_OK;
 }
 
-/* The background frame drawn before sleep becomes frame 0, the shown frame. */
-static void restore_background(const uint8_t *background) {
-    memcpy(s_frames[0].buffer, background, s_setup.frame_bytes);
+/* The caller draws the background frame straight into frame 0, which becomes the shown frame. */
+static void restore_background(ink_display_background_callback_t draw_background, void *user_data) {
+    draw_background(s_frames[0].buffer, user_data);
     if (ink_frame_slots_assume_shown(&s_shared.slots, 0) != INK_FRAME_SLOTS_OK) { ESP_LOGE(TAG, "frame_slots assume_shown"); }
     display_task_assume_shown();
 }
@@ -264,10 +264,10 @@ esp_err_t ink_display_start(const ink_display_config_t *config) {
         free_buffers();
         return ESP_ERR_INVALID_ARG;
     }
-    if (config->background != nullptr) { restore_background(config->background); }
+    if (config->draw_background != nullptr) { restore_background(config->draw_background, config->user_data); }
 
-    const BaseType_t created =
-        xTaskCreatePinnedToCore(display_task_main, "ink_display", TASK_STACK_BYTES, nullptr, TASK_PRIORITY, &s_setup.task, tskNO_AFFINITY);
+    const BaseType_t created = xTaskCreatePinnedToCore(display_task_main, "ink_display", TASK_STACK_BYTES, nullptr, TASK_PRIORITY,
+                                                       &s_setup.task, config->task_core);
     if (created != pdPASS) {
         s_setup.task = nullptr;
         free_buffers();

@@ -81,12 +81,17 @@ typedef struct {
 /** Runs on the display task right after each piece of work; must not block. */
 typedef void (*ink_display_report_callback_t)(const ink_display_report_t *report, void *user_data);
 
+/** Draws the image the panel already shows into `buffer`, one frame. `buffer` is uninitialized: write every pixel.
+ * Runs inside ink_display_start() on the stack of its caller; the display is not started yet, so call no ink_display_*. */
+typedef void (*ink_display_background_callback_t)(uint8_t *buffer, void *user_data);
+
 typedef struct {
-    const ink_hal_display_device_t *device;     /**< copied */
-    const uint8_t                  *background; /**< background frame drawn before deep sleep; NULL on cold boot */
-    const ink_display_options_t    *options;    /**< nullptr = ink_display_default_options() */
-    ink_display_report_callback_t   on_report;  /**< may be NULL */
-    void                           *user_data;
+    const ink_hal_display_device_t   *device;          /**< copied */
+    ink_display_background_callback_t draw_background; /**< draws the background frame of the last sleep; NULL = panel image unknown */
+    const ink_display_options_t      *options;         /**< nullptr = ink_display_default_options() */
+    ink_display_report_callback_t     on_report;       /**< may be NULL */
+    void                             *user_data;       /**< passed to both callbacks */
+    int                               task_core;       /**< core the display task is pinned to */
 } ink_display_config_t;
 
 /* ---- API ---- */
@@ -101,8 +106,8 @@ typedef struct {
 ink_display_options_t ink_display_default_options(const ink_hal_display_capabilities_t *capabilities);
 
 /**
- * @brief Allocate frames in internal RAM and pixel_state in PSRAM, create the display task. The background frame
- *        (if any) becomes the shown frame.
+ * @brief Allocate frames in internal RAM and pixel_state in PSRAM, create the display task. The frame drawn by
+ *        draw_background (if set) becomes the shown frame.
  * @par Called from
  * Main task, once at boot.
  * @retval ESP_ERR_INVALID_STATE already started.

@@ -22,7 +22,6 @@
     "components/core/ink_ui/ink_ui_text.cpp:break_lines readability-function-cognitive-complexity": 48,
     "components/core/ink_ui/ink_ui_text.cpp:break_lines readability-function-size": 82,
     "components/ink_storage/ink_storage.cpp bugprone-misplaced-widening-cast": 1,
-    "components/ink_system/ink_system.cpp:start readability-function-cognitive-complexity": 17,
     "components/ink_system/ink_system_apps.cpp bugprone-too-small-loop-variable": 1,
     "components/ink_system/ink_system_bar.cpp:build_content readability-function-cognitive-complexity": 16,
     "components/ink_system/ink_system_bar.cpp:draw_content readability-function-cognitive-complexity": 30,

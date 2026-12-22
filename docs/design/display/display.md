@@ -172,7 +172,9 @@ thì pixel đen → đen không được kéo, để lại chữ sáng trong ô 
 mọi pixel trong changed window giữ cả hai màn sạch; draw preset `PAGE` chỉ còn dùng cho lần vẽ đầu sau wake.
 
 Sau wake, display coi background frame là shown frame (panel e-ink giữ hình khi mất nguồn) và dùng nó làm old plane để
-lần vẽ đầu không chớp.
+lần vẽ đầu không chớp. Lúc khởi động, `system` đưa callback `draw_background`; display gọi nó một lần để vẽ thẳng vào
+frame sẽ thành shown frame, trước khi tạo display task, nên không cần thêm bộ nhớ cho một frame tạm. Không có callback thì
+display coi như chưa biết panel đang hiện gì.
 
 ### `pixel_state`, debt và edge flag
 

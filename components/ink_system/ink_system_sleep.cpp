@@ -181,7 +181,8 @@ bool SleepControl::session_active() const noexcept {
 }
 
 /* Draw the background content into an already-bound canvas.
- * TODO(system): temporary screen drawn with ui; replace with the Figma view. */
+ * TODO(system): temporary screen drawn with ui; replace with the Figma view. The new one must name every wake button: on
+ * BB1 a button stuck at sleep entry does not wake the machine, so a text that names only A can be wrong there. */
 void SleepControl::draw_background_bound(const SleepMetadata &metadata) noexcept {
     ink::Canvas         canvas{background_canvas_};
     const ink_ui_rect_t bounds = canvas.bounds();
