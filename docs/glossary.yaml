@@ -504,3 +504,18 @@ terms:
     meaning: 'tạo ảo giác mức xám trên panel 1 bit bằng pattern chấm 4 × 4 theo độ sáng.'
     avoid: [phối màu]
     symbols: []
+  - id: glyph
+    term: glyph
+    meaning: 'hình 5 × 5 ô biểu diễn một gesture: hai nút là cặp ngoặc, mỗi mốc giữ thêm một chấm. Nói về font thì glyph là hình của một ký tự.'
+    avoid: [hình gesture, ký hiệu gesture]
+    symbols: []
+  - id: hint
+    term: hint
+    meaning: 'glyph kèm chữ, app đặt trong nội dung hoặc ở phần trái của bar để gợi ý thao tác.'
+    avoid: [gợi ý thao tác]
+    symbols: []
+  - id: home_slot
+    term: home slot
+    meaning: 'ô cỡ cố định trên Home cho app đang chọn tự vẽ nội dung; dọc 240 × 223 px, ngang 192 × 240 px.'
+    avoid: [ô Home, ô nội dung app]
+    symbols: []

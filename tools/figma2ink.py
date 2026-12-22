@@ -38,6 +38,18 @@ FONTS = {
     "tiny5_8": ("ink_ui_font_tiny5_8", 14),
     "tiny5_16": ("ink_ui_font_tiny5_16", 28),
     "tiny5_24": ("ink_ui_font_tiny5_24", 42),
+    # TODO: sans_* and serif_* are not in the firmware build yet; add the .c files to ink_ui before a view uses them.
+    "sans_12": ("ink_ui_font_sans_12", 20),
+    "sans_14": ("ink_ui_font_sans_14", 22),
+    "sans_14_bold": ("ink_ui_font_sans_14_bold", 23),
+    "sans_16": ("ink_ui_font_sans_16", 27),
+    "sans_16_bold": ("ink_ui_font_sans_16_bold", 26),
+    "sans_20": ("ink_ui_font_sans_20", 33),
+    "sans_20_bold": ("ink_ui_font_sans_20_bold", 32),
+    "serif_16": ("ink_ui_font_serif_16", 23),
+    "serif_28": ("ink_ui_font_serif_28", 41),
+    "serif_36": ("ink_ui_font_serif_36", 51),
+    "serif_72": ("ink_ui_font_serif_72", 52),
 }
 # Figma font family and size → text style name, for a text detached from its style (Figma detaches the style when a
 # property such as line height is changed on the layer). Families and sizes as in docs/design/figma-setup.md.
@@ -47,6 +59,17 @@ FONT_FACES = {
     ("Tiny5 Ink", 16): "tiny5_8",
     ("Tiny5 Ink", 32): "tiny5_16",
     ("Tiny5 Ink", 48): "tiny5_24",
+    ("Ink Sans 12", 16): "sans_12",
+    ("Ink Sans 14", 16): "sans_14",
+    ("Ink Sans 14 Bold", 16): "sans_14_bold",
+    ("Ink Sans 16", 16): "sans_16",
+    ("Ink Sans 16 Bold", 16): "sans_16_bold",
+    ("Ink Sans 20", 16): "sans_20",
+    ("Ink Sans 20 Bold", 16): "sans_20_bold",
+    ("Ink Serif 16", 16): "serif_16",
+    ("Ink Serif 28", 16): "serif_28",
+    ("Ink Serif 36", 16): "serif_36",
+    ("Ink Serif 72", 16): "serif_72",
 }
 ALIGN_H = {"LEFT": "INK_UI_ALIGN_START", "CENTER": "INK_UI_ALIGN_CENTER", "RIGHT": "INK_UI_ALIGN_END"}
 ALIGN_AXIS = {"MIN": "INK_UI_ALIGN_START", "CENTER": "INK_UI_ALIGN_CENTER", "MAX": "INK_UI_ALIGN_END"}
