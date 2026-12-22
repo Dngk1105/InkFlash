@@ -77,8 +77,13 @@ Nguồn: `C:\esp\v6.1\esp-idf\docs\en\api-reference\system\system_time.rst`.
 
 ### Khi nào một lần chấm là chắc chắn
 
-Ghi xuống flash ngay sau mỗi lần chấm, không gom trong RAM. Ghi sau khi đã submit frame cho display task, vì lúc ghi flash
-mọi task chạy code từ flash phải chờ (vài ms; lúc xoá khối 4 KB khoảng 30–50 ms).
+Ghi xuống flash ngay sau mỗi lần chấm, không gom trong RAM. Thứ tự: ghi flash, sửa RAM, rồi mới submit frame của thẻ sau.
+
+- **Vì sao ghi trước:** ghi lỗi thì máy dừng ở thẻ hiện tại và báo lỗi, người dùng chấm lại được. Nếu đổi thẻ trước, người
+  dùng tưởng lần chấm đã lưu trong khi log không có.
+- **Cái giá:** thẻ sau hiện trễ thêm thời gian ghi, vì lúc ghi flash mọi task chạy code từ flash phải chờ. Lần ghi nào phải
+  xoá sector 4 KB thì chờ lâu nhất: 70 ms điển hình, tối đa 500 ms theo datasheet
+  (`docs/hardware/parts/esp32-s3-wroom-1/overview.md`), chưa đo trên board.
 
 Định dạng bản ghi chính xác do bộ test vector quyết định. Mọi bản code đọc ghi log (máy, điện thoại, Kindle) phải
 chạy qua cùng bộ test vector.
