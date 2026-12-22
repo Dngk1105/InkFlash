@@ -164,10 +164,11 @@ esp_err_t start_display(const Config &config, SleepControl &sleep) {
 constinit System s_system;
 
 esp_err_t System::start(const Config &config) noexcept {
-    if (config.display == nullptr || !AppHost::list_is_valid(config.apps)) { return ESP_ERR_INVALID_ARG; }
+    if (config.display == nullptr || config.services == nullptr || !AppHost::list_is_valid(config.apps)) { return ESP_ERR_INVALID_ARG; }
     if (config.idle_ms == 0 || config.wake_pin_mask == 0) { return ESP_ERR_INVALID_ARG; }
     if (s_queue != nullptr) { return ESP_ERR_INVALID_STATE; }
 
+    services_ = config.services;
     apps_.init(config.apps);
     if (sleep_.init(config.idle_ms, config.wake_pin_mask, config.vbus_wake_pin) != ESP_OK) { return ESP_ERR_INVALID_ARG; }
     bar_.set_power(config.power);

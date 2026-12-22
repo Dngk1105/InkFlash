@@ -467,6 +467,11 @@ terms:
     term: part
     meaning: 'frame con cấp một của màn Figma tên part:<tên>; sinh thêm hàm vẽ riêng để scene vẽ hai nhịp.'
     avoid: []
+  - id: service
+    term: service
+    meaning: 'dữ liệu nhiều app dùng chung, sống suốt từ boot tới lúc ngủ; main.cpp dựng, app lấy qua ink::system::services().'
+    avoid: [dịch vụ dùng chung]
+    symbols: [Services]
   - id: home_app
     term: Home
     meaning: 'app máy boot vào: liệt kê app và mục Ngủ; HOLD_AB_SHORT và BACK ở scene gốc của app khác đều về Home.'

@@ -67,7 +67,7 @@ Component dài tách file theo nơi code chạy, không theo kích thước (ví
 |---|---|
 | `core/` không dùng ESP-IDF | Host test biên dịch bằng `gcc` (C23) và `g++` (C++23) trên PC; include IDF là lỗi build |
 | Mã nguồn ngoài chỉ đi qua component bọc | Component bọc gọi `ink_third_party_component(...)`, khối khác chỉ include header `ink_<tên>.h` |
-| App không gọi `storage` hay `hal` | CMake của app không khai báo hai khối này |
+| App không gọi app khác, `storage` hay `hal` | `tools/check.py` báo lỗi khi CMake của app khai báo các khối này |
 | Chỉ `bsp` biết chân GPIO | Pin map nằm trong `ink_bsp`, không công khai |
 | Caller giữ struct state nhưng không chạm field nội bộ | C23 gom field vào struct `priv` (`tools/check.py` chặn `.priv`/`->priv` ngoài owner); C++23 dùng `private` |
 | Cấm cấp phát heap sau boot trong `core/` và `apps/` | Cấm `malloc`/`free`/`new`/`delete` và STL cấp phát heap; dùng RAII, static pool, `std::expected`, `std::array`/`std::span`/`std::optional`/`std::string_view` |

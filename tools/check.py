@@ -195,6 +195,11 @@ def check_component(comp):
     if is_core and not (os.path.isdir(test_dir) and any(f.endswith((".c", ".cpp")) for f in os.listdir(test_dir))):
         err(comp, 0, f"khối core phải có host test trong test/*.c hoặc test/*.cpp (mẫu: {TEMPLATE_HINT['core']}/test)")
 
+    if kind == "app":
+        for other in sorted(set(re.findall(r"\b(?:ink_app_\w+|ink_storage|ink_hal)\b", cmake)) - {name}):
+            err(os.path.join(comp, "CMakeLists.txt"), 0, f"app không được phụ thuộc {other}: dữ liệu dùng chung lấy qua "
+                "ink::system::services() (docs/design/app-framework.md)")
+
     inc_dir = os.path.join(comp, "include")
     if os.path.isdir(inc_dir):
         for fname in os.listdir(inc_dir):

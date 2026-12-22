@@ -315,6 +315,10 @@ void reset_scenes() noexcept {
     s_system.apps().reset_scenes();
 }
 
+const Services &services() noexcept {
+    return s_system.services();
+}
+
 uint8_t app_count() noexcept {
     return s_system.apps().count();
 }

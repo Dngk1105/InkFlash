@@ -26,7 +26,8 @@ queue, driver là shell module mỏng bọc bên ngoài.
 
 ## 3. App chỉ gọi đúng thứ nó cần
 
-App được gọi `system`, `study`, `display`, `ui`. App không gọi thẳng `storage` hay `hal`; dữ liệu học đi qua `study`.
+App được gọi `system`, `display`, `ui` và service dùng chung (`ink::Services`). App không gọi app khác, không gọi thẳng
+`storage` hay `hal`; dữ liệu học đi qua service `study`.
 
 ## 4. Một nguồn sự thật cho mỗi thông tin
 
@@ -64,6 +65,7 @@ host, hoặc nhiều app). Chỉ có một class thì gọi thẳng class đó, 
 |---|---|---|
 | `core/`, `ink_system/`, `apps/` (C++23), khi có từ hai class thật | C++23 interface + constructor injection | Đổi port khi test trên PC (như `study` nhận port giả) |
 | Dịch vụ một thực thể (`storage`, đồng hồ) | Link-time DI | Chỉ có một bản thật trên mạch, một bản giả trên host |
+| Service nhiều app dùng chung (`ink::Services`) | `main.cpp` dựng, `system` giữ, app lấy qua `ink::system::services()` | App không phụ thuộc app khác, `system` không phụ thuộc module của service |
 | HAL đa thực thể (`ink_hal_button`) | Giữ C23 `operations` + `device` | Driver phần cứng viết bằng C23, tạo nhiều thực thể theo board |
 
 ## 8. Nhìn chữ ký hàm biết vai trò của object (C++23)

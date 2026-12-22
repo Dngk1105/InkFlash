@@ -1,10 +1,10 @@
 /* Design: docs/design/app-framework.md */
 #include "ink_app_home.hpp"
-#include "ink_app_flashcard.hpp"
 
 #include "esp_log.h"
 #include "ink_display_frame.h"
 #include "ink_gesture_types.h"
+#include "ink_study.hpp"
 #include "ink_system_app.hpp"
 #include "ink_system_frame.hpp"
 #include "ink_ui.h"
@@ -117,7 +117,7 @@ const char *item_name(uint8_t item) {
 const char *item_status(uint8_t item) {
     if (item == MASCOT_SLEEP) { return "Tắt màn, giữ chỗ đang xem"; }
     if (item == MASCOT_FLASHCARD) {
-        const uint16_t due = app_flashcard_due_count();
+        const uint16_t due = system::services().study.total_due_count();
         if (due == 0) { return "Đã ôn hết thẻ"; }
         static char s_due_text[40];
         std::snprintf(s_due_text, sizeof(s_due_text), "Còn %u thẻ cần ôn", static_cast<unsigned>(due));

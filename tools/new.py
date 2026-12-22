@@ -85,7 +85,7 @@ def main():
     print(f"Đã tạo {os.path.relpath(dest, ROOT)} từ template {args.kind}.")
     print("Việc tiếp theo:")
     print("  1. Thay code mẫu bằng code thật, giữ nguyên khung (tên, file, dòng Design:), comment tiếng Anh theo docs/writing-comments.md.")
-    print("  2. Khai báo REQUIRES trong CMakeLists.txt theo bảng 'Được gọi' trong docs/architecture.md.")
+    print("  2. Khai báo REQUIRES trong CMakeLists.txt theo docs/design/principles.md mục 1 và 3.")
     if args.kind == "driver":
         print("  3. Đổi ink_hal_example (interface mẫu) thành interface HAL thật mà driver làm theo.")
     if args.kind == "app":

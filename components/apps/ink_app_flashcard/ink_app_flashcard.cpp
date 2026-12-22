@@ -1,16 +1,15 @@
 /* Design: docs/design/app-framework.md */
 #include "ink_app_flashcard.hpp"
 
-#include "esp_attr.h"
 #include "esp_log.h"
 #include "ink_display_frame.h"
 #include "ink_fsrs.hpp"
 #include "ink_record.hpp"
+#include "ink_study.hpp"
 #include "ink_system_app.hpp"
 #include "ink_system_frame.hpp"
 #include "ink_ui.h"
 #include "ink_ui.hpp"
-#include "sdkconfig.h"
 
 #include <algorithm>
 #include <array>
@@ -18,7 +17,6 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
-#include <optional>
 #include <span>
 
 namespace ink {
@@ -97,14 +95,9 @@ constexpr ink_keymap_table_t s_card_front_table = {
                   },
 };
 
-/* ---- Study session ---- */
-
-#if !CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY
-#error "EXT_RAM_BSS_ATTR is empty without CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY: delete sdkconfig to load sdkconfig.defaults"
-#endif
-
-/* WARN: in PSRAM: only the CPU may use it, never DMA or an ISR. */
-EXT_RAM_BSS_ATTR constinit std::optional<StudySession> s_session;
+StudySession &study() noexcept {
+    return system::services().study;
+}
 
 /* ---- Text helpers ---- */
 
@@ -167,13 +160,10 @@ void draw_header(Canvas &canvas, ink_ui_rect_t bounds, const char *title, uint16
 }
 
 const char *deck_title_at(uint8_t deck_index, std::array<char, kDeckNameMaxBytes + 1> &buf) noexcept {
-    if (s_session.has_value()) {
-        if (const DeckRecord *deck = s_session->deck_at(deck_index); deck != nullptr) {
-            copy_bounded(deck->name, deck->name_len, buf);
-            return buf.data();
-        }
-    }
-    return "Flashcard";
+    const DeckRecord *deck = study().deck_at(deck_index);
+    if (deck == nullptr) { return "Flashcard"; }
+    copy_bounded(deck->name, deck->name_len, buf);
+    return buf.data();
 }
 
 /* ---- App and scenes ---- */
@@ -255,24 +245,20 @@ esp_err_t FlashcardApp::start(std::span<const uint8_t> snapshot) noexcept {
     if (error != ESP_OK) { return error; }
     if (Canvas(canvas_).init(info, INK_UI_ROTATION_0) != INK_UI_OK) { return ESP_ERR_NOT_SUPPORTED; }
 
-    if (s_session.has_value()) {
-        s_session->reload();
-        if (snapshot.size() >= sizeof(StudySnapshot)) {
-            StudySnapshot snap{};
-            std::memcpy(&snap, snapshot.data(), sizeof(snap));
-            if (snap.deck_id != 0) {
-                if (!s_session->restore_snapshot(snap)) {
-                    ESP_LOGW(TAG, "restore deck %lu failed", static_cast<unsigned long>(snap.deck_id));
-                }
-            }
+    study().reload();
+    if (snapshot.size() >= sizeof(StudySnapshot)) {
+        StudySnapshot snap{};
+        std::memcpy(&snap, snapshot.data(), sizeof(snap));
+        if (snap.deck_id != 0 && !study().restore_snapshot(snap)) {
+            ESP_LOGW(TAG, "restore deck %lu failed", static_cast<unsigned long>(snap.deck_id));
         }
     }
     return ESP_OK;
 }
 
 void FlashcardApp::save(std::span<uint8_t> snapshot) const noexcept {
-    if (!s_session.has_value() || snapshot.size() < sizeof(StudySnapshot)) { return; }
-    const StudySnapshot snap = s_session->export_snapshot();
+    if (snapshot.size() < sizeof(StudySnapshot)) { return; }
+    const StudySnapshot snap = study().export_snapshot();
     std::memcpy(snapshot.data(), &snap, sizeof(snap));
 }
 
@@ -282,10 +268,10 @@ void FlashcardApp::submit_deck_list(const DeckListState &state, ink_display_inte
         const ink_ui_rect_t bounds = canvas.bounds();
         canvas.fill(bounds, 0, INK_UI_PAINT_WHITE);
 
-        const uint16_t total_due = s_session.has_value() ? s_session->total_due_count() : 0;
+        const uint16_t total_due = study().total_due_count();
         draw_header(canvas, bounds, "Flashcard", total_due);
 
-        const size_t count = s_session.has_value() ? s_session->deck_count() : 0;
+        const size_t count = study().deck_count();
         if (count == 0) {
             constexpr ink_ui_text_style_t empty_style = {
                 .font      = &ink_ui_font_unifont_vi_16,
@@ -320,7 +306,7 @@ void FlashcardApp::submit_deck_list(const DeckListState &state, ink_display_inte
         int16_t       y       = static_cast<int16_t>(kHeaderHeight + 12);
 
         for (size_t i = 0; i < count && i < kStudyMaxDecks; ++i) {
-            const DeckRecord *deck = s_session->deck_at(i);
+            const DeckRecord *deck = study().deck_at(i);
             if (deck == nullptr) { break; }
             const bool           is_selected = (i == state.selected);
             const ink_ui_rect_t  row_rect    = {kPaddingX, y, row_w, row_h};
@@ -338,7 +324,7 @@ void FlashcardApp::submit_deck_list(const DeckListState &state, ink_display_inte
                               static_cast<int16_t>(row_rect.width - 24), 22},
                              name_buf.data(), name_style, fg);
 
-            const uint16_t       deck_due = s_session->due_count_for_deck(deck->deck_id);
+            const uint16_t       deck_due = study().due_count_for_deck(deck->deck_id);
             std::array<char, 24> due_buf{};
             if (deck_due > 0) {
                 std::snprintf(due_buf.data(), due_buf.size(), "Còn %u thẻ", static_cast<unsigned>(deck_due));
@@ -363,7 +349,7 @@ void FlashcardApp::submit_card_front(const CardSceneState &state, ink_display_in
         canvas.fill(bounds, 0, INK_UI_PAINT_WHITE);
 
         std::array<char, kDeckNameMaxBytes + 1> title_buf{};
-        const uint16_t                          due = s_session.has_value() ? s_session->due_count() : 0;
+        const uint16_t                          due = study().due_count();
         draw_header(canvas, bounds, deck_title_at(state.deck_index, title_buf), due);
 
         const int16_t       content_h = static_cast<int16_t>(bounds.height - kBarHeight);
@@ -379,7 +365,7 @@ void FlashcardApp::submit_card_front(const CardSceneState &state, ink_display_in
         };
         const ink_ui_rect_t inner = rect_inset(card_rect, 12, 12);
 
-        const StudyCard *card = s_session.has_value() ? s_session->current_card() : nullptr;
+        const StudyCard *card = study().current_card();
         if (card == nullptr) {
             draw_centered_text(canvas, inner, "Đã ôn hết thẻ", front_style, INK_UI_PAINT_BLACK);
         } else {
@@ -408,11 +394,11 @@ void FlashcardApp::submit_card_back(const CardSceneState &state, ink_display_int
         canvas.fill(bounds, 0, INK_UI_PAINT_WHITE);
 
         std::array<char, kDeckNameMaxBytes + 1> title_buf{};
-        const uint16_t                          due = s_session.has_value() ? s_session->due_count() : 0;
+        const uint16_t                          due = study().due_count();
         draw_header(canvas, bounds, deck_title_at(state.deck_index, title_buf), due);
 
         const int16_t    content_h = static_cast<int16_t>(bounds.height - kBarHeight);
-        const StudyCard *card      = s_session.has_value() ? s_session->current_card() : nullptr;
+        const StudyCard *card      = study().current_card();
 
         constexpr ink_ui_text_style_t text_style = {
             .font      = &ink_ui_font_unifont_vi_16,
@@ -485,7 +471,7 @@ void FlashcardApp::submit_card_back(const CardSceneState &state, ink_display_int
 
 void DeckListScene::enter(DeckListState &state, bool restored) noexcept {
     (void)restored;
-    const size_t count = s_session.has_value() ? s_session->deck_count() : 0;
+    const size_t count = study().deck_count();
     if (count == 0 || state.selected >= count) { state.selected = 0; }
 }
 
@@ -494,7 +480,7 @@ void DeckListScene::draw(const DeckListState &state) const noexcept {
 }
 
 bool DeckListScene::command(DeckListState &state, ink_keymap_command_t command) noexcept {
-    const size_t count = s_session.has_value() ? s_session->deck_count() : 0;
+    const size_t count = study().deck_count();
     switch (command) {
         case INK_KEYMAP_COMMAND_NEXT:
             if (count == 0) { return true; }
@@ -507,16 +493,16 @@ bool DeckListScene::command(DeckListState &state, ink_keymap_command_t command) 
             app_.submit_deck_list(state, INK_DISPLAY_INTENT_TEXT);
             return true;
         case INK_KEYMAP_COMMAND_SELECT: {
-            if (!s_session.has_value() || count == 0) {
+            if (count == 0) {
                 system::notice("Chưa có bộ thẻ");
                 return true;
             }
-            const DeckRecord *deck = s_session->deck_at(state.selected);
-            if (deck == nullptr || !s_session->select_deck(deck->deck_id)) {
+            const DeckRecord *deck = study().deck_at(state.selected);
+            if (deck == nullptr || !study().select_deck(deck->deck_id)) {
                 system::notice("Chưa có bộ thẻ");
                 return true;
             }
-            if (s_session->due_count() == 0) {
+            if (study().due_count() == 0) {
                 system::notice("Đã ôn hết thẻ");
                 return true;
             }
@@ -533,7 +519,7 @@ bool DeckListScene::command(DeckListState &state, ink_keymap_command_t command) 
 
 void CardFrontScene::enter(CardSceneState &state, bool restored) noexcept {
     (void)restored;
-    const size_t deck_count = s_session.has_value() ? s_session->deck_count() : 0;
+    const size_t deck_count = study().deck_count();
     if (deck_count == 0 || state.deck_index >= deck_count) { state.deck_index = 0; }
     if (state.rating_index >= kRatingCount) { state.rating_index = kDefaultRatingIndex; }
 }
@@ -544,11 +530,11 @@ void CardFrontScene::draw(const CardSceneState &state) const noexcept {
 
 bool CardFrontScene::command(CardSceneState &state, ink_keymap_command_t command) noexcept {
     if (command != INK_KEYMAP_COMMAND_SELECT) { return false; }
-    if (!s_session.has_value() || s_session->current_card() == nullptr) {
+    if (study().current_card() == nullptr) {
         system::notice("Đã ôn hết thẻ");
         return true;
     }
-    s_session->reveal();
+    study().reveal();
     ESP_ERROR_CHECK_WITHOUT_ABORT(
         system::replace_scene(SCENE_CARD_BACK, CardSceneState{.deck_index = state.deck_index, .rating_index = kDefaultRatingIndex}));
     return true;
@@ -558,7 +544,7 @@ bool CardFrontScene::command(CardSceneState &state, ink_keymap_command_t command
 
 void CardBackScene::enter(CardSceneState &state, bool restored) noexcept {
     (void)restored;
-    const size_t deck_count = s_session.has_value() ? s_session->deck_count() : 0;
+    const size_t deck_count = study().deck_count();
     if (deck_count == 0 || state.deck_index >= deck_count) { state.deck_index = 0; }
     if (state.rating_index >= kRatingCount) { state.rating_index = kDefaultRatingIndex; }
 }
@@ -578,18 +564,18 @@ bool CardBackScene::command(CardSceneState &state, ink_keymap_command_t command)
             app_.submit_card_back(state, INK_DISPLAY_INTENT_UI);
             return true;
         case INK_KEYMAP_COMMAND_SELECT: {
-            if (!s_session.has_value() || s_session->current_card() == nullptr) {
+            if (study().current_card() == nullptr) {
                 system::notice("Xong phiên ôn!");
                 ESP_ERROR_CHECK_WITHOUT_ABORT(system::pop_scene());
                 return true;
             }
             const FsrsRating rating = s_rating_values[state.rating_index < kRatingCount ? state.rating_index : kDefaultRatingIndex];
-            const auto       result = s_session->rate(rating);
+            const auto       result = study().rate(rating);
             if (!result.has_value()) {
                 system::notice("Lỗi lưu thẻ");
                 return true;
             }
-            if (s_session->due_count() > 0) {
+            if (study().due_count() > 0) {
                 ESP_ERROR_CHECK_WITHOUT_ABORT(system::replace_scene(
                     SCENE_CARD_FRONT, CardSceneState{.deck_index = state.deck_index, .rating_index = kDefaultRatingIndex}));
             } else {
@@ -609,15 +595,6 @@ constinit FlashcardApp s_app;
 
 App &app_flashcard() noexcept {
     return s_app;
-}
-
-void app_flashcard_bind(StudyStorage &storage, StudyClock &clock) noexcept {
-    s_session.emplace(storage, clock);
-    s_session->reload();
-}
-
-uint16_t app_flashcard_due_count() noexcept {
-    return s_session.has_value() ? s_session->total_due_count() : 0;
 }
 
 } // namespace ink

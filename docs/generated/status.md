@@ -9,8 +9,8 @@ Tổng hợp tự động từ mã nguồn (`components/`, `main/`).
 | `REVIEW` | 11 |
 | `TODO` | 7 |
 | `PERF` | 3 |
-| `EXTEND` | 10 |
-| `WARN` | 38 |
+| `EXTEND` | 12 |
+| `WARN` | 39 |
 
 ## Actionable items (`BUG`, `FIXME`, `REVIEW`, `TODO`, `PERF`, `HACK`)
 
@@ -36,4 +36,4 @@ Tổng hợp tự động từ mã nguồn (`components/`, `main/`).
 | `PERF` | `components/ink_system/ink_system_bar.cpp:194` | the debt of the bar counts for the whole panel, so a bar change can end in a whole-panel cleanup. |
 | `REVIEW` | `components/ink_system/ink_system_bar.cpp:195` | intent UI adds debt 2 per change; not measured on BB0. |
 | `TODO` | `components/ink_system/ink_system_sleep.cpp:184` | temporary screen drawn with ui; replace with the Figma view. The new one must name every wake button: on |
-| `TODO` | `main/main.cpp:44` | add detected chips (IMU...) to this line once bsp probes them, as hardware-variants.md requires. |
+| `TODO` | `main/main.cpp:62` | add detected chips (IMU...) to this line once bsp probes them, as hardware-variants.md requires. |

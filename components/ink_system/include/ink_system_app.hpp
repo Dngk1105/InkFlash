@@ -4,12 +4,13 @@
 /*
  * Interface between system and the apps: what an app declares (ink::App, its scenes ink::SceneOf<State>) and what a
  * scene may call back (ink::system: scene stack, open another app, bar, sleep). Everything here runs on the main task.
- * An app uses only this header, display, ui and study; it never touches the scene stack or the queue directly.
+ * An app uses only this header, display, ui and the services; it never touches the scene stack, the queue or another app.
  * system is a single instance, so scenes call it through free functions (link-time DI, docs/design/principles.md 7).
  */
 #include "esp_err.h"
 #include "ink_keymap_types.h"
 #include "ink_scene.hpp"
+#include "ink_system_services.hpp"
 #include "ink_ui.h"
 
 #include <cstdint>
@@ -156,6 +157,14 @@ void reset_scenes() noexcept;
  * @return Other codes come from the start() of the app; Home is opened instead, unless Home itself failed.
  */
 [[nodiscard]] esp_err_t open_app(uint8_t app_index) noexcept;
+
+/**
+ * @brief Get the services shared by every app.
+ * @par Called from
+ * Main task, from an open app or its scenes. WARN: not from name(), scenes(), app_table() or keymap(): system reads them
+ * at boot, before it has the services.
+ */
+[[nodiscard]] const Services &services() noexcept;
 
 /** @brief Number of apps; app 0 is Home. */
 [[nodiscard]] uint8_t app_count() noexcept;

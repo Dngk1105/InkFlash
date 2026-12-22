@@ -57,7 +57,21 @@ Mỗi app là một class kế thừa `ink::App`:
 | `name()`, `shows_bar()`, `command_label()` | Tên hiện ở `Home`, có hiện bar không, nhãn command trên bar |
 
 App không có hàm nhận command hay hàm vẽ. Mọi command và yêu cầu vẽ lại đi tới scene trên đỉnh scene stack. App chạy
-trên main task và chỉ gọi `system`, `study`, `display`, `ui`; không gọi thẳng `storage` hay HAL.
+trên main task và chỉ gọi `system`, `display`, `ui` và service; không gọi thẳng `storage` hay HAL.
+
+### Service dùng chung (`ink_system_services.hpp`)
+
+App không gọi app khác. Dữ liệu mà từ hai app trở lên cần thì đặt trong một service, ví dụ `StudySession`: app Flashcard
+học thẻ, `Home` hiện số thẻ cần ôn.
+
+1. `main.cpp` dựng mỗi service một lần, gom vào `ink::Services` rồi đưa cho `ink::system::start()`.
+2. App lấy service bằng `ink::system::services()`.
+
+- Service sống suốt từ boot tới lúc ngủ. Đóng app không làm mất dữ liệu, nên app không giữ bản sao.
+- `ink_system_services.hpp` chỉ khai báo tên class của service. `system` không phụ thuộc module của service; app nào dùng
+  thì tự thêm module đó vào `PRIV_REQUIRES`.
+- Màn ngủ do `system` vẽ, nên số thẻ cần ôn đi qua callback `due_count` trong `ink::system::Config`.
+- Dữ liệu chỉ một app cần thì để trong app đó.
 
 ### Scene contract (`ink_scene.hpp`)
 

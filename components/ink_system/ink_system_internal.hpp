@@ -325,10 +325,15 @@ class System {
         return sleep_;
     }
 
+    [[nodiscard]] const ink::Services &services() const noexcept {
+        return *services_;
+    }
+
   private:
-    AppHost      apps_;
-    BarView      bar_;
-    SleepControl sleep_;
+    AppHost              apps_;
+    BarView              bar_;
+    SleepControl         sleep_;
+    const ink::Services *services_ = nullptr; /* set by start() before the main task exists */
 };
 
 /** The one System (ink_system.cpp). */

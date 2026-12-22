@@ -10,9 +10,9 @@ Bảng dưới được sinh tự động từ `components/**/CMakeLists.txt` v�
 <!-- BEGIN:AUTO:MODULES -->
 | Component | Nhóm | Ngôn ngữ | Host test | Phụ thuộc | Design |
 |---|---|---|---|---|---|
-| `ink_app_flashcard` | app | C++23 | - | `ink_system`, `ink_study`; priv: `ink_display`, `ink_platform`, `ink_ui`, `ink_record`, `ink_fsrs` | [app-framework.md](design/app-framework.md) |
+| `ink_app_flashcard` | app | C++23 | - | `ink_system`; priv: `ink_display`, `ink_platform`, `ink_study`, `ink_ui`, `ink_record`, `ink_fsrs` | [app-framework.md](design/app-framework.md) |
 | `ink_app_foundations` | app | C++23 | - | `ink_system`; priv: `ink_display`, `ink_platform`, `ink_ui` | [figma-to-code.md](design/figma-to-code.md) |
-| `ink_app_home` | app | C++23 | - | `ink_system`; priv: `ink_app_flashcard`, `ink_display`, `ink_platform`, `ink_ui` | [app-framework.md](design/app-framework.md) |
+| `ink_app_home` | app | C++23 | - | `ink_system`; priv: `ink_display`, `ink_platform`, `ink_study`, `ink_ui` | [app-framework.md](design/app-framework.md) |
 | `ink_diag` | shell | C23 | - | `freertos`, `esp_common`; priv: `console`, `heap`, `log` | [tasks.md](design/tasks.md) |
 | `ink_display` | shell | C23 | - | `ink_hal`, `ink_display_policy`, `ink_display_profile`; priv: `ink_frame_slots`, `ink_platform`, `freertos`, `esp_timer`, `heap` | [display.md](design/display/display.md) |
 | `ink_input` | shell | C23 | - | `ink_gesture`, `ink_hal`; priv: `ink_platform` | [input.md](design/input/input.md) |
@@ -38,14 +38,6 @@ Bảng dưới được sinh tự động từ `components/**/CMakeLists.txt` v�
 | `ink_bsp` | bsp | C23 | - | `ink_hal`; priv: `ink_drv_gpio_button`, `ink_drv_uc8253`, `esp_driver_gpio`, `esp_driver_spi`, `esp_adc` | [hardware-variants.md](design/hardware-variants.md) |
 <!-- END:AUTO:MODULES -->
 
-## Lộ trình module chưa có code
-
-Các module đã chốt vị trí trong kiến trúc nhưng chưa tạo component trong `components/`:
-
-- `study/` (core, C++23): hàng thẻ đến hạn, chấm điểm; gọi `fsrs`, `record`, port storage và đồng hồ.
-- `fsrs/`, `record/` (core, C++23): tính lịch ôn, mã hoá bản ghi; không heap.
-- `storage/` (shell, C23/C++23): đọc ghi file trên LittleFS; gọi `platform`.
-
 ## Ngôn ngữ, bộ nhớ và DI
 
 | Khía cạnh | Quy ước | Phạm vi |
@@ -53,7 +45,7 @@ Các module đã chốt vị trí trong kiến trúc nhưng chưa tạo componen
 | C23 (`-std=c23`) | Giữ C23 ở tầng gần phần cứng và mã sinh | `hal/`, `drivers/`, `bsp/`, `platform/`, `u8g2/`, `display/`, `input/`, view Figma (`*.gen.c`, `*.gen.h` có `extern "C"`) |
 | C++23 (`-fno-exceptions -fno-rtti`; `-std=c++23` cho `core/`, `-std=gnu++23` cho phần còn lại) | Chuyển logic, hệ thống và app sang C++23 không exception, không RTTI | `components/core/`, `components/ink_system/`, `components/apps/` |
 | Bộ nhớ | Không cấp phát heap sau boot; cấm `malloc`/`free`/`new`/`delete` và STL cấp phát heap (`<vector>`, `<string>`, `<map>`, `<unordered_map>`, `<memory>` heap). Dùng RAII (`FrameLease`), static pool và `<expected>` (`std::expected`), `std::to_underlying`, `std::array`/`std::span`/`std::optional`/`std::string_view`. `third_party/etl` chỉ nạp khi `study/` hoặc `storage/` cần | `core/`, `apps/` |
-| DI | C++23 interface + constructor injection cho port; link-time DI cho dịch vụ một thực thể (`storage`, đồng hồ); giữ C `operations` + `device` cho HAL đa thực thể (`ink_hal_button`) | Từng tầng tương ứng |
+| DI | C++23 interface + constructor injection cho port; link-time DI cho dịch vụ một thực thể (`storage`, đồng hồ); `ink::Services` cho dữ liệu nhiều app dùng chung; giữ C `operations` + `device` cho HAL đa thực thể (`ink_hal_button`) | Từng tầng tương ứng |
 
 ## Task
 
@@ -89,7 +81,7 @@ Mỗi file tự đứng được; chỉ mở file khớp với vấn đề.
 | Đi ngủ, wake không về đúng chỗ, snapshot, RTC memory | [design/wake-session.md](design/wake-session.md) |
 | Panel vẽ chậm, chớp, ghosting, viền xám, intent của app, hợp đồng giữa app và display, đổi panel hoặc controller, cleanup khi idle, đổi waveform (profile, LUT), viết hoặc sửa driver panel, đo tốc độ vẽ | [design/display/display.md](design/display/display.md) |
 | App vẽ chữ, hình, bố cục lên frame; chữ không xuống dòng; đổi font; vẽ sai chiều; đổi thư viện vẽ; thêm pixel format | [design/ui.md](design/ui.md) |
-| Thêm app, scene, Home, `BACK`, Settings | [design/app-framework.md](design/app-framework.md) |
+| Thêm app, scene, Home, `BACK`, Settings, dữ liệu dùng chung giữa các app | [design/app-framework.md](design/app-framework.md) |
 | Chuyển màn từ Figma sang code, view sinh ra, tên layer, luật kiểm thiết kế | [design/figma-to-code.md](design/figma-to-code.md) |
 | Cấu hình Figma cho pixel: font, grid, màu xám, dither, icon | [design/figma-setup.md](design/figma-setup.md) |
 | Thiết kế màn, bố cục, chọn intent và flag khi viết app, màn chớp hoặc còn bóng mờ vì cách app vẽ | [design/app-ui-guide.md](design/app-ui-guide.md) |

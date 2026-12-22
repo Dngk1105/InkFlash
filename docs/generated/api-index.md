@@ -14,7 +14,7 @@ Danh sách tự sinh từ `components/**/CMakeLists.txt` và `include/`. Thông 
 | `ink_input` | `components/ink_input` | `ink_input.h` | `docs/design/input/input.md` |
 | `ink_platform` | `components/ink_platform` | `ink_platform.h` | `docs/design/tasks.md` |
 | `ink_storage` | `components/ink_storage` | `ink_storage.hpp` | `docs/design/data-and-sync.md` |
-| `ink_system` | `components/ink_system` | `ink_system.hpp`, `ink_system_app.hpp`, `ink_system_frame.hpp` | `docs/design/tasks.md`, `docs/design/app-framework.md` |
+| `ink_system` | `components/ink_system` | `ink_system.hpp`, `ink_system_app.hpp`, `ink_system_frame.hpp`, `ink_system_services.hpp` | `docs/design/tasks.md`, `docs/design/app-framework.md` |
 | `ink_bar` | `components/core/ink_bar` | `ink_bar.hpp` | `docs/design/app-framework.md` |
 | `ink_display_policy` | `components/core/ink_display_policy` | `ink_display_policy.h`, `ink_display_types.h` | `docs/design/display/display.md` |
 | `ink_display_profile` | `components/core/ink_display_profile` | `ink_display_profile.h` | `docs/design/display/display.md` |

@@ -6,7 +6,7 @@
   },
   "tidy": {
     "components/apps/ink_app_flashcard/ink_app_flashcard.cpp:submit_card_back readability-function-size": 78,
-    "components/apps/ink_app_flashcard/ink_app_flashcard.cpp:submit_deck_list readability-function-cognitive-complexity": 23,
+    "components/apps/ink_app_flashcard/ink_app_flashcard.cpp:submit_deck_list readability-function-cognitive-complexity": 19,
     "components/apps/ink_app_flashcard/ink_app_flashcard.cpp:submit_deck_list readability-function-size": 78,
     "components/core/ink_display_policy/ink_display_policy_cleanup.cpp:ink_display_policy_cleanup_done readability-function-cognitive-complexity": 19,
     "components/core/ink_display_policy/ink_display_policy_debt.cpp:mark_edges readability-function-cognitive-complexity": 23,
