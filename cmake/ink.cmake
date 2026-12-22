@@ -25,6 +25,21 @@ macro(ink_fix_clangd)
         VERBATIM)
 endmacro()
 
+# Gọi sau project(). Bật -fstack-usage cho các component ink_*: mỗi .obj có thêm file .su ghi stack frame của từng hàm.
+# `python tools/gate.py stack` đọc các file này. Không dùng -Wframe-larger-than vì cảnh báo chỉ hiện khi file được build lại.
+function(ink_stack_usage)
+    idf_build_get_property(components BUILD_COMPONENTS)
+    foreach(component ${components})
+        if(component MATCHES "^ink_")
+            idf_component_get_property(lib ${component} COMPONENT_LIB)
+            get_target_property(type ${lib} TYPE)
+            if(NOT type STREQUAL "INTERFACE_LIBRARY") # ink_hal chỉ có header
+                target_compile_options(${lib} PRIVATE -fstack-usage)
+            endif()
+        endif()
+    endforeach()
+endfunction()
+
 # Thêm các thư mục chứa component vào EXTRA_COMPONENT_DIRS, bỏ qua thư mục chưa có.
 macro(ink_extra_component_dirs)
     foreach(dir ${ARGN})

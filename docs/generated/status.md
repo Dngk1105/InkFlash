@@ -7,7 +7,7 @@ Tổng hợp tự động từ mã nguồn (`components/`, `main/`).
 | Tag | Số lượng |
 |---|---|
 | `REVIEW` | 9 |
-| `TODO` | 7 |
+| `TODO` | 6 |
 | `PERF` | 3 |
 | `EXTEND` | 10 |
 | `WARN` | 38 |
@@ -26,12 +26,11 @@ Tổng hợp tự động từ mã nguồn (`components/`, `main/`).
 | `REVIEW` | `components/ink_display/ink_display_options.c:7` | defaults are not measured yet; tune them with the bench firmware. |
 | `REVIEW` | `components/ink_input/ink_input.c:44` | defaults not measured on BB0 buttons; move to options when Settings exists. |
 | `REVIEW` | `components/ink_platform/ink_platform.c:58` | sizes picked by hand; header 12 B, scene snapshot 40 B, the rest of APP is app-level state. |
-| `REVIEW` | `components/ink_system/ink_system.cpp:51` | sized for one bounce on both buttons; not measured |
-| `REVIEW` | `components/ink_system/ink_system.cpp:111` | raised from 4096 for the ui test screens (text layout on the stack); not measured. |
-| `REVIEW` | `components/ink_system/ink_system.cpp:172` | text layout runs on the app_main stack here (6144 B); not measured. |
-| `TODO` | `components/ink_system/ink_system_apps.cpp:272` | debug build: log when the heap after stop() differs from the heap before start() (leak check). |
+| `REVIEW` | `components/ink_system/ink_system.cpp:52` | sized for one bounce on both buttons; not measured |
+| `REVIEW` | `components/ink_system/ink_system.cpp:112` | raised from 4096 for the ui test screens (text layout on the stack); not measured. |
+| `REVIEW` | `components/ink_system/ink_system.cpp:173` | text layout runs on the app_main stack here (6144 B); not measured. |
 | `TODO` | `components/ink_system/ink_system_bar.cpp:61` | landscape bar once system knows the orientation. |
 | `PERF` | `components/ink_system/ink_system_bar.cpp:194` | the debt of the bar counts for the whole panel, so a bar change can end in a whole-panel cleanup. |
 | `REVIEW` | `components/ink_system/ink_system_bar.cpp:195` | intent UI adds debt 2 per change; not measured on BB0. |
 | `TODO` | `components/ink_system/ink_system_sleep.cpp:184` | temporary screen drawn with ui; replace with the Figma view. |
-| `TODO` | `main/main.cpp:36` | add detected chips (IMU...) to this line once bsp probes them, as hardware-variants.md requires. |
+| `TODO` | `main/main.cpp:44` | add detected chips (IMU...) to this line once bsp probes them, as hardware-variants.md requires. |

@@ -1,0 +1,4 @@
+# InkFlash — chọn board BB1, đặt chồng lên sdkconfig.defaults (mặc định là BB0). Dùng được cho cả release và debug.
+#
+#   idf.py -B build-bb1 -D SDKCONFIG=build-bb1/sdkconfig -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.bb1" build
+CONFIG_INK_BOARD_BB1=y

@@ -1,0 +1,31 @@
+# Thiết kế: docs/design/code-structure.md
+#
+# Luật tĩnh cho code firmware. Chạy bằng `python tools/gate.py tidy`, không chạy clang-tidy trực tiếp:
+# runner chọn file, dùng database build-tidy/ và đối chiếu với danh sách nợ tools/gate_debt.json.
+#
+# Check đã tắt vì chỉ gây nhiễu trong repo này:
+#   bugprone-easily-swappable-parameters  mọi hàm nhận (x, y, w, h) đều bị báo.
+#   bugprone-narrowing-conversions        trùng hoàn toàn với cppcoreguidelines-narrowing-conversions.
+#   ...DeprecatedOrUnsafeBufferHandling   đòi thay memcpy/memset bằng memcpy_s/memset_s, picolibc không có.
+#   ...EnumCastOutOfRange                 báo sai với enum bitmask (ink_gesture_wait_mask_t).
+#   performance-no-int-to-ptr             truyền số nhỏ qua `void *context` là cách dùng bình thường của ESP-IDF.
+Checks: >
+  -*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-narrowing-conversions,
+  clang-analyzer-*,
+  -clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling,
+  -clang-analyzer-optin.core.EnumCastOutOfRange,
+  cppcoreguidelines-init-variables,
+  cppcoreguidelines-narrowing-conversions,
+  performance-*,
+  -performance-no-int-to-ptr,
+  readability-function-size,
+  readability-function-cognitive-complexity
+HeaderFilterRegex: '[/\\](components|main)[/\\].*ink_[^/\\]*\.(h|hpp)$'
+CheckOptions:
+  readability-function-size.LineThreshold: 60
+  readability-function-size.StatementThreshold: none
+  readability-function-cognitive-complexity.Threshold: 15
+  readability-function-cognitive-complexity.IgnoreMacros: true

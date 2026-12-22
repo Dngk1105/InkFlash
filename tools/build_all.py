@@ -3,8 +3,9 @@
 
     python tools/build_all.py
 
-Các bước: tools/check.py → host test (gcc trên PC) → host renderer vẽ view mẫu → công cụ sinh view chạy trên
-snapshot mẫu (tools/figma2ink/) rồi vẽ → build templates/ → build firmware.
+Các bước: tools/check.py → clang-tidy và host test (tools/gate.py) → host renderer vẽ view mẫu → công cụ sinh view chạy
+trên snapshot mẫu (tools/figma2ink/) rồi vẽ → build templates/ → build firmware (thêm board BB1) → stack
+frame và DIRAM (tools/gate.py).
 Dừng ở bước đầu tiên lỗi.
 """
 import os
@@ -12,9 +13,9 @@ import shutil
 import subprocess
 import sys
 
+import gate
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEFAULT_IDF_PATH = r"C:\esp\v6.1\esp-idf"
-NINJA_FALLBACK = r"C:\Espressif\tools\ninja\1.12.1"
 
 
 def run(title, cmd, env=None):
@@ -26,16 +27,12 @@ def run(title, cmd, env=None):
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
-    env = dict(os.environ)
-    env.setdefault("IDF_PATH", DEFAULT_IDF_PATH)
-    if not shutil.which("ninja", path=env.get("PATH")) and os.path.isdir(NINJA_FALLBACK):
-        env["PATH"] = NINJA_FALLBACK + os.pathsep + env.get("PATH", "")
+    env = gate.tool_env()
 
     run("Kiểm tra quy ước", [sys.executable, "tools/check.py"])
-    run("Cấu hình host test", ["cmake", "-S", "test/host", "-B", "build-host", "-G", "Ninja",
-                               "-DCMAKE_C_COMPILER=gcc", "-DCMAKE_CXX_COMPILER=g++"], env)
-    run("Build host test", ["cmake", "--build", "build-host"], env)
-    run("Chạy host test", ["ctest", "--test-dir", "build-host", "--output-on-failure"], env)
+    run("clang-tidy", [sys.executable, "tools/gate.py", "tidy"])
+    run("Host test, GCC", [sys.executable, "tools/gate.py", "host"])
+    run("Host test, sanitizer", [sys.executable, "tools/gate.py", "host-asan"])
     run("Host renderer, view mẫu", [sys.executable, "tools/render_view.py", "example_view"], env)
     for fixture, view in (("fixture", "flashcard_front_view"), ("fixture_wide", "flashcard_wide_view"),
                           ("fixture_figma", "flashcard_front_view")):
@@ -50,6 +47,10 @@ def main():
         sys.exit(1)
     run("Build templates/", [idf, "-C", "templates", "build"], env)
     run("Build firmware", [idf, "build"], env)
+    run("Build firmware BB1", [idf, "-B", "build-bb1", "-D", "SDKCONFIG=build-bb1/sdkconfig",
+                               "-D", "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.bb1", "build"], env)
+    run("Stack frame", [sys.executable, "tools/gate.py", "stack"])
+    run("DIRAM", [sys.executable, "tools/gate.py", "diram"])
     print("\nTất cả đều qua.")
 
 

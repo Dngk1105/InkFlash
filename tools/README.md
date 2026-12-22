@@ -15,5 +15,6 @@ Thư mục chứa các công cụ phát triển phần cứng và phần mềm c
 - `figma2ink/png2svg.py`: đổi PNG pixel art 1 bit (đen, trắng, trong suốt) thành SVG vector để kéo vào Figma (`python tools/figma2ink/png2svg.py assets/pixel/mascot/*.png -o build-render/svg`). PNG gốc nằm trong `assets/pixel/`.
 - `u8g2_font.py`: chép một font của U8g2 ra file `.c` trong `components/core/ink_ui/fonts/`.
 - `u8g2_font_ttf.py`, `u8g2_font_raster.py`: sinh font `.c` từ font pixel nét thẳng, hoặc từ font có đường cong (FreeType vẽ 1 bit, giải mã lại để so từng pixel).
-- `build_all.py`: chạy check, host test, host renderer với view mẫu, sinh và vẽ view từ snapshot Figma mẫu, build `templates/` và firmware (chạy trong terminal ESP-IDF).
+- `gate.py`: các cổng chất lượng: clang-tidy, host test (GCC, rồi Clang với sanitizer), stack frame, DIRAM và Stop hook. Chạy cả bộ bằng `pre-commit run --all-files`; nợ có sẵn nằm trong `gate_debt.json` và chỉ được giảm.
+- `build_all.py`: chạy check, clang-tidy, host test, host renderer với view mẫu, sinh và vẽ view từ snapshot Figma mẫu, build `templates/` và firmware, kiểm stack frame và DIRAM (chạy trong terminal ESP-IDF).
 - `vision_test/`: bộ công cụ kiểm thử thị giác thời gian thực cho màn hình e-ink từ camera iPhone qua cáp Lightning hoặc Webcam. Xem chi tiết tại `tools/vision_test/README.md`.

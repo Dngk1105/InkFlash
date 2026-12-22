@@ -6,6 +6,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
+#include "ink_diag.h"
 #include "ink_display.h"
 #include "ink_input.h"
 #include "ink_platform.h"
@@ -199,6 +200,7 @@ void System::run() noexcept {
     bool                 messages_dropped = false; /* messages dropped, input not told yet */
     for (;;) {
         if (xQueueReceive(s_queue, &message, portMAX_DELAY) != pdTRUE) { continue; }
+        ink_diag_queue_received(s_queue);
         const unsigned dropped_count = s_dropped_count.exchange(0);
         if (dropped_count) {
             ESP_LOGW(TAG, "main queue full: dropped %u messages", dropped_count);

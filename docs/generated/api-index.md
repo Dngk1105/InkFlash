@@ -9,6 +9,7 @@ Danh sách tự sinh từ `components/**/CMakeLists.txt` và `include/`. Thông 
 | `ink_app_flashcard` | `components/apps/ink_app_flashcard` | `ink_app_flashcard.hpp` | `docs/design/app-framework.md` |
 | `ink_app_foundations` | `components/apps/ink_app_foundations` | `ink_app_foundations.hpp` | `docs/design/figma-to-code.md` |
 | `ink_app_home` | `components/apps/ink_app_home` | `ink_app_home.hpp` | `docs/design/app-framework.md` |
+| `ink_diag` | `components/ink_diag` | `ink_diag.h` | `docs/design/tasks.md` |
 | `ink_display` | `components/ink_display` | `ink_display.h`, `ink_display_frame.h` | `docs/design/display/display.md` |
 | `ink_input` | `components/ink_input` | `ink_input.h` | `docs/design/input/input.md` |
 | `ink_platform` | `components/ink_platform` | `ink_platform.h` | `docs/design/tasks.md` |

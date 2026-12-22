@@ -1,0 +1,14 @@
+# Design: docs/design/tasks.md
+
+menu "InkFlash Diagnostics"
+
+    config INK_DIAG
+        bool "Diagnostics console (debug build only)"
+        depends on FREERTOS_GENERATE_RUN_TIME_STATS
+        default n
+        help
+            Adds a console on the ESP-IDF console port with the commands diag, heap and tasks, logs a heap
+            difference around each app, and keeps the machine awake for 24 h without a gesture. Set by
+            sdkconfig.debug; never enable it in release firmware.
+
+endmenu

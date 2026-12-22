@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python tools/check.py --diff"
+            "command": "python \"$CLAUDE_PROJECT_DIR/tools/gate.py\" stop-hook python tools/check.py --diff"
           }
         ]
       }

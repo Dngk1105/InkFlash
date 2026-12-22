@@ -41,6 +41,15 @@ ESP32-S3 có RAM nội và PSRAM ngoài chip. Ràng buộc của ESP-IDF v6.1:
 
 Nguồn: `C:\esp\v6.1\esp-idf\docs\en\api-guides\external-ram.rst`, `docs\en\api-reference\system\sleep_modes.rst`.
 
+### Đo stack, heap và CPU
+
+Bản debug có thêm module `ink_diag`: gõ lệnh `diag` qua cổng USB để xem stack còn trống thấp nhất của từng task, heap,
+chỗ trống thấp nhất của main queue và phần CPU mỗi task dùng. Module này cũng so heap trước `App::start()` với sau
+`App::stop()` và ghi log khi hai số lệch nhau.
+
+Task của console chỉ đọc số liệu, không sửa state của main task. Bản release không có module này: các hàm của nó là
+hàm rỗng, nên chỗ gọi không cần `#if`. Lệnh build bản debug nằm ở đầu file `sdkconfig.debug`.
+
 ## Tham khảo
 
 - InkBoy (ESP32-S3, e-ink): task chính giữ menu và màn; task riêng cho giả lập, âm thanh, ghi file.

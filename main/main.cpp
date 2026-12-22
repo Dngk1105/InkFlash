@@ -9,8 +9,10 @@
 #include "ink_app_foundations.hpp"
 #include "ink_app_home.hpp"
 #include "ink_bsp.h"
+#include "ink_diag.h"
 #include "ink_storage.hpp"
 #include "ink_system.hpp"
+#include "sdkconfig.h"
 
 #include <array>
 #include <cstddef>
@@ -19,7 +21,13 @@ namespace {
 
 constexpr const char *TAG = "main";
 
+#if CONFIG_INK_DIAG
+/* Deep sleep cuts the USB port and with it the console, and typing a command is not a gesture. The sleep item of Home
+ * and HOLD_AB_LONG still sleep, so sleep itself can be tested. */
+constexpr uint32_t kIdleMs = 24 * 60 * 60 * 1000;
+#else
 constexpr uint32_t kIdleMs = 60000; /* no gesture for 60 s -> deep sleep (docs/design/wake-session.md) */
+#endif
 
 ink::LittleFsStorage  s_storage;
 ink::SystemStudyClock s_clock;
@@ -54,5 +62,6 @@ extern "C" void app_main() {
         .power         = power,
         .due_count     = ink::app_flashcard_due_count,
     };
+    ESP_ERROR_CHECK(ink_diag_start());
     ESP_ERROR_CHECK(ink::system::start(config));
 }

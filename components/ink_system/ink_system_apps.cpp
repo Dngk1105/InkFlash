@@ -2,6 +2,7 @@
 #include "ink_system_internal.hpp"
 
 #include "esp_log.h"
+#include "ink_diag.h"
 #include "ink_display.h"
 #include "ink_input.h"
 #include "ink_keymap.hpp"
@@ -103,7 +104,8 @@ void AppHost::cancel_after_report() noexcept {
 esp_err_t AppHost::open(uint8_t app_index, const std::optional<ink::SceneSnapshot> &scenes, std::span<const uint8_t> app_state) noexcept {
     if (app_index >= apps_.size()) { return ESP_ERR_INVALID_ARG; }
     close();
-    ink::App       &app   = *apps_[app_index];
+    ink::App &app = *apps_[app_index];
+    ink_diag_app_starting();
     const esp_err_t error = app.start(app_state);
     if (error != ESP_OK) {
         ESP_LOGE(TAG, "start of %s: %s", app.name(), esp_err_to_name(error));
@@ -269,8 +271,8 @@ void AppHost::show_top_scene(bool call_enter) noexcept {
 void AppHost::close() noexcept {
     if (app_ == nullptr) { return; }
     sleep_.save_app_slot();
-    /* TODO(system): debug build: log when the heap after stop() differs from the heap before start() (leak check). */
     app_->stop();
+    ink_diag_app_stopped(app_->name());
     app_         = nullptr;
     wait_report_ = false;
     mark_changed(0);

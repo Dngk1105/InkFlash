@@ -28,6 +28,7 @@ scope:
   - components/drivers/ink_drv_gpio_button
   - components/ink_bsp
   - components/ink_platform
+  - components/ink_diag
   - components/ink_system
   - components/ink_u8g2
   - components/apps
@@ -81,6 +82,9 @@ modules:
   - id: platform
     prefix: ink_platform
     meaning: 'giờ (ms từ lúc boot) và one-shot timer trên esp_timer.'
+  - id: diag
+    prefix: ink_diag
+    meaning: 'chỉ có trong bản debug: console in stack, heap, main queue, CPU của từng task; kiểm leak heap quanh mỗi app.'
   - id: system
     prefix: ink_system
     meaning: 'main queue và main task; chuyển message cho module owner; khởi động input và display.'

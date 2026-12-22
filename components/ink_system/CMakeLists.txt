@@ -4,5 +4,5 @@ idf_component_register(SRCS "ink_system.cpp" "ink_system_apps.cpp" "ink_system_b
                             "views/system_bar_portrait_view.gen.c"
                        INCLUDE_DIRS "include"
                        REQUIRES ink_hal ink_display ink_keymap ink_scene ink_ui
-                       PRIV_REQUIRES freertos ink_bar ink_input ink_platform ink_session)
+                       PRIV_REQUIRES freertos ink_bar ink_diag ink_input ink_platform ink_session)
 ink_cpp_component_flags(${COMPONENT_LIB})

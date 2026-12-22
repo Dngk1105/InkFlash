@@ -1,0 +1,31 @@
+{
+  "diram_bytes": 93742,
+  "stack": {
+    "components/apps/ink_app_foundations/views/foundations_landscape_view.gen.c:foundations_landscape_view_draw": 2272,
+    "components/apps/ink_app_foundations/views/foundations_portrait_view.gen.c:foundations_portrait_view_draw": 2128
+  },
+  "tidy": {
+    "components/apps/ink_app_flashcard/ink_app_flashcard.cpp:submit_card_back readability-function-size": 78,
+    "components/apps/ink_app_flashcard/ink_app_flashcard.cpp:submit_deck_list readability-function-cognitive-complexity": 23,
+    "components/apps/ink_app_flashcard/ink_app_flashcard.cpp:submit_deck_list readability-function-size": 78,
+    "components/core/ink_display_policy/ink_display_policy_cleanup.cpp:ink_display_policy_cleanup_done readability-function-cognitive-complexity": 19,
+    "components/core/ink_display_policy/ink_display_policy_debt.cpp:mark_edges readability-function-cognitive-complexity": 23,
+    "components/core/ink_frame_slots/ink_frame_slots.cpp cppcoreguidelines-narrowing-conversions": 3,
+    "components/core/ink_fsrs/ink_fsrs.cpp:fsrs_review readability-function-cognitive-complexity": 21,
+    "components/core/ink_session/ink_session.cpp:handle readability-function-cognitive-complexity": 22,
+    "components/core/ink_study/ink_study.cpp:rate readability-function-cognitive-complexity": 16,
+    "components/core/ink_ui/ink_ui_canvas.cpp clang-analyzer-core.DivideZero": 4,
+    "components/core/ink_ui/ink_ui_canvas.cpp cppcoreguidelines-narrowing-conversions": 2,
+    "components/core/ink_ui/ink_ui_canvas.cpp:draw_clipped_line readability-function-cognitive-complexity": 16,
+    "components/core/ink_ui/ink_ui_layout.cpp cppcoreguidelines-narrowing-conversions": 3,
+    "components/core/ink_ui/ink_ui_text.cpp cppcoreguidelines-narrowing-conversions": 1,
+    "components/core/ink_ui/ink_ui_text.cpp:break_lines readability-function-cognitive-complexity": 48,
+    "components/core/ink_ui/ink_ui_text.cpp:break_lines readability-function-size": 82,
+    "components/ink_storage/ink_storage.cpp bugprone-misplaced-widening-cast": 1,
+    "components/ink_system/ink_system.cpp:start readability-function-cognitive-complexity": 17,
+    "components/ink_system/ink_system_apps.cpp bugprone-too-small-loop-variable": 1,
+    "components/ink_system/ink_system_bar.cpp:build_content readability-function-cognitive-complexity": 16,
+    "components/ink_system/ink_system_bar.cpp:draw_content readability-function-cognitive-complexity": 30,
+    "components/ink_system/ink_system_sleep.cpp bugprone-unchecked-optional-access": 1
+  }
+}

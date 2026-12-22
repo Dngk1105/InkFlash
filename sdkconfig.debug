@@ -1,0 +1,19 @@
+# InkFlash — cấu hình bản debug, đặt chồng lên sdkconfig.defaults. Không dùng cho bản release.
+#
+#   idf.py -B build-debug -D SDKCONFIG=build-debug/sdkconfig -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.debug" build
+#
+# Board BB1: thêm ;sdkconfig.bb1 vào cuối SDKCONFIG_DEFAULTS và đổi thư mục build. Sửa file này xong phải xoá sdkconfig
+# trong thư mục build, vì giá trị cũ trong đó thắng.
+
+# Console với lệnh diag, heap, tasks; log lệch heap quanh mỗi app; 24 h không bấm nút mới tự ngủ
+CONFIG_INK_DIAG=y
+
+# Dừng ngay tại lệnh ghi tràn stack, thay vì chờ tới lần đổi task kế tiếp
+CONFIG_FREERTOS_WATCHPOINT_END_OF_STACK=y
+
+# Điền mẫu vào vùng heap đã free và chưa dùng để bắt use-after-free và đọc biến chưa gán
+CONFIG_HEAP_POISONING_COMPREHENSIVE=y
+
+# CPU theo từng task. Bộ đếm 64 bit: bản 32 bit (µs) tràn sau 71 phút
+CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y
+CONFIG_FREERTOS_RUN_TIME_COUNTER_TYPE_U64=y

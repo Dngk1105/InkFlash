@@ -126,6 +126,12 @@ hoặc public header thì lần ngược chính xác các file cần xem lại.
 
 ### Công cụ đồng bộ và kiểm tra
 
+Trước khi commit chạy một lệnh: `pre-commit run --all-files`. Lệnh này gọi `tools/check.py --diff`, `clang-tidy` và host
+test hai lượt (GCC, rồi Clang với sanitizer). `tools/build_all.py` thêm phần chậm: build firmware, stack frame, DIRAM.
+
+Kết quả `clang-tidy` và stack frame được so với danh sách lỗi cũ `tools/gate_debt.json`. Lỗi có trong danh sách được bỏ
+qua, lỗi mới bị chặn. Danh sách chỉ được ngắn đi, nên không phải sửa hết code cũ một lượt mà code mới vẫn đúng luật.
+
 Chi tiết tham số xem `tools/README.md`. Ba công cụ phải chạy qua trước khi báo xong:
 
 1. **`tools/sync_docs.py`:** tự sinh bảng component trong `docs/architecture.md` và các bảng `docs/generated/*.md`,

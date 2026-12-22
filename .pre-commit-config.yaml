@@ -1,0 +1,38 @@
+# Thiết kế: docs/design/code-structure.md
+#
+# Cổng chất lượng, chạy bằng một lệnh: pre-commit run --all-files
+# Cài một lần: python -m pip install pre-commit && pre-commit install (sau đó mỗi `git commit` tự chạy).
+# Build firmware chậm nên không nằm ở đây: tools/build_all.py.
+#
+# always_run: các tool tự quét cả repo, không nhận danh sách file. verbose: hiện cả cảnh báo của hook đã qua.
+repos:
+  - repo: local
+    hooks:
+      - id: check
+        name: Quy ước, định dạng, docs (check.py)
+        entry: python tools/check.py --diff
+        language: system
+        pass_filenames: false
+        always_run: true
+        verbose: true
+      - id: tidy
+        name: clang-tidy và danh sách nợ
+        entry: python tools/gate.py tidy
+        language: system
+        pass_filenames: false
+        always_run: true
+        verbose: true
+      - id: host
+        name: Host test, GCC
+        entry: python tools/gate.py host
+        language: system
+        pass_filenames: false
+        always_run: true
+        verbose: true
+      - id: host-asan
+        name: Host test, Clang ASan + UBSan
+        entry: python tools/gate.py host-asan
+        language: system
+        pass_filenames: false
+        always_run: true
+        verbose: true

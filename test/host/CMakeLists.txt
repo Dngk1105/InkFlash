@@ -13,6 +13,16 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF) # -std=c++23, không phần mở rộng GNU
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON) # clangd đọc build-host/compile_commands.json cho file */test/*.c và */test/*.cpp
 
+# Sanitizer: lỗi bộ nhớ và undefined behavior làm test chết ngay. Bật bằng `python tools/gate.py host-asan`.
+# GCC của MinGW không có ASan và runtime của UBSan, nên chỉ dùng được -fsanitize-trap (chết mà không in vị trí).
+option(INK_SANITIZE "Build host test với sanitizer" OFF)
+if(INK_SANITIZE AND CMAKE_C_COMPILER_ID MATCHES "Clang")
+    add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -g -O1)
+    add_link_options(-fsanitize=address,undefined)
+elseif(INK_SANITIZE)
+    add_compile_options(-fsanitize=undefined -fsanitize-trap=all -g -O1)
+endif()
+
 if(NOT DEFINED ENV{IDF_PATH})
     message(FATAL_ERROR "Cần biến môi trường IDF_PATH (Unity lấy từ ESP-IDF)")
 endif()
@@ -46,7 +56,7 @@ foreach(list_file ${INK_COMPONENT_LISTS})
         target_compile_options(${test_name} PRIVATE
             -Wall -Wextra -Werror -pedantic
             $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions;-fno-rtti>)
-        if(WIN32)
+        if(WIN32 AND NOT INK_SANITIZE) # ASan của Clang là DLL, không link tĩnh được
             target_link_options(${test_name} PRIVATE -static)
         endif()
         add_test(NAME ${test_name} COMMAND ${test_name})
