@@ -12,7 +12,7 @@ Thư mục chứa các công cụ phát triển phần cứng và phần mềm c
 - `fix_compile_commands.py`: xoá cờ `-m*`, `-f*` khỏi `build/compile_commands.json` để clangd hết báo "Unknown argument"; `idf.py build` tự chạy nó.
 - `figma2ink.py`: Figma → code. `python tools/figma2ink.py sync` kéo Figma, sinh `ink_kit` và mọi view, vẽ mọi trạng thái rồi so với ảnh chuẩn; `accept` nhận ảnh mới. Cần `FIGMA_TOKEN` khi kéo; `build` và `verify` không cần mạng. Code nằm trong `figma2ink_lib/`, dữ liệu trong `design/figma/`, CMake của chương trình vẽ trong `render_view/`. Xem `docs/design/figma-to-code.md`.
 - `figma2ink/make_u8g2_ttf.py`, `figma2ink/make_unifont_ttf.py`: tạo font TTF cho máy thiết kế từ font của firmware.
-- `figma2ink/png2svg.py`: đổi PNG pixel art 1 bit (đen, trắng, trong suốt) thành SVG vector để kéo vào Figma (`python tools/figma2ink/png2svg.py assets/pixel/mascot/*.png -o build-render/svg`). PNG gốc nằm trong `assets/pixel/`.
+- `figma2ink/png2svg.py`: đổi PNG pixel art 1 bit (đen, trắng, trong suốt) thành SVG vector để kéo vào Figma (`python tools/figma2ink/png2svg.py <ảnh>.png -o build-render/svg`).
 - `u8g2_font.py`: chép một font của U8g2 ra file `.c` trong `components/core/ink_ui/fonts/`.
 - `u8g2_font_ttf.py`, `u8g2_font_raster.py`: sinh font `.c` từ font pixel nét thẳng, hoặc từ font có đường cong (FreeType vẽ 1 bit, giải mã lại để so từng pixel).
 - `gate.py`: các cổng chất lượng: clang-tidy, host test (GCC, rồi Clang với sanitizer), stack frame, DIRAM và Stop hook. Chạy cả bộ bằng `pre-commit run --all-files`; nợ có sẵn nằm trong `gate_debt.json` và chỉ được giảm.

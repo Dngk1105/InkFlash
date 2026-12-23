@@ -4,7 +4,7 @@
 Mỗi pixel thành 1 x 1 px. Vector `body` (trắng) phủ cả phần không trong suốt, vector `outline` (đen) nằm trên.
 Chỉ nhận pixel đen, trắng và trong suốt; pixel xám hoặc có màu thì báo lỗi.
 
-    python tools/figma2ink/png2svg.py assets/pixel/mascot/*.png -o build-render/svg
+    python tools/figma2ink/png2svg.py <ảnh>.png -o build-render/svg
 """
 import argparse
 import glob
