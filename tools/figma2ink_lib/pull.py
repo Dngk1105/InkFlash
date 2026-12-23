@@ -322,6 +322,8 @@ def component_entry(simplifier, node, description):
             source = simplifier.names.by_id.get(definition["defaultValue"], ("", {}))[0]
             props[name]["kind"] = "gesture" if source.startswith("gesture/") else "icon"
     entry = {"name": node["name"], "id": node["id"], "props": props}
+    if "@size" in description:
+        entry["sized"] = True
     if "@native" in description:
         entry["native"] = True
         return entry

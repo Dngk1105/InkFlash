@@ -9,6 +9,7 @@
 #include "esp_log.h"
 #include "ink_display_frame.h"
 #include "ink_platform.h"
+#include "ink_system_app.hpp"
 #include "ink_ui.h"
 
 #include <cstdint>
@@ -85,6 +86,21 @@ esp_err_t draw_frame(ink_ui_canvas_t &canvas, const char *tag, ink_display_inten
     const esp_err_t error = lease.submit(ink_platform_now_ms(), intent, flags);
     if (error != ESP_OK) { ESP_LOGE(tag, "submit: %s", esp_err_to_name(error)); }
     return error;
+}
+
+/**
+ * @brief Draw one whole screen of an app: `draw(canvas, rect)` for the content, then the bar; submit.
+ * @par Called from
+ * Main task, from a scene.
+ * @param intent PAGE for another screen, TEXT for new text on the same one, UI for a focus or a small value.
+ * @return As draw_frame().
+ */
+template <class Draw> esp_err_t draw_screen(const char *tag, ink_display_intent_t intent, Draw &&draw) noexcept {
+    const system::FrameOptions options = system::frame_options(intent);
+    return draw_frame(system::canvas(), tag, options.intent, options.flags, [&] {
+        std::forward<Draw>(draw)(&system::canvas(), system::content_rect());
+        system::draw_bar();
+    });
 }
 
 } // namespace ink

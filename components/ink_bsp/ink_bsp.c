@@ -53,6 +53,15 @@ int ink_bsp_vbus_wake_pin(void) {
 }
 #endif
 
+uint8_t ink_bsp_wake_button_mask(void) {
+    const uint64_t pins = ink_bsp_wake_pin_mask();
+    uint8_t        mask = 0;
+    for (size_t i = 0; i < BUTTON_COUNT; i++) {
+        if (pins & (1ULL << s_button_pins[i].pin)) { mask |= (uint8_t)(1U << i); }
+    }
+    return mask;
+}
+
 static ink_drv_gpio_button_t   s_button_drivers[BUTTON_COUNT];
 static ink_hal_button_device_t s_button_devices[BUTTON_COUNT];
 

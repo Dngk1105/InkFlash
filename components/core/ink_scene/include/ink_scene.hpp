@@ -119,6 +119,29 @@ class Scene {
      */
     virtual void on_report(const SceneState &state) const noexcept = 0;
 
+    /**
+     * @brief The gesture asked for with ink::system::capture_gesture() was made; it did not become a command.
+     * @par Called from
+     * Main task (system), once per request.
+     */
+    virtual void on_capture(SceneState &state, const ink_gesture_t &gesture) noexcept = 0;
+
+    /**
+     * @brief What a command does here, for the help sheet.
+     * @par Called from
+     * Main task (system).
+     * @return Text that lives as long as the program; "" = not listed; nullptr = the usual name of a shared command.
+     */
+    [[nodiscard]] virtual const char *label_of(const SceneState &state, ink_keymap_command_t command) const noexcept = 0;
+
+    /**
+     * @brief Text beside the glyph of SELECT at the left end of the bar.
+     * @par Called from
+     * Main task (system), after every draw and every message.
+     * @return Text that lives as long as the program; nullptr = nothing. It must not change while a button is held.
+     */
+    [[nodiscard]] virtual const char *hint_of(const SceneState &state) const noexcept = 0;
+
   protected:
     constexpr explicit Scene(const ink_keymap_table_t *keymap) noexcept : keymap_(keymap) {
     }
@@ -160,6 +183,20 @@ template <class State> class SceneOf : public Scene {
         after_report(scene_state_as<State>(bytes));
     }
 
+    void on_capture(SceneState &bytes, const ink_gesture_t &gesture) noexcept final {
+        State state = scene_state_as<State>(bytes);
+        captured(state, gesture);
+        bytes = scene_state_of(state);
+    }
+
+    [[nodiscard]] const char *label_of(const SceneState &bytes, ink_keymap_command_t command) const noexcept final {
+        return label(scene_state_as<State>(bytes), command);
+    }
+
+    [[nodiscard]] const char *hint_of(const SceneState &bytes) const noexcept final {
+        return hint(scene_state_as<State>(bytes));
+    }
+
   protected:
     constexpr explicit SceneOf(const ink_keymap_table_t *keymap = nullptr) noexcept : Scene(keymap) {
     }
@@ -178,6 +215,25 @@ template <class State> class SceneOf : public Scene {
     /** @brief See Scene::on_report(). Only scenes that draw in two phases override it. */
     virtual void after_report(const State &state) const noexcept {
         (void)state;
+    }
+
+    /** @brief See Scene::on_capture(). Only scenes that ask for a gesture override it. */
+    virtual void captured(State &state, const ink_gesture_t &gesture) noexcept {
+        (void)state;
+        (void)gesture;
+    }
+
+    /** @brief See Scene::label_of(). The default uses the usual names. */
+    [[nodiscard]] virtual const char *label(const State &state, ink_keymap_command_t command) const noexcept {
+        (void)state;
+        (void)command;
+        return nullptr;
+    }
+
+    /** @brief See Scene::hint_of(). The default shows nothing. */
+    [[nodiscard]] virtual const char *hint(const State &state) const noexcept {
+        (void)state;
+        return nullptr;
     }
 };
 

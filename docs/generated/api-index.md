@@ -9,12 +9,13 @@ Danh sách tự sinh từ `components/**/CMakeLists.txt` và `include/`. Thông 
 | `ink_app_flashcard` | `components/apps/ink_app_flashcard` | `ink_app_flashcard.hpp` | `docs/design/app-framework.md` |
 | `ink_app_foundations` | `components/apps/ink_app_foundations` | `ink_app_foundations.hpp` | `docs/design/figma-to-code.md` |
 | `ink_app_home` | `components/apps/ink_app_home` | `ink_app_home.hpp` | `docs/design/app-framework.md` |
+| `ink_app_settings` | `components/apps/ink_app_settings` | `ink_app_settings.hpp` | `docs/design/app-framework.md` |
 | `ink_diag` | `components/ink_diag` | `ink_diag.h` | `docs/design/tasks.md` |
 | `ink_display` | `components/ink_display` | `ink_display.h`, `ink_display_frame.h` | `docs/design/display/display.md` |
 | `ink_input` | `components/ink_input` | `ink_input.h` | `docs/design/input/input.md` |
 | `ink_platform` | `components/ink_platform` | `ink_platform.h` | `docs/design/tasks.md` |
 | `ink_storage` | `components/ink_storage` | `ink_storage.hpp` | `docs/design/data-and-sync.md` |
-| `ink_system` | `components/ink_system` | `ink_system.hpp`, `ink_system_app.hpp`, `ink_system_frame.hpp`, `ink_system_services.hpp` | `docs/design/tasks.md`, `docs/design/app-framework.md` |
+| `ink_system` | `components/ink_system` | `ink_system.hpp`, `ink_system_app.hpp`, `ink_system_frame.hpp`, `ink_system_services.hpp`, `ink_system_text.hpp` | `docs/design/tasks.md`, `docs/design/app-framework.md` |
 | `ink_bar` | `components/core/ink_bar` | `ink_bar.hpp` | `docs/design/app-framework.md` |
 | `ink_display_policy` | `components/core/ink_display_policy` | `ink_display_policy.h`, `ink_display_types.h` | `docs/design/display/display.md` |
 | `ink_display_profile` | `components/core/ink_display_profile` | `ink_display_profile.h` | `docs/design/display/display.md` |
@@ -26,6 +27,7 @@ Danh sách tự sinh từ `components/**/CMakeLists.txt` và `include/`. Thông 
 | `ink_record` | `components/core/ink_record` | `ink_record.hpp` | `docs/design/data-and-sync.md` |
 | `ink_scene` | `components/core/ink_scene` | `ink_scene.hpp` | `docs/design/app-framework.md` |
 | `ink_session` | `components/core/ink_session` | `ink_session.hpp` | `docs/design/wake-session.md` |
+| `ink_settings` | `components/core/ink_settings` | `ink_settings.hpp` | `docs/design/app-framework.md` |
 | `ink_study` | `components/core/ink_study` | `ink_study.hpp` | `docs/design/data-and-sync.md` |
 | `ink_ui` | `components/core/ink_ui` | `ink_ui.h`, `ink_ui.hpp` | `docs/design/ui.md` |
 | `ink_u8g2` | `components/ink_u8g2` | `ink_u8g2.h` | `docs/design/ui.md` |

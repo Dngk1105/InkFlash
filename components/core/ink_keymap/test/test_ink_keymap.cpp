@@ -203,8 +203,47 @@ static void test_wait_mask_ignores_non_button_trigger(void) {
     TEST_ASSERT_EQUAL(INK_GESTURE_WAIT_NONE, ink::keymap_wait_mask(nullptr, app, INK_GESTURE_BUTTON_AB));
 }
 
+/* Purpose: the user's gestures reach the shared commands only; gestures printed on the screen stay.
+ * Does: binds a table with BACK and one app command to bindings where BACK is a double press of A. */
+static void test_bind_changes_shared_commands_only(void) {
+    ink::KeymapBindings bindings = ink::kDefaultBindings;
+    const ink_gesture_t double_a = {INK_GESTURE_MODIFIER_NONE, INK_GESTURE_SOURCE_BUTTON, INK_GESTURE_BUTTON_A,
+                                    INK_GESTURE_TYPE_DOUBLE_PRESS};
+    const ink_gesture_t press_b  = {INK_GESTURE_MODIFIER_NONE, INK_GESTURE_SOURCE_BUTTON, INK_GESTURE_BUTTON_B, INK_GESTURE_TYPE_PRESS};
+    TEST_ASSERT_TRUE(ink::keymap_rebind(bindings, INK_KEYMAP_COMMAND_BACK, double_a));
+    ink_keymap_table_t table{};
+    table.count                    = 2;
+    table.entries[0]               = {ink::kDefaultBindings[INK_KEYMAP_COMMAND_BACK], INK_KEYMAP_COMMAND_BACK};
+    table.entries[1]               = {press_b, INK_KEYMAP_COMMAND_APP_BASE};
+    const ink_keymap_table_t bound = ink::keymap_bind(table, bindings);
+    TEST_ASSERT_TRUE(ink::keymap_same_gesture(double_a, bound.entries[0].gesture));
+    TEST_ASSERT_TRUE(ink::keymap_same_gesture(press_b, bound.entries[1].gesture));
+    TEST_ASSERT_EQUAL(INK_GESTURE_WAIT_DOUBLE, ink::keymap_wait_mask(nullptr, bound, INK_GESTURE_BUTTON_A));
+}
+
+/* Purpose: no command may lose its gesture, whatever the user picks.
+ * Does: gives NEXT the gesture of BACK (they swap), then tries the reserved and the impossible gestures. */
+static void test_rebind_swaps_and_rejects(void) {
+    ink::KeymapBindings bindings = ink::kDefaultBindings;
+    TEST_ASSERT_TRUE(ink::keymap_bindings_valid(bindings));
+    TEST_ASSERT_TRUE(ink::keymap_rebind(bindings, INK_KEYMAP_COMMAND_NEXT, ink::kDefaultBindings[INK_KEYMAP_COMMAND_BACK]));
+    TEST_ASSERT_TRUE(ink::keymap_same_gesture(ink::kDefaultBindings[INK_KEYMAP_COMMAND_NEXT], bindings[INK_KEYMAP_COMMAND_BACK]));
+    TEST_ASSERT_TRUE(ink::keymap_bindings_valid(bindings));
+
+    const ink_gesture_t home = {INK_GESTURE_MODIFIER_NONE, INK_GESTURE_SOURCE_BUTTON, INK_GESTURE_BUTTON_AB,
+                                INK_GESTURE_TYPE_HOLD_AB_SHORT};
+    const ink_gesture_t self = {INK_GESTURE_MODIFIER_A, INK_GESTURE_SOURCE_BUTTON, INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_PRESS};
+    TEST_ASSERT_FALSE(ink::keymap_rebind(bindings, INK_KEYMAP_COMMAND_NEXT, home));
+    TEST_ASSERT_FALSE(ink::keymap_rebind(bindings, INK_KEYMAP_COMMAND_NEXT, self));
+    TEST_ASSERT_FALSE(ink::keymap_rebind(bindings, INK_KEYMAP_COMMAND_APP_BASE, ink::kDefaultBindings[0]));
+    bindings[0] = bindings[1];
+    TEST_ASSERT_FALSE(ink::keymap_bindings_valid(bindings));
+}
+
 int main(void) {
     UNITY_BEGIN();
+    RUN_TEST(test_bind_changes_shared_commands_only);
+    RUN_TEST(test_rebind_swaps_and_rejects);
     RUN_TEST(test_command_codes_are_fixed);
     RUN_TEST(test_lookup_app_table);
     RUN_TEST(test_lookup_unassigned_gesture_is_dropped);

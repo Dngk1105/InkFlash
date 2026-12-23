@@ -24,11 +24,13 @@ components/
   ink_hal/                 interface phần cứng (C23)
   ink_bsp/                 pin map theo board (C23)
   drivers/ink_drv_<chip>/  driver linh kiện (C23)
-  apps/ink_app_<tên>/      app C++23; views/ chứa view C23 sinh từ Figma (*.gen.c, *.gen.h, *.sample.json)
+  apps/ink_app_<tên>/      app C++23; views/ chứa view C23 sinh từ Figma (*.gen.c, *.gen.h)
+design/figma/              thiết kế kéo từ Figma, trạng thái mẫu và ảnh chuẩn của mọi màn
 third_party/               mã nguồn ngoài dạng git submodule; tools/check.py không quét
 templates/                 project ESP-IDF riêng chứa khối mẫu (C23 và C++23), build độc lập
 test/
   host/                    project CMake build core module bằng gcc và g++ trên PC
+  sim/                     firmware thật chạy trên PC với nút, panel, đồng hồ giả; test theo luồng người dùng
   vectors/                 test vector dùng chung mọi nền tảng
 tools/                     script tự động hoá (danh sách đầy đủ tại tools/README.md)
 ```
@@ -75,6 +77,15 @@ Component dài tách file theo nơi code chạy, không theo kích thước (ví
 
 Luật build đặt tập trung trong `cmake/ink.cmake` (`ink_core_component(...)` tự chặn IDF, ép chuẩn và đăng ký host test);
 CMake từng module chỉ gọi hàm chung.
+
+### Firmware giả lập (`test/sim/`)
+
+Host test chỉ phủ core module. `test/sim/` biên dịch cả `main`, `ink_system`, `ink_input`, `ink_storage` và các app bằng gcc; phần giả chỉ là
+ESP-IDF, `ink_display`, `ink_platform` và `ink_bsp`. Mỗi lần chạy là một lần boot, nhận kịch bản bấm nút, in từng frame và ghi lại panel.
+Deep sleep kết thúc chương trình và giữ RTC memory trong thư mục, nên lần chạy sau là lần wake.
+
+Sim bắt được lỗi luồng, lỗi lưu và lỗi vẽ thừa. Sim không thay được board: waveform, ghosting, stack và thời gian ghi flash vẫn phải đo
+trên máy thật.
 
 ### Giao tiếp giữa các tầng
 
@@ -126,8 +137,9 @@ hoặc public header thì lần ngược chính xác các file cần xem lại.
 
 ### Công cụ đồng bộ và kiểm tra
 
-Trước khi commit chạy một lệnh: `pre-commit run --all-files`. Lệnh này gọi `tools/check.py --diff`, `clang-tidy` và host
-test hai lượt (GCC, rồi Clang với sanitizer). `tools/build_all.py` thêm phần chậm: build firmware, stack frame, DIRAM.
+Trước khi commit chạy một lệnh: `pre-commit run --all-files`. Lệnh này gọi `tools/check.py --diff`, `clang-tidy`, host
+test hai lượt (GCC, rồi Clang với sanitizer), so mọi màn với ảnh chuẩn (`tools/figma2ink.py verify`) và chạy các luồng người dùng trên
+firmware giả lập (`test/sim/test_sim.py`). `tools/build_all.py` thêm phần chậm: build firmware, stack frame, DIRAM.
 
 Kết quả `clang-tidy` và stack frame được so với danh sách lỗi cũ `tools/gate_debt.json`. Lỗi có trong danh sách được bỏ
 qua, lỗi mới bị chặn. Danh sách chỉ được ngắn đi, nên không phải sửa hết code cũ một lượt mà code mới vẫn đúng luật.

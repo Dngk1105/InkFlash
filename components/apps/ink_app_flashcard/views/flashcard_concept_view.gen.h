@@ -1,10 +1,19 @@
-/* Generated from Figma: design/figma/snapshot.json; hash: sha256:6e601d67e0fa3a4d */
+/* Generated from Figma: design/figma/snapshot.json; hash: sha256:b0627def0220fe0c */
 /* Design: docs/design/figma-to-code.md */
 #pragma once
 
 /* Layout flashcard_concept. Do not edit: edit Figma, then run tools/figma2ink.py sync. */
 #include "ink_kit.h"
 #include <stdint.h>
+
+#define FLASHCARD_CONCEPT_VIEW_TERM_PORTRAIT_WIDTH   208 /**< px */
+#define FLASHCARD_CONCEPT_VIEW_TERM_PORTRAIT_HEIGHT  51  /**< px */
+#define FLASHCARD_CONCEPT_VIEW_TERM_LANDSCAPE_WIDTH  239 /**< px */
+#define FLASHCARD_CONCEPT_VIEW_TERM_LANDSCAPE_HEIGHT 51  /**< px */
+#define FLASHCARD_CONCEPT_VIEW_BODY_PORTRAIT_WIDTH   208 /**< px */
+#define FLASHCARD_CONCEPT_VIEW_BODY_PORTRAIT_HEIGHT  151 /**< px */
+#define FLASHCARD_CONCEPT_VIEW_BODY_LANDSCAPE_WIDTH  239 /**< px */
+#define FLASHCARD_CONCEPT_VIEW_BODY_LANDSCAPE_HEIGHT 110 /**< px */
 
 #ifdef __cplusplus
 extern "C" {

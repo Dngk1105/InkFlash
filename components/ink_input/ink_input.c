@@ -173,6 +173,12 @@ esp_err_t ink_input_set_gesture_config(const ink_gesture_config_t *config) {
     return ESP_OK;
 }
 
+esp_err_t ink_input_set_hold_short_ms(uint32_t hold_short_ms) {
+    ink_gesture_config_t config = s_default_gesture_config;
+    config.hold_short_ms        = hold_short_ms;
+    return ink_input_set_gesture_config(&config);
+}
+
 esp_err_t ink_input_set_wait_mask(ink_gesture_button_t button, ink_gesture_wait_mask_t wait_mask) {
     if (s_buttons == nullptr) { return ESP_ERR_INVALID_STATE; }
     if (ink_gesture_set_wait_mask(&s_gesture_state, button, wait_mask) != INK_GESTURE_OK) { return ESP_ERR_INVALID_ARG; }

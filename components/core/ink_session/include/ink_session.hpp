@@ -88,6 +88,14 @@ class Session {
      */
     [[nodiscard]] std::expected<SessionOutput, SessionError> handle(const SessionEvent &event) noexcept;
 
+    /**
+     * @brief Change the idle time; the next event uses it.
+     * @par Called from
+     * Main task, when the setting changes.
+     * @param idle_ms 0 is ignored.
+     */
+    void set_idle(uint32_t idle_ms) noexcept;
+
     /** @brief Current phase. */
     [[nodiscard]] SessionPhase phase() const noexcept {
         return phase_;

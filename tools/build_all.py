@@ -3,7 +3,8 @@
 
     python tools/build_all.py
 
-Các bước: tools/check.py → clang-tidy và host test (tools/gate.py) → vẽ mọi màn và so ảnh chuẩn (tools/figma2ink.py) →
+Các bước: tools/check.py → clang-tidy và host test (tools/gate.py) → luồng người dùng trên firmware giả lập
+(test/sim/) → vẽ mọi màn và so ảnh chuẩn (tools/figma2ink.py) →
 build templates/ → build firmware (thêm board BB1) → stack
 frame và DIRAM (tools/gate.py).
 Dừng ở bước đầu tiên lỗi.
@@ -33,6 +34,7 @@ def main():
     run("clang-tidy", [sys.executable, "tools/gate.py", "tidy"])
     run("Host test, GCC", [sys.executable, "tools/gate.py", "host"])
     run("Host test, sanitizer", [sys.executable, "tools/gate.py", "host-asan"])
+    run("Luồng người dùng trên firmware giả lập", [sys.executable, "test/sim/test_sim.py"], env)
     run("So mọi màn với ảnh chuẩn", [sys.executable, "tools/figma2ink.py", "verify"], env)
 
     idf = shutil.which("idf.py") or shutil.which("idf.py.exe")

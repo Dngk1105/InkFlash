@@ -85,13 +85,10 @@ ink::DeckRecord make_deck(uint32_t id, std::string_view name) {
 
 ink::CardRecord make_card(uint64_t id, uint32_t deck_id, std::string_view front, std::string_view back, uint8_t flags = 0u) {
     ink::CardRecord c{};
-    c.card_id   = id;
-    c.deck_id   = deck_id;
-    c.flags     = flags;
-    c.front_len = static_cast<uint8_t>(std::min(front.size(), ink::kCardFrontMaxBytes));
-    c.back_len  = static_cast<uint8_t>(std::min(back.size(), ink::kCardBackMaxBytes));
-    std::memcpy(c.front.data(), front.data(), c.front_len);
-    std::memcpy(c.back.data(), back.data(), c.back_len);
+    c.card_id = id;
+    c.deck_id = deck_id;
+    c.flags   = flags;
+    TEST_ASSERT_TRUE(ink::card_set_texts(c, {front, {}, back, {}, {}}));
     return c;
 }
 
@@ -409,11 +406,79 @@ static void test_reload_merges_duplicates(void) {
     TEST_ASSERT_EQUAL_UINT32(1u, static_cast<uint32_t>(g_session.deck_count()));
     TEST_ASSERT_EQUAL_MEMORY("New", g_session.deck_at(0u)->name.data(), 3u);
     TEST_ASSERT_EQUAL_UINT16(1u, g_session.total_due_count());
-    TEST_ASSERT_EQUAL_MEMORY("new", g_session.current_card()->record.front.data(), 3u);
+    TEST_ASSERT_EQUAL_MEMORY("new", g_session.current_card()->record.text.data(), 3u);
+}
+
+/* Purpose: the screens must show the same numbers the due queue works with.
+ * Does: five cards of two decks, one rated Again, one Good; checks the counts now and a day later. */
+static void test_counts_for_the_screens(void) {
+    g_storage.decks[0]   = make_deck(1u, "A");
+    g_storage.decks[1]   = make_deck(2u, "B");
+    g_storage.deck_count = 2u;
+    for (uint8_t i = 0u; i < 5u; ++i) { g_storage.cards[i] = make_card(i + 1u, i < 3u ? 1u : 2u, "t", "b"); }
+    g_storage.card_count = 5u;
+    g_session.reload();
+
+    TEST_ASSERT_EQUAL_UINT16(0u, g_session.preview_days(ink::FsrsRating::Again));
+    const uint16_t good_days = g_session.preview_days(ink::FsrsRating::Good);
+    TEST_ASSERT_GREATER_THAN_UINT16(0u, good_days);
+    TEST_ASSERT_GREATER_THAN_UINT16(good_days, g_session.preview_days(ink::FsrsRating::Easy));
+
+    TEST_ASSERT_TRUE(g_session.rate(ink::FsrsRating::Again).has_value());
+    TEST_ASSERT_EQUAL_UINT16(good_days, g_session.rate(ink::FsrsRating::Good)->next_interval_days);
+    const ink::DeckCounts counts = g_session.counts_for_deck(1u);
+    TEST_ASSERT_EQUAL_UINT16(3u, counts.total);
+    TEST_ASSERT_EQUAL_UINT16(1u, counts.fresh);
+    TEST_ASSERT_EQUAL_UINT16(1u, counts.learning);
+    TEST_ASSERT_EQUAL_UINT16(0u, counts.review);
+    TEST_ASSERT_EQUAL_UINT16(g_session.due_count_for_deck(1u), counts.fresh + counts.learning + counts.review);
+    TEST_ASSERT_EQUAL_UINT16(0u, g_session.counts_for_deck(9u).total);
+    TEST_ASSERT_EQUAL_UINT16(4u, g_session.tomorrow_count()); /* all but the one rated Good */
+
+    g_clock.now_s += good_days * 86400u;
+    TEST_ASSERT_EQUAL_UINT16(5u, g_session.tomorrow_count());
+}
+
+/* Purpose: "last studied" and the hard card must be the same after a reboot, which only has the log.
+ * Does: studies on two days, reloads, asks again; then looks at them three days later. */
+static void test_last_day_and_hard_card(void) {
+    g_storage.decks[0]   = make_deck(1u, "A");
+    g_storage.deck_count = 1u;
+    for (uint8_t i = 0u; i < 4u; ++i) { g_storage.cards[i] = make_card(i + 1u, 1u, "t", "b"); }
+    g_storage.card_count = 4u;
+    g_session.reload();
+    TEST_ASSERT_EQUAL_UINT16(0u, g_session.last_day().reviewed);
+    TEST_ASSERT_NULL(g_session.hard_card());
+
+    TEST_ASSERT_TRUE(g_session.rate(ink::FsrsRating::Good).has_value()); /* card 1, first day */
+    g_clock.now_s += 86400u;
+    TEST_ASSERT_TRUE(g_session.rate(ink::FsrsRating::Hard).has_value()); /* card 2 */
+    g_clock.now_s += 60u;
+    TEST_ASSERT_TRUE(g_session.rate(ink::FsrsRating::Again).has_value()); /* card 3 */
+    g_clock.now_s += 60u;
+    TEST_ASSERT_TRUE(g_session.rate(ink::FsrsRating::Easy).has_value()); /* card 4 */
+
+    for (int pass = 0; pass < 2; pass++) {
+        const ink::StudyDay day = g_session.last_day();
+        TEST_ASSERT_EQUAL_UINT16(3u, day.reviewed);
+        TEST_ASSERT_EQUAL_UINT16(2u, day.remembered);
+        TEST_ASSERT_EQUAL_UINT32(0u, day.days_ago);
+        TEST_ASSERT_EQUAL_UINT64(3u, g_session.hard_card()->record.card_id);
+        g_session.reload();
+    }
+    g_clock.now_s += 3u * 86400u;
+    TEST_ASSERT_EQUAL_UINT32(3u, g_session.last_day().days_ago);
+    std::array<char, 48> text{};
+    ink::study_day_text(g_session.last_day(), text);
+    TEST_ASSERT_EQUAL_STRING("Lần cuối: 3 ngày trước, 3 thẻ", text.data());
+    ink::study_day_text({}, text);
+    TEST_ASSERT_EQUAL_STRING("Chưa học lần nào", text.data());
 }
 
 int main(void) {
     UNITY_BEGIN();
+    RUN_TEST(test_counts_for_the_screens);
+    RUN_TEST(test_last_day_and_hard_card);
     RUN_TEST(test_empty_storage);
     RUN_TEST(test_reload_select_deck_and_deleted_card);
     RUN_TEST(test_rate_all_ratings_and_replay);

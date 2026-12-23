@@ -9,7 +9,7 @@ flowchart LR
     User["Người dùng (2 nút bấm + E-ink + Audio)"] <--> Device["InkFlash Firmware (ESP32-S3 / ESP-IDF v6.1)"]
     Power["Pin LiPo / USB-C"] --> Device
     Figma["Figma (1-bit Pixel UI)"] -->|tools/figma2ink.py| Device
-    Host["PC Host Test (GCC + Unity)"] <-->|test/host| Device
+    Host["PC Host Test (GCC + Unity)"] <-->|test/host, test/sim| Device
     Camera["Camera / iPhone (Vision Test)"] -->|tools/vision_test| Device
 ```
 

@@ -8,23 +8,52 @@
  * system is a single instance, so scenes call it through free functions (link-time DI, docs/design/principles.md 7).
  */
 #include "esp_err.h"
-#include "ink_keymap_types.h"
+#include "ink_keymap.hpp"
+#include "ink_display_types.h"
+#include "ink_kit.h"
 #include "ink_scene.hpp"
 #include "ink_system_services.hpp"
+#include "ink_system_text.hpp"
 #include "ink_ui.h"
 
 #include <cstdint>
+#include <optional>
 #include <span>
 
 namespace ink {
 
 inline constexpr uint32_t kKeepAwakeMaxMs = 30000; /**< longest wake extension of one system::keep_awake() call, ms */
 
+/** @return Command number `index` of an app, for gestures that keep their button because the screen names it. */
+constexpr ink_keymap_command_t app_command(uint8_t index) noexcept {
+    return static_cast<ink_keymap_command_t>(INK_KEYMAP_COMMAND_APP_BASE + index);
+}
+
+/** App table of most apps: the shared commands NEXT, PREV, SELECT and BACK, whatever gesture the user gave them. */
+inline constexpr ink_keymap_table_t kSharedAppTable = {
+    .count = 4,
+    .entries =
+        {
+                  {.gesture = kDefaultBindings[INK_KEYMAP_COMMAND_PREV], .command = INK_KEYMAP_COMMAND_PREV},
+                  {.gesture = kDefaultBindings[INK_KEYMAP_COMMAND_NEXT], .command = INK_KEYMAP_COMMAND_NEXT},
+                  {.gesture = kDefaultBindings[INK_KEYMAP_COMMAND_BACK], .command = INK_KEYMAP_COMMAND_BACK},
+                  {.gesture = kDefaultBindings[INK_KEYMAP_COMMAND_SELECT], .command = INK_KEYMAP_COMMAND_SELECT},
+                  },
+};
+
 /* ---- Declared by the app ---- */
+
+/** Part of Home that belongs to the app in focus. Set one of the three; texts built at run time go into `text`. */
+struct HomeSlot {
+    std::optional<ink_kit_home_slot_message_t> message; /**< a title and a few words */
+    std::optional<ink_kit_home_slot_count_t>   count;   /**< a large number and two lines of numbers */
+    std::optional<ink_kit_home_slot_word_t>    word;    /**< a word and its meaning */
+    TextPool<384>                              text;
+};
 
 /**
  * One app: lifecycle calls, app table and scenes. The list of apps is fixed at build time (main.cpp). Every app is a
- * static object that owns its scenes and its canvases as fields; never copied, never deleted through App.
+ * static object that owns its scenes as fields; never copied, never deleted through App.
  */
 class App {
   public:
@@ -32,7 +61,7 @@ class App {
     App &operator=(const App &) = delete;
 
     /**
-     * @brief Open the app: set up what the scenes share (canvases...), restore the app-level state.
+     * @brief Open the app: set up what the scenes share, restore the app-level state.
      * @par Called from
      * Main task (system), after the display started.
      * @param snapshot App-level state written by save() before sleep; empty = fresh open.
@@ -64,10 +93,19 @@ class App {
      */
     [[nodiscard]] virtual std::span<Scene *const> scenes() const noexcept = 0;
 
-    /** @return Short label of a command in the bar; "" = none. The default has no labels. */
-    [[nodiscard]] virtual const char *command_label(ink_keymap_command_t command) const noexcept {
-        (void)command;
-        return "";
+    /**
+     * @brief Fill the slot Home shows while this app has the focus. The app may be closed: use only the services. The
+     *        default shows the name.
+     * @par Called from
+     * Main task (Home).
+     */
+    virtual void fill_home_slot(HomeSlot &slot) const noexcept {
+        slot.message = {.title = name_, .body = ""};
+    }
+
+    /** @return 15 px icon shown by Home; nullptr = none. */
+    [[nodiscard]] const ink_ui_bitmap_t *icon() const noexcept {
+        return icon_;
     }
 
     /** @return Name shown by Home. */
@@ -75,27 +113,22 @@ class App {
         return name_;
     }
 
-    /** @return Default gestures of the app's commands; maps BACK. */
+    /** @return Gestures of the app's commands; maps BACK. */
     [[nodiscard]] const ink_keymap_table_t &app_table() const noexcept {
         return app_table_;
     }
 
-    /** @return True when the app draws the bar with system::draw_bar(); system then keeps it up to date. */
-    [[nodiscard]] bool shows_bar() const noexcept {
-        return shows_bar_;
-    }
-
   protected:
-    constexpr App(const char *name, const ink_keymap_table_t &app_table, bool shows_bar) noexcept
-        : name_(name), app_table_(app_table), shows_bar_(shows_bar) {
+    constexpr App(const char *name, const ink_ui_bitmap_t *icon, const ink_keymap_table_t &app_table = kSharedAppTable) noexcept
+        : name_(name), icon_(icon), app_table_(app_table) {
     }
 
     ~App() = default;
 
   private:
     const char               *name_;
+    const ink_ui_bitmap_t    *icon_;
     const ink_keymap_table_t &app_table_;
-    bool                      shows_bar_;
 };
 
 } // namespace ink
@@ -175,19 +208,58 @@ void reset_scenes() noexcept;
  */
 [[nodiscard]] const App *app_at(uint8_t app_index) noexcept;
 
-/**
- * @brief Draw the bar (gesture pictures, labels) into the frame `canvas` is bound to. Call it in every whole-screen draw
- *        of an app with shows_bar(), before submit.
- * @par Called from
- * Main task, from a scene.
- */
-void draw_bar(ink_ui_canvas_t &canvas) noexcept;
+/* ---- Screen ---- */
+/* One canvas for all apps, turned the way the user chose. Draw with ink::draw_screen() (ink_system_frame.hpp). */
+
+/** @brief The canvas; bound to a frame only while ink::draw_screen() runs. @par Called from Main task, from a scene. */
+[[nodiscard]] ink_ui_canvas_t &canvas() noexcept;
+
+/** @brief Area for the content. @return The part of the canvas an app draws into: everything but the bar, or everything when the bar is
+ * hidden. */
+[[nodiscard]] ink_ui_rect_t content_rect() noexcept;
+
+/** @brief Glyph for a hint. @return Glyph of the gesture the user gave to a shared command, for hints on the screen; none for other
+ * commands. */
+[[nodiscard]] ink_kit_gesture_t gesture_glyph(ink_keymap_command_t command) noexcept;
+
+/** Intent and INK_DISPLAY_FLAG_* of one frame. */
+struct FrameOptions {
+    ink_display_intent_t intent;
+    uint8_t              flags;
+};
+
+/** @brief Options of the next frame. @return What ink::draw_screen() submits with: `intent`, or a window redraw when a layer of system just
+ * closed. */
+[[nodiscard]] FrameOptions frame_options(ink_display_intent_t intent) noexcept;
+
+/** @brief Draw the bar into the frame the canvas is bound to. ink::draw_screen() calls it. */
+void draw_bar() noexcept;
 
 /**
- * @brief Show a short text in the bar in place of the button labels until the next gesture.
+ * @brief Show a short text at the left end of the bar until the next gesture.
  * @param text Must live until the next gesture (string literal); nullptr = none.
  */
 void notice(const char *text) noexcept;
+
+/* ---- Settings ---- */
+
+/**
+ * @brief Use the settings in services().settings: orientation, bar, idle time, hold time, gestures. The scene redraws
+ *        itself afterwards.
+ * @par Called from
+ * Main task, from the Settings app after SettingsStore::save().
+ */
+void apply_settings() noexcept;
+
+/**
+ * @brief Give the next gesture to captured() of the scene on top instead of looking up its command. Every kind of
+ *        gesture is recognized meanwhile. The two system gestures of A+B still work and end it, as does a scene change.
+ * @par Called from
+ * Main task, from a scene.
+ */
+void capture_gesture() noexcept;
+
+/* ---- Sleep, display ---- */
 
 /** @brief Save and go to deep sleep now (the sleep item of Home); returns at once, sleep follows the display report. */
 void sleep() noexcept;

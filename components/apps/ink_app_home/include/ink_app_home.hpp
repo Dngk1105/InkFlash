@@ -2,10 +2,8 @@
 #pragma once
 
 /*
- * Home: the first app of the list (apps[0]). A room has one mascot per app (the sleep mascot puts the device to
- * sleep), then come the apps without a mascot; a help popup lists the gestures. system opens Home at boot, on
- * HOLD_AB_SHORT, and when BACK leaves the root scene of another app. The screens come from the Figma page 04 Home;
- * portrait only.
+ * Home: the first app of the list (apps[0]). A menu of the other apps and Sleep; above it, a slot the app in focus fills
+ * with its own numbers. system opens Home at boot, on HOLD_AB_SHORT, and when BACK leaves the root scene of another app.
  */
 #include "ink_system_app.hpp"
 

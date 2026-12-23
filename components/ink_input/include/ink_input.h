@@ -81,6 +81,15 @@ bool ink_input_progress(ink_gesture_progress_t *out_progress);
 esp_err_t ink_input_set_gesture_config(const ink_gesture_config_t *config);
 
 /**
+ * @brief Change only the short hold threshold; the other thresholds keep their defaults.
+ * @par Called from
+ * Main task (system), at boot and when the setting changes.
+ * @retval ESP_ERR_INVALID_STATE not started.
+ * @retval ESP_ERR_INVALID_ARG the threshold does not fit between the others; the old config stays.
+ */
+esp_err_t ink_input_set_hold_short_ms(uint32_t hold_short_ms);
+
+/**
  * @brief Set the wait mask of one button.
  * @par Called from
  * Main task (system, when an app opens or the scene changes).

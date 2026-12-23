@@ -16,6 +16,7 @@
 #include <cstring>
 #include <optional>
 #include <span>
+#include <utility>
 
 namespace ink::system {
 namespace {
@@ -134,37 +135,61 @@ void AppHost::open_home() noexcept {
 
 /* ---- Gestures ---- */
 
-/* HOLD_AB_SHORT and HOLD_AB_LONG belong to system; every other gesture becomes a command for the scene on top. */
+/* HOLD_AB_SHORT and HOLD_AB_LONG belong to system; every other gesture is for the scene on top or the help sheet. */
 void AppHost::handle_gesture(const ink_gesture_t &gesture) noexcept {
     if (app_ == nullptr) { return; } /* a button pressed before the boot message was handled */
     /* Saving: nothing may draw over the background frame. */
     if (!sleep_.session_active()) { return; }
     bar_.on_gesture(gesture, ink_platform_now_ms()); /* before the command: the frame it draws shows the gesture */
-    if (gesture.type == INK_GESTURE_TYPE_HOLD_AB_SHORT) {
-        if (app_ != apps_[0]) { open_home(); } /* already in Home: ignored (docs/design/input/input.md) */
-        return;
-    }
     if (gesture.type == INK_GESTURE_TYPE_HOLD_AB_LONG) {
         sleep_.run_session(ink::SessionEventType::Sleep, 0);
         return;
     }
+    if (gesture.type == INK_GESTURE_TYPE_HOLD_AB_SHORT && app_ != apps_[0]) {
+        open_home();
+        return;
+    }
     const std::optional<TopScene> top = top_scene();
     if (!top) { return; }
-    const std::optional<ink_keymap_command_t> command = ink::keymap_lookup(top->scene.keymap(), app_->app_table(), gesture);
-    if (!command) { return; }
-    run_command(*top, *command);
+    if (is_help_open_) {
+        /* In Home, HOLD_AB_SHORT has nothing else to do than close the sheet (docs/design/input/input.md). */
+        if (gesture.type == INK_GESTURE_TYPE_HOLD_AB_SHORT
+            || ink::keymap_same_gesture(gesture, bindings_[INK_KEYMAP_COMMAND_HELP])
+            || ink::keymap_same_gesture(gesture, bindings_[INK_KEYMAP_COMMAND_BACK])) {
+            close_help();
+        }
+        return;
+    }
+    if (gesture.type != INK_GESTURE_TYPE_HOLD_AB_SHORT) { run_gesture(*top, gesture); }
 }
 
-/* Hand `command` to the scene on top on a copy of its state. The copy is written back only if the level of the scene
- * is still the same scene: a push from the scene keeps its change, a pop or replace of its own level drops it, so a
- * write-back never lands on another scene's state. An unhandled BACK pops the scene. */
-void AppHost::run_command(const TopScene &top, ink_keymap_command_t command) noexcept {
+void AppHost::run_gesture(const TopScene &top, const ink_gesture_t &gesture) noexcept {
+    if (is_capturing_) {
+        is_capturing_ = false;
+        refresh_keymap();
+        call_scene(top, [&](ink::SceneState &state) { top.scene.on_capture(state, gesture); });
+        return;
+    }
+    const std::optional<ink_keymap_command_t> command = ink::keymap_lookup(&scene_table_, app_table_, gesture);
+    if (!command) { return; }
+    if (*command == INK_KEYMAP_COMMAND_HELP) {
+        open_help();
+        return;
+    }
+    bool done = false;
+    call_scene(top, [&](ink::SceneState &state) { done = top.scene.on_command(state, *command); });
+    if (!done && *command == INK_KEYMAP_COMMAND_BACK) { go_back(); }
+}
+
+/* Run `call` on a copy of the scene state. The copy is written back only if the level of the scene is still the same
+ * scene: a push from the scene keeps its change, a pop or replace of its own level drops it, so a write-back never lands
+ * on another scene's state. */
+template <class Call> void AppHost::call_scene(const TopScene &top, Call &&call) noexcept {
     ink::SceneState state = top.state;
     changed_from_         = ink::kSceneStackMax;
     const ink::App *app   = app_;
-    const bool      done  = top.scene.on_command(state, command);
+    std::forward<Call>(call)(state);
     if (app_ == app && top.index < changed_from_ && top.index < stack_.depth()) { stack_.at(top.index)->state = state; }
-    if (!done && command == INK_KEYMAP_COMMAND_BACK) { go_back(); }
 }
 
 void AppHost::handle_gestures(const ink_gesture_output_t &gestures) noexcept {
@@ -183,16 +208,54 @@ void AppHost::handle_display_report(const ink_display_report_t &report) noexcept
     if (const std::optional<TopScene> top = top_scene()) { top->scene.on_report(top->state); }
 }
 
-/* ---- Labels of the bar ---- */
+/* ---- Bar ---- */
 
 bool AppHost::bar_refresh_allowed() const noexcept {
-    return app_ != nullptr && app_->shows_bar() && !wait_report_;
+    return app_ != nullptr && !wait_report_;
 }
 
-std::optional<BarLabels> AppHost::bar_labels() noexcept {
+BarHint AppHost::bar_hint() noexcept {
     const std::optional<TopScene> top = top_scene();
-    if (!top) { return std::nullopt; }
-    return BarLabels{.scene_table = top->scene.keymap(), .app_table = &app_->app_table(), .app = app_};
+    if (!top || is_help_open_) { return {}; }
+    return {.text = top->scene.hint_of(top->state), .glyph = ink_kit_gesture_of(bindings_[INK_KEYMAP_COMMAND_SELECT])};
+}
+
+/* ---- Keymap ---- */
+
+void AppHost::set_keymap(const ink::KeymapBindings &bindings, uint16_t hold_short_ms) noexcept {
+    bindings_      = bindings;
+    hold_short_ms_ = hold_short_ms;
+    refresh_keymap();
+}
+
+const ink_gesture_t *AppHost::binding(ink_keymap_command_t command) const noexcept {
+    return command < bindings_.size() ? &bindings_[command] : nullptr;
+}
+
+/* Put the user's gestures into the table of the open app and copy the one of the scene on top, then tell input which gestures need
+ * waiting (double press, modifier): those in use, or all of them while a scene captures a gesture. */
+void AppHost::refresh_keymap() noexcept {
+    const std::optional<TopScene> top = top_scene();
+    if (!top) { return; }
+    app_table_ = ink::keymap_bind(app_->app_table(), bindings_);
+    if (app_table_.count < INK_KEYMAP_ENTRY_MAX) {
+        app_table_.entries[app_table_.count++] = {.gesture = bindings_[INK_KEYMAP_COMMAND_HELP], .command = INK_KEYMAP_COMMAND_HELP};
+    }
+    const ink_keymap_table_t *scene_table = top->scene.keymap();
+    scene_table_                          = scene_table != nullptr ? *scene_table : ink_keymap_table_t{};
+
+    constexpr std::array<ink_gesture_button_t, INK_GESTURE_BUTTON_COUNT> buttons = {INK_GESTURE_BUTTON_A, INK_GESTURE_BUTTON_B};
+    for (const ink_gesture_button_t button : buttons) {
+        const ink_gesture_wait_mask_t mask = is_capturing_
+            ? static_cast<ink_gesture_wait_mask_t>(INK_GESTURE_WAIT_DOUBLE | INK_GESTURE_WAIT_MODIFIER)
+            : ink::keymap_wait_mask(&scene_table_, app_table_, button);
+        ESP_ERROR_CHECK_WITHOUT_ABORT(ink_input_set_wait_mask(button, mask));
+    }
+}
+
+void AppHost::start_capture() noexcept {
+    is_capturing_ = true;
+    refresh_keymap();
 }
 
 /* ---- Scenes ---- */
@@ -245,25 +308,16 @@ std::optional<AppHost::TopScene> AppHost::top_scene() noexcept {
     return TopScene{.scene = *app_->scenes()[entry->scene_id], .state = entry->state, .index = static_cast<uint8_t>(stack_.depth() - 1)};
 }
 
-/* Tell input which gestures need waiting (double press, modifier) for the app table and the scene table on top. */
-void AppHost::refresh_wait_masks() noexcept {
-    const std::optional<TopScene> top = top_scene();
-    if (!top) { return; }
-    constexpr std::array<ink_gesture_button_t, INK_GESTURE_BUTTON_COUNT> buttons = {INK_GESTURE_BUTTON_A, INK_GESTURE_BUTTON_B};
-    for (const ink_gesture_button_t button : buttons) {
-        const ink_gesture_wait_mask_t mask = ink::keymap_wait_mask(top->scene.keymap(), app_->app_table(), button);
-        ESP_ERROR_CHECK_WITHOUT_ABORT(ink_input_set_wait_mask(button, mask));
-    }
-}
-
-/* The stack just changed: drop the pending after_report(), let a pushed or replaced scene enter, update the wait masks,
- * draw. */
+/* The stack just changed: drop what belonged to the old scene (pending after_report(), capture, help sheet), let a pushed
+ * or replaced scene enter, update the keymap, draw. */
 void AppHost::show_top_scene(bool call_enter) noexcept {
     const std::optional<TopScene> top = top_scene();
     if (!top) { return; }
-    wait_report_ = false;
+    wait_report_  = false;
+    is_capturing_ = false;
+    is_help_open_ = false;
     if (call_enter) { top->scene.on_enter(top->state, false); }
-    refresh_wait_masks();
+    refresh_keymap();
     top->scene.on_draw(top->state);
 }
 
@@ -273,8 +327,10 @@ void AppHost::close() noexcept {
     sleep_.save_app_slot();
     app_->stop();
     ink_diag_app_stopped(app_->name());
-    app_         = nullptr;
-    wait_report_ = false;
+    app_          = nullptr;
+    wait_report_  = false;
+    is_capturing_ = false;
+    is_help_open_ = false;
     mark_changed(0);
 }
 
@@ -329,6 +385,15 @@ const App *app_at(uint8_t app_index) noexcept {
 
 void wait_report(bool wait) noexcept {
     s_system.apps().set_wait_report(wait);
+}
+
+void capture_gesture() noexcept {
+    s_system.apps().start_capture();
+}
+
+ink_kit_gesture_t gesture_glyph(ink_keymap_command_t command) noexcept {
+    const ink_gesture_t *gesture = s_system.apps().binding(command);
+    return gesture != nullptr ? ink_kit_gesture_of(*gesture) : ink_kit_gesture_t{INK_KIT_GESTURE_NONE};
 }
 
 } // namespace ink::system

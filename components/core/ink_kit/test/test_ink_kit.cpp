@@ -8,6 +8,7 @@
 #include <array>
 #include <bit>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 
 namespace {
@@ -105,7 +106,7 @@ static void test_word_layout(void) {
     TEST_ASSERT_EQUAL_STRING("acknowledge-\nment", out.data());
     TEST_ASSERT_EQUAL(INK_KIT_WORD_TITLE_FIT_SMALL, ink_kit_word_layout(&s_canvas, "acknowledgement", 208, out.data(), out.size()));
     TEST_ASSERT_EQUAL_STRING("acknowledgement", out.data());
-    (void)ink_kit_word_layout(&s_canvas, "ngắn", 208, out.data(), 4); /* "ng", then "ắ" needs 3 bytes */
+    (void)ink_kit_word_layout(&s_canvas, "ngắn", 208, out.data(), 4); /* the third letter needs 3 bytes */
     TEST_ASSERT_EQUAL_STRING("ng", out.data());
 }
 
@@ -136,8 +137,69 @@ static void test_orientation_comes_from_the_canvas(void) {
     TEST_ASSERT_EQUAL_INT16(176, ink_kit_rating_grid(&s_canvas, ink_kit_rect(263, 48, 367, 224), &kGrid).height);
 }
 
+/* Purpose: every gesture the buttons can make has its own glyph.
+ * Does: asks for the glyph of each type on each button; each must be one new bit. */
+static void test_every_gesture_has_one_glyph(void) {
+    ink_kit_gesture_t seen = INK_KIT_GESTURE_IDLE;
+    const auto        add  = [&](ink_gesture_modifier_t modifier, ink_gesture_button_t button, ink_gesture_type_t type) {
+        const ink_kit_gesture_t glyph = ink_kit_gesture_of({modifier, INK_GESTURE_SOURCE_BUTTON, button, type});
+        TEST_ASSERT_EQUAL(1, std::popcount(glyph));
+        TEST_ASSERT_EQUAL(0, seen & glyph);
+        seen |= glyph;
+    };
+    for (const ink_gesture_button_t button : {INK_GESTURE_BUTTON_A, INK_GESTURE_BUTTON_B}) {
+        for (const ink_gesture_type_t type : {INK_GESTURE_TYPE_PRESS, INK_GESTURE_TYPE_DOUBLE_PRESS, INK_GESTURE_TYPE_HOLD_SHORT,
+                                              INK_GESTURE_TYPE_HOLD, INK_GESTURE_TYPE_HOLD_LONG}) {
+            add(INK_GESTURE_MODIFIER_NONE, button, type);
+        }
+    }
+    add(INK_GESTURE_MODIFIER_A, INK_GESTURE_BUTTON_B, INK_GESTURE_TYPE_PRESS);
+    add(INK_GESTURE_MODIFIER_B, INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_PRESS);
+    add(INK_GESTURE_MODIFIER_NONE, INK_GESTURE_BUTTON_AB, INK_GESTURE_TYPE_PRESS);
+    add(INK_GESTURE_MODIFIER_NONE, INK_GESTURE_BUTTON_AB, INK_GESTURE_TYPE_HOLD_AB_SHORT);
+    add(INK_GESTURE_MODIFIER_NONE, INK_GESTURE_BUTTON_AB, INK_GESTURE_TYPE_HOLD_AB_LONG);
+    TEST_ASSERT_EQUAL(INK_KIT_GESTURE_COUNT, std::popcount(seen));
+}
+
+/* Purpose: the pages of an answer hold the whole text, each fits its box, and long paragraphs are shared out evenly.
+ * Does: pages a two-paragraph answer in every text size; joins the pages, draws each one, and compares the drawn height
+ * with the box and the page before. */
+static void test_answer_pages(void) {
+    constexpr const char *kFirst =
+        "Hạt mực không về hết vị trí cũ sau khi vẽ, nên hình trước còn in mờ lại trên màn. Vẽ nhanh nhiều lần làm lệch điện "
+        "tích tích lại. Pixel đổi càng nhiều thì vết mờ càng rõ, và nền trắng dần thành xám.";
+    constexpr const char        *kSecond = "Khắc phục: vẽ lại toàn màn.";
+    static std::array<char, 640> text{};
+    std::snprintf(text.data(), text.size(), "%s\n%s", kFirst, kSecond);
+    constexpr ink_ui_size_t kBox = {.width = 208, .height = 110};
+    for (const auto size : {INK_KIT_CARD_TEXT_SIZE_SMALL, INK_KIT_CARD_TEXT_SIZE_MEDIUM, INK_KIT_CARD_TEXT_SIZE_LARGE}) {
+        const uint8_t pages = ink_kit_text_page(&s_canvas, text.data(), size, kBox, 0, nullptr, 0);
+        TEST_ASSERT_GREATER_THAN_UINT8(2, pages);
+        std::array<char, 640> joined{};
+        std::array<char, 400> page{};
+        for (uint8_t i = 0; i < pages; i++) {
+            TEST_ASSERT_EQUAL_UINT8(pages, ink_kit_text_page(&s_canvas, text.data(), size, kBox, i, page.data(), page.size()));
+            TEST_ASSERT_TRUE(page[0] != '\0');
+            if (i + 1 < pages) { std::strcat(joined.data(), page.data()); }
+            /* Drawn whole: "…" would change the frame against a box twice as high. */
+            const ink_kit_card_text_t data = {.text = page.data(), .size = size};
+            s_frame.fill(0xFF);
+            ink_kit_card_text(&s_canvas, ink_kit_rect(16, 0, 224, kBox.height), &data);
+            const Frame low = s_frame;
+            s_frame.fill(0xFF);
+            ink_kit_card_text(&s_canvas, ink_kit_rect(16, 0, 224, 2 * kBox.height), &data);
+            TEST_ASSERT_TRUE(low == s_frame);
+        }
+        TEST_ASSERT_EQUAL_STRING(kFirst, joined.data());
+        TEST_ASSERT_EQUAL_STRING(kSecond, page.data());
+    }
+    TEST_ASSERT_EQUAL_UINT8(1, ink_kit_text_page(&s_canvas, "", INK_KIT_CARD_TEXT_SIZE_SMALL, kBox, 0, nullptr, 0));
+}
+
 int main(void) {
     UNITY_BEGIN();
+    RUN_TEST(test_answer_pages);
+    RUN_TEST(test_every_gesture_has_one_glyph);
     RUN_TEST(test_gestures_add_up);
     RUN_TEST(test_gesture_ignores_bad_input);
     RUN_TEST(test_segment_edit_spans_the_width);

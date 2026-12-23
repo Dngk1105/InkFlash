@@ -6,11 +6,13 @@
 #include "ink_platform.h"
 #include "ink_scene.hpp"
 #include "ink_session.hpp"
-#include "ink_system_frame.hpp"
+#include "ink_display_frame.h"
+#include "ink_kit.h"
 #include "ink_ui.h"
 #include "ink_ui.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -18,6 +20,7 @@
 #include <expected>
 #include <optional>
 #include <span>
+#include <tuple>
 
 /* ---- Wake session ---- */
 /* Design: docs/design/wake-session.md. ink::Session decides; this part reads the clock, runs the idle timer, writes the
@@ -28,8 +31,9 @@ namespace {
 
 constexpr const char *TAG = "ink_system";
 
-constexpr uint16_t kSystemSlotVersion = 1; /* layout of SleepMetadata */
-constexpr uint16_t kAppSlotVersion    = 1; /* layout of the app slot: ink::SceneSnapshot, then app-level state */
+constexpr uint16_t kSystemSlotVersion = 2; /* layout of SleepMetadata */
+constexpr uint16_t kAppSlotVersion    = 2; /* layout of the app slot: ink::SceneSnapshot, then app-level state */
+constexpr uint16_t kCoverSlotVersion  = 1; /* layout of SleepCover */
 /* Worst-case BEFORE_SLEEP cleanup strong (tr0 <= 5 °C: 6840 ms DRF) + push pass + POF + in-flight draw. */
 constexpr uint32_t kPowerOffTimeoutMs = 15000;
 
@@ -45,32 +49,34 @@ std::optional<std::span<uint8_t>> rtc_slot(ink_platform_rtc_slot_t which) {
     return std::span<uint8_t>{bytes, size};
 }
 
-void save_system_slot(const SleepMetadata &metadata) {
-    const std::optional<std::span<uint8_t>> slot = rtc_slot(INK_PLATFORM_RTC_SLOT_SYSTEM);
+/* Write `value` as the whole payload of a slot. */
+template <class Value> void save_slot(ink_platform_rtc_slot_t which, uint16_t version, const Value &value) {
+    const std::optional<std::span<uint8_t>> slot = rtc_slot(which);
     if (!slot) { return; }
     const std::span<uint8_t> payload = ink::slot_payload(*slot);
-    if (payload.size() < sizeof(metadata)) { return; }
-    std::memcpy(payload.data(), &metadata, sizeof(metadata));
-    if (ink::slot_seal(*slot, kSystemSlotVersion, sizeof(metadata), crc32) != ink::SessionError::Ok) { ESP_LOGE(TAG, "seal system slot"); }
+    if (payload.size() < sizeof(value)) { return; }
+    std::memcpy(payload.data(), &value, sizeof(value));
+    if (ink::slot_seal(*slot, version, sizeof(value), crc32) != ink::SessionError::Ok) { ESP_LOGE(TAG, "seal slot %d", which); }
 }
 
-/* Read the system RTC slot after a deep sleep wake; std::nullopt = slot invalid, boot as cold boot. */
-std::optional<SleepMetadata> read_system_slot(uint8_t app_count) {
-    const std::optional<std::span<uint8_t>> slot = rtc_slot(INK_PLATFORM_RTC_SLOT_SYSTEM);
-    if (!slot) { return std::nullopt; }
+/* Read what save_slot() wrote; false = slot not valid, `value` unchanged. */
+template <class Value> [[nodiscard]] bool read_slot(ink_platform_rtc_slot_t which, uint16_t version, Value &value) {
+    const std::optional<std::span<uint8_t>> slot = rtc_slot(which);
+    if (!slot) { return false; }
     const std::span<const uint8_t> bytes{*slot};
-    const std::optional<size_t>    length = ink::slot_check(bytes, kSystemSlotVersion, crc32);
-    if (!length || *length != sizeof(SleepMetadata)) { return std::nullopt; }
-    SleepMetadata metadata;
-    std::memcpy(&metadata, ink::slot_payload(bytes).data(), sizeof(metadata));
-    if (metadata.app_index >= app_count) { return std::nullopt; }
-    return metadata;
+    const std::optional<size_t>    length = ink::slot_check(bytes, version, crc32);
+    if (!length || *length != sizeof(value)) { return false; }
+    std::memcpy(&value, ink::slot_payload(bytes).data(), sizeof(value));
+    return true;
 }
 
 /* Forget the system RTC slot: the next wake is handled as a cold boot. */
 void invalidate_system_slot() {
     if (const std::optional<std::span<uint8_t>> slot = rtc_slot(INK_PLATFORM_RTC_SLOT_SYSTEM)) { std::ranges::fill(*slot, 0); }
 }
+
+/* Names every button that wakes the machine: with one of two stuck, the other one still works. Index: wake button mask. */
+constexpr std::array<const char *, 4> kWakeTexts{"", "Bấm A để mở máy", "Bấm B để mở máy", "Bấm A hoặc B để mở máy"};
 
 } // namespace
 
@@ -87,12 +93,19 @@ void SleepControl::set_power(const ink_hal_power_device_t *power) noexcept {
     power_ = power;
 }
 
-void SleepControl::set_due_count(uint16_t (*due_count)() noexcept) noexcept {
-    due_count_ = due_count;
+void SleepControl::set_cover(void (*cover)(SleepCover &) noexcept, uint8_t wake_buttons) noexcept {
+    fill_cover_   = cover;
+    wake_buttons_ = wake_buttons;
 }
 
-bool SleepControl::init_background(const ink_display_frame_info_t &info) noexcept {
-    return ink::Canvas(background_canvas_).init(info, INK_UI_ROTATION_0) == INK_UI_OK;
+void SleepControl::set_frame_info(const ink_display_frame_info_t &info) noexcept {
+    frame_info_ = info;
+}
+
+void SleepControl::set_preferences(bool landscape, uint32_t idle_ms) noexcept {
+    landscape_ = landscape;
+    session_.set_idle(idle_ms);
+    run_session(ink::SessionEventType::Activity, 0); /* restarts the idle timer with the new time */
 }
 
 esp_err_t SleepControl::create_idle_timer(ink_platform_timer_callback_t callback) noexcept {
@@ -108,8 +121,15 @@ void SleepControl::boot_session() noexcept {
     };
     const std::expected<ink::SessionOutput, ink::SessionError> output = session_.handle(boot);
     if (output && output->action == ink::SessionAction::Restore) {
-        restored_ = read_system_slot(apps_.count());
-        if (!restored_) { ESP_LOGW(TAG, "system RTC slot invalid: cold boot"); }
+        SleepMetadata metadata{};
+        if (read_slot(INK_PLATFORM_RTC_SLOT_SYSTEM, kSystemSlotVersion, metadata)
+            && metadata.app_index < apps_.count()
+            && read_slot(INK_PLATFORM_RTC_SLOT_COVER, kCoverSlotVersion, cover_)) {
+            restored_  = metadata;
+            landscape_ = metadata.landscape != 0;
+        } else {
+            ESP_LOGW(TAG, "system or cover RTC slot invalid: cold boot");
+        }
     }
 }
 
@@ -118,7 +138,7 @@ bool SleepControl::restoring() const noexcept {
 }
 
 void SleepControl::draw_restored_background(uint8_t *frame) noexcept {
-    draw_background(frame, *restored_);
+    (void)draw_cover(frame); /* only fails for a panel start() already refused */
 }
 
 /* Open the app of the snapshot after wake (app slot invalid -> fresh open of that app), or Home on cold boot; then
@@ -180,33 +200,43 @@ bool SleepControl::session_active() const noexcept {
     return session_.phase() == ink::SessionPhase::Active;
 }
 
-/* Draw the background content into an already-bound canvas.
- * TODO(system): temporary screen drawn with ui; replace with the Figma view. The new one must name every wake button: on
- * BB1 a button stuck at sleep entry does not wake the machine, so a text that names only A can be wrong there. */
-void SleepControl::draw_background_bound(const SleepMetadata &metadata) noexcept {
-    ink::Canvas         canvas{background_canvas_};
-    const ink_ui_rect_t bounds = canvas.bounds();
-    canvas.fill(bounds, 0, INK_UI_PAINT_WHITE);
-    const ink_ui_text_style_t style = {.font = &ink_ui_font_unifont_vi_16, .align = INK_UI_ALIGN_CENTER, .max_lines = 0, .line_gap = 0};
-    char                      text[96];
-    if (metadata.battery_percent <= 100) {
-        std::snprintf(text, sizeof(text), "Đang ngủ\n\nThẻ cần ôn: %u\nPin: %u%%\n\nBấm A để mở", static_cast<unsigned>(metadata.due_count),
-                      static_cast<unsigned>(metadata.battery_percent));
-    } else {
-        std::snprintf(text, sizeof(text), "Đang ngủ\n\nThẻ cần ôn: %u\n\nBấm A để mở", static_cast<unsigned>(metadata.due_count));
-    }
-    const ink_ui_size_t size = canvas.text_measure(text, bounds.width, style);
-    const ink_ui_rect_t area = ink::rect_align(bounds, size, INK_UI_ALIGN_CENTER, INK_UI_ALIGN_CENTER);
-    canvas.text_draw(area, text, style, INK_UI_PAINT_BLACK);
-}
-
-/* Draw the background frame from metadata. Same firmware, same function, same numbers -> same pixels before sleep and
- * after wake, so wake does not flash. */
-void SleepControl::draw_background(uint8_t *frame, const SleepMetadata &metadata) noexcept {
+/* Draw the background frame from cover_ and landscape_. Same firmware, same function, same bytes -> same pixels before
+ * sleep and after wake, so wake does not flash. */
+bool SleepControl::draw_cover(uint8_t *frame) noexcept {
     ink::Canvas canvas{background_canvas_};
+    if (canvas.init(frame_info_, landscape_ ? INK_UI_ROTATION_90 : INK_UI_ROTATION_0) != INK_UI_OK) { return false; }
     canvas.bind(frame);
-    draw_background_bound(metadata);
+    const ink_ui_rect_t bounds = canvas.bounds();
+
+    std::array<char, 8>                                            total{};
+    std::array<char, 40>                                           tomorrow{};
+    std::array<char, std::tuple_size_v<decltype(cover_.word)> + 2> word{};
+    std::snprintf(total.data(), total.size(), "%u", static_cast<unsigned>(cover_.tomorrow));
+    std::snprintf(tomorrow.data(), tomorrow.size(), "Ngày mai: %u thẻ", static_cast<unsigned>(cover_.tomorrow));
+
+    cover_data_      = {};
+    cover_data_.wake = kWakeTexts[wake_buttons_ % kWakeTexts.size()];
+    if (cover_.has_card != 0) {
+        const int16_t                  width = landscape_ ? SYSTEM_SLEEP_VIEW_WORD_LANDSCAPE_WIDTH : SYSTEM_SLEEP_VIEW_WORD_PORTRAIT_WIDTH;
+        const ink_kit_word_title_fit_t fit = ink_kit_word_layout(&background_canvas_, cover_.word.data(), width, word.data(), word.size());
+        const bool                     is_tall = fit == INK_KIT_WORD_TITLE_FIT_TWO_LINES && !landscape_;
+        const ink_kit_word_title_t     title   = {.word = word.data(), .fit = fit};
+        cover_data_.show_card                  = true;
+        cover_data_.show_word                  = !is_tall;
+        cover_data_.show_word_tall             = is_tall;
+        cover_data_.word                       = title;
+        cover_data_.word_tall                  = title;
+        cover_data_.ipa                        = cover_.ipa.data();
+        cover_data_.meaning                    = cover_.meaning.data();
+        cover_data_.example                    = cover_.example.data();
+        cover_data_.tomorrow                   = tomorrow.data();
+    } else {
+        cover_data_.show_none = true;
+        cover_data_.total     = {.value = total.data(), .label = "thẻ"};
+    }
+    system_sleep_view_draw(&background_canvas_, bounds, &cover_data_);
     canvas.bind(nullptr);
+    return true;
 }
 
 /* Write the scene stack and the app-level state of the open app into the app RTC slot. */
@@ -227,45 +257,32 @@ void SleepControl::save_app_slot() noexcept {
     ink_platform_deep_sleep(wake_pin_mask_, vbus_wake_pin_);
 }
 
+/* The panel will not show what the RTC slots describe: forget them, so the next wake is a cold boot, and sleep. */
+[[noreturn]] void SleepControl::give_up_background(const char *what) noexcept {
+    ESP_LOGE(TAG, "%s: sleep without the background frame, next wake is a cold boot", what);
+    invalidate_system_slot();
+    enter_deep_sleep();
+}
+
 /* SAVE: every module writes its snapshot, then the background frame goes to display with BEFORE_SLEEP. Deep sleep
  * follows the POWER_OFF report of that frame. */
 void SleepControl::save_and_draw_background() noexcept {
     ESP_ERROR_CHECK_WITHOUT_ABORT(ink_platform_timer_stop(idle_timer_));
     apps_.cancel_after_report(); /* no second phase of a two-phase draw may cover the background frame */
-    uint8_t battery_percent = INK_HAL_POWER_BATTERY_UNKNOWN;
-    if (power_ != nullptr
-        && power_->capabilities.has_battery_adc
-        && power_->operations != nullptr
-        && power_->operations->read_battery_percent != nullptr) {
-        uint8_t measured = INK_HAL_POWER_BATTERY_UNKNOWN;
-        if (power_->operations->read_battery_percent(power_->context, &measured) == ESP_OK) { battery_percent = measured; }
-    }
-    const SleepMetadata metadata = {
-        .app_index       = apps_.open_index(),
-        .battery_percent = battery_percent,
-        .due_count       = due_count_ != nullptr ? due_count_() : static_cast<uint16_t>(0),
-    };
+    cover_ = {};
+    if (fill_cover_ != nullptr) { fill_cover_(cover_); }
     save_app_slot();
-    save_system_slot(metadata);
-    ink::FrameLease lease(background_canvas_);
-    if (!lease) {
-        ESP_LOGE(TAG, "acquire for the background frame: sleep without it, next wake is a cold boot");
-        invalidate_system_slot();
-        enter_deep_sleep();
-    }
-    draw_background_bound(metadata);
-    const esp_err_t error = lease.submit(ink_platform_now_ms(), INK_DISPLAY_INTENT_PAGE, INK_DISPLAY_FLAG_BEFORE_SLEEP);
-    if (error != ESP_OK) {
-        ESP_LOGE(TAG, "submit of the background frame: %s", esp_err_to_name(error));
-        invalidate_system_slot();
-        enter_deep_sleep();
-    }
+    save_slot(INK_PLATFORM_RTC_SLOT_COVER, kCoverSlotVersion, cover_);
+    save_slot(INK_PLATFORM_RTC_SLOT_SYSTEM, kSystemSlotVersion,
+              SleepMetadata{.app_index = apps_.open_index(), .landscape = static_cast<uint8_t>(landscape_ ? 1 : 0)});
+
+    uint8_t *frame = ink_display_acquire();
+    if (frame == nullptr) { give_up_background("acquire"); }
+    if (!draw_cover(frame)) { give_up_background("canvas"); }
+    const esp_err_t error = ink_display_submit(frame, ink_platform_now_ms(), INK_DISPLAY_INTENT_PAGE, INK_DISPLAY_FLAG_BEFORE_SLEEP);
+    if (error != ESP_OK) { give_up_background(esp_err_to_name(error)); }
     save_started_ms_ = ink_platform_now_ms();
-    if (ink_platform_timer_start(idle_timer_, kPowerOffTimeoutMs) != ESP_OK) {
-        ESP_LOGE(TAG, "power_off timeout timer: sleep without it, next wake is a cold boot");
-        invalidate_system_slot();
-        enter_deep_sleep();
-    }
+    if (ink_platform_timer_start(idle_timer_, kPowerOffTimeoutMs) != ESP_OK) { give_up_background("power_off timeout timer"); }
 }
 
 } // namespace ink::system

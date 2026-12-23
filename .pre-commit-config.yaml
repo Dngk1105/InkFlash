@@ -42,6 +42,12 @@ repos:
         pass_filenames: false
         always_run: true
         verbose: true
+      - id: sim
+        name: Luồng người dùng trên firmware giả lập (test/sim)
+        entry: python test/sim/test_sim.py
+        language: system
+        pass_filenames: false
+        always_run: true
       - id: host-asan
         name: Host test, Clang ASan + UBSan
         entry: python tools/gate.py host-asan

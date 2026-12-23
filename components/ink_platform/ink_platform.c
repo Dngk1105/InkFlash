@@ -58,11 +58,13 @@ esp_err_t ink_platform_timer_stop(ink_platform_timer_t timer) {
 /* REVIEW(platform): sizes picked by hand; header 12 B, scene snapshot 40 B, the rest of APP is app-level state. */
 #define RTC_SLOT_SYSTEM_BYTES 32
 #define RTC_SLOT_APP_BYTES    256
-#define RTC_BYTES             (RTC_SLOT_SYSTEM_BYTES + RTC_SLOT_APP_BYTES)
+#define RTC_SLOT_COVER_BYTES  512
+#define RTC_BYTES             (RTC_SLOT_SYSTEM_BYTES + RTC_SLOT_APP_BYTES + RTC_SLOT_COVER_BYTES)
 
 static const uint16_t s_rtc_slot_sizes[INK_PLATFORM_RTC_SLOT_COUNT] = {
     [INK_PLATFORM_RTC_SLOT_SYSTEM] = RTC_SLOT_SYSTEM_BYTES,
     [INK_PLATFORM_RTC_SLOT_APP]    = RTC_SLOT_APP_BYTES,
+    [INK_PLATFORM_RTC_SLOT_COVER]  = RTC_SLOT_COVER_BYTES,
 };
 
 static_assert(RTC_BYTES <= 8192, "snapshots must fit RTC slow memory (8 KB)");

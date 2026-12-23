@@ -28,6 +28,20 @@ Trạng thái FSRS của từng thẻ chỉ là bản nháp, tính lại đượ
 | Xoá thẻ | Ghi dấu "đã xoá" (tombstone), không xoá hẳn, để thiết bị khác xoá theo |
 | Âm thanh, hình | Tên file là hash của nội dung: trùng nội dung thì lưu một lần, không bao giờ xung đột |
 
+### Nội dung thẻ
+
+Thẻ có loại (`CardKind`) quyết định màn nào hiện nó, và năm trường chữ (`CardField`):
+
+| Loại | Term | Detail | Body | Example | Note |
+|---|---|---|---|---|---|
+| Từ vựng | Từ | Loại từ, phiên âm | Nghĩa | Câu ví dụ | Ghi chú |
+| Khái niệm | Khái niệm | Câu hỏi | Đáp án | Câu hỏi rút gọn cho màn ngang | |
+| Thường | Mặt trước | | Mặt sau | | |
+
+- Các trường dùng chung một vùng chữ (`kCardTextMaxBytes`), nên đáp án dài dùng được chỗ mà từ ngắn để lại. Trên flash chỉ ghi phần
+  chữ có thật.
+- `\n` trong Body bắt đầu một đoạn mới, mỗi đoạn một trang. U+00AD trong Term đánh dấu chỗ được ngắt khi từ quá dài.
+
 ### Nơi lưu và định dạng
 
 | | Cách làm | Lý do |
@@ -72,8 +86,14 @@ Nguồn: `C:\esp\v6.1\esp-idf\docs\en\api-reference\system\system_time.rst`.
 ### Phiên bản dữ liệu
 
 - Mỗi file có số version ở đầu.
-- Firmware mới gặp version cũ thì nâng cấp dữ liệu lên, một lần.
+- Firmware mới gặp version cũ thì nâng cấp dữ liệu lên, một lần: ghi file mới cạnh file cũ rồi đổi tên, nên mất điện giữa chừng không
+  mất thẻ. Nâng cấp lỗi thì vẫn đọc được bản cũ và thử lại ở lần boot sau.
 - Firmware cũ gặp version mới hơn thì không ghi đè.
+
+### Xoá dữ liệu
+
+Xoá trong `Settings` ghi file deck và file thẻ rỗng rồi xoá log. File còn tồn tại nên lần boot sau không nạp lại deck mẫu; deck mẫu chỉ
+dành cho storage chưa từng có deck. Cấu hình và đồng hồ giữ nguyên.
 
 ### Khi nào một lần chấm là chắc chắn
 

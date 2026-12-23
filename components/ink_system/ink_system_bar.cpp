@@ -5,122 +5,69 @@
 #include "ink_bar.hpp"
 #include "ink_display.h"
 #include "ink_input.h"
+#include "ink_kit.h"
 #include "ink_platform.h"
 #include "ink_system_frame.hpp"
 #include "ink_ui.h"
 #include "ink_ui.hpp"
-#include "views/system_bar_portrait_view.gen.h"
 
 #include <cstdint>
-#include <cstdio>
-#include <cstring>
 #include <optional>
 
-/* ---- Bar ---- */
-/* Bar of the open app: ink::Bar decides the look, this part turns it into pixels. The app draws the bar in its own
- * frames; system draws it alone only when no frame of the app will show the change. Main task only. */
+/* ---- Screen and bar ---- */
+/* The app draws the bar in its own frames; system draws it alone only when no frame of the app will show the change.
+ * Main task only. */
 
 namespace ink::system {
 namespace {
 
 constexpr const char *TAG = "ink_system";
 
-const char *gesture_command_label(const BarLabels &labels, const ink_gesture_t &gesture) noexcept {
-    if (labels.app == nullptr || labels.app_table == nullptr) { return ""; }
-    const std::optional<ink_keymap_command_t> command = ink::keymap_lookup(labels.scene_table, *labels.app_table, gesture);
-    if (!command) { return ""; }
-    return labels.app->command_label(*command);
-}
+constexpr int16_t kBarSize       = 33; /* height of the bar, or its width in landscape: 1 px line and 32 px content */
+constexpr uint8_t kBatteryLevels = 5;  /* marks of the battery component */
 
-const char *press_label(const BarLabels &labels, ink_gesture_button_t button) noexcept {
-    const ink_gesture_t gesture = {
-        .modifier = INK_GESTURE_MODIFIER_NONE,
-        .source   = INK_GESTURE_SOURCE_BUTTON,
-        .button   = button,
-        .type     = INK_GESTURE_TYPE_PRESS,
-    };
-    return gesture_command_label(labels, gesture);
-}
-
-/* Field by field: padding bytes of the structs have no defined value. */
-bool content_equal(const BarContent &a, const BarContent &b) noexcept {
-    return a.look.buttons == b.look.buttons
-        && a.look.hug == b.look.hug
-        && a.label_a == b.label_a
-        && a.label_b == b.label_b
-        && a.notice == b.notice
-        && a.battery_percent == b.battery_percent
-        && a.vbus_present == b.vbus_present
-        && std::strcmp(a.hold_label.data(), b.hold_label.data()) == 0;
-}
-
-bool has_arm(ink::BarButton button) noexcept {
-    return button == ink::BarButton::Reach || button == ink::BarButton::Modifier;
-}
-
-/* TODO(system): landscape bar once system knows the orientation. */
-void draw_content(ink_ui_canvas_t &canvas, const BarContent &content) noexcept {
-    const ink::BarButton a      = content.look.buttons[0];
-    const ink::BarButton b      = content.look.buttons[1];
-    const bool           hug    = content.look.hug;
-    const bool           arm_a  = !hug && has_arm(a);
-    const bool           arm_b  = !hug && has_arm(b);
-    const bool           middle = !hug && !arm_a && !arm_b; /* arms and hug cover the middle */
-    const bool           hold   = middle && content.hold_label[0] != '\0';
-    const bool           notice = middle && !hold && content.notice != nullptr;
-
-    system_bar_portrait_view_data_t data{};
-    data.show_a_idle         = !hug && a == ink::BarButton::Idle;
-    data.show_a_press        = !hug && a == ink::BarButton::Press;
-    data.show_a_double_press = !hug && a == ink::BarButton::DoublePress;
-    data.show_a_hold_short   = !hug && a == ink::BarButton::HoldShort;
-    data.show_a_hold         = !hug && a == ink::BarButton::Hold;
-    data.show_a_hold_long    = !hug && a == ink::BarButton::HoldLong;
-    data.show_a_reach        = !hug && a == ink::BarButton::Reach;
-    data.show_a_modifier     = !hug && a == ink::BarButton::Modifier;
-    data.show_b_idle         = !hug && b == ink::BarButton::Idle;
-    data.show_b_press        = !hug && b == ink::BarButton::Press;
-    data.show_b_double_press = !hug && b == ink::BarButton::DoublePress;
-    data.show_b_hold_short   = !hug && b == ink::BarButton::HoldShort;
-    data.show_b_hold         = !hug && b == ink::BarButton::Hold;
-    data.show_b_hold_long    = !hug && b == ink::BarButton::HoldLong;
-    data.show_b_reach        = !hug && b == ink::BarButton::Reach;
-    data.show_b_modifier     = !hug && b == ink::BarButton::Modifier;
-    if (content.vbus_present) {
-        data.show_battery_charging = true;
-    } else if (content.battery_percent > 100) {
-        data.show_battery_unknown = true;
-    } else if (content.battery_percent <= 20) {
-        data.show_battery_level_1 = true;
-    } else if (content.battery_percent <= 40) {
-        data.show_battery_level_2 = true;
-    } else if (content.battery_percent <= 60) {
-        data.show_battery_level_3 = true;
-    } else if (content.battery_percent <= 80) {
-        data.show_battery_level_4 = true;
-    } else {
-        data.show_battery_level_5 = true;
-    }
-    data.show_hint   = middle && !hold && !notice;
-    data.label_a     = content.label_a;
-    data.label_b     = content.label_b;
-    data.show_notice = notice;
-    data.notice      = content.notice != nullptr ? content.notice : "";
-    data.show_hold   = hold;
-    data.hold_label  = content.hold_label.data();
-    data.show_arm_a  = arm_a;
-    data.show_arm_b  = arm_b;
-    data.show_hug    = hug;
-    system_bar_portrait_view_draw_bar(&canvas, &data);
+/* 1 to 5 marks, 0 when the level is not known. */
+uint8_t battery_level(uint8_t percent) noexcept {
+    if (percent > 100) { return 0; }
+    constexpr uint8_t kStep = 100 / kBatteryLevels;
+    return percent == 0 ? 1 : static_cast<uint8_t>((percent + kStep - 1) / kStep);
 }
 
 } // namespace
 
-/* ---- Boot ---- */
+/* ---- Screen ---- */
 
-bool BarView::init(const ink_display_frame_info_t &info) noexcept {
-    bar_.reset();
-    return ink::Canvas(canvas_).init(info, INK_UI_ROTATION_0) == INK_UI_OK;
+bool Screen::init(const ink_display_frame_info_t &info, bool landscape, bool bar_hidden) noexcept {
+    bar_hidden_ = bar_hidden;
+    return ink::Canvas(canvas_).init(info, landscape ? INK_UI_ROTATION_90 : INK_UI_ROTATION_0) == INK_UI_OK;
+}
+
+ink_ui_rect_t Screen::content_rect() const noexcept {
+    ink_ui_rect_t rect = ink_ui_canvas_bounds(&canvas_);
+    if (bar_hidden_) { return rect; }
+    if (rect.width > rect.height) {
+        rect.width = static_cast<int16_t>(rect.width - kBarSize);
+    } else {
+        rect.height = static_cast<int16_t>(rect.height - kBarSize);
+    }
+    return rect;
+}
+
+ink_ui_rect_t Screen::bar_rect() const noexcept {
+    const ink_ui_rect_t bounds = ink_ui_canvas_bounds(&canvas_);
+    if (bounds.width > bounds.height) { return {static_cast<int16_t>(bounds.width - kBarSize), 0, kBarSize, bounds.height}; }
+    return {0, static_cast<int16_t>(bounds.height - kBarSize), bounds.width, kBarSize};
+}
+
+/* ---- BarView ---- */
+
+bool BarContent::operator==(const BarContent &other) const noexcept {
+    return glyphs == other.glyphs
+        && hint.text == other.hint.text
+        && hint.glyph == other.hint.glyph
+        && notice == other.notice
+        && battery_level == other.battery_level
+        && is_charging == other.is_charging;
 }
 
 void BarView::set_power(const ink_hal_power_device_t *power) noexcept {
@@ -131,7 +78,9 @@ esp_err_t BarView::create_timer(ink_platform_timer_callback_t callback) noexcept
     return ink_platform_timer_create(callback, nullptr, "ink_bar", &timer_);
 }
 
-/* ---- Main task ---- */
+void BarView::set_show_press(bool show) noexcept {
+    bar_.set_show_press(show);
+}
 
 void BarView::on_gesture(const ink_gesture_t &gesture, uint32_t now_ms) noexcept {
     notice_ = nullptr;
@@ -142,64 +91,66 @@ void BarView::tick(uint32_t now_ms) noexcept {
     bar_.tick(now_ms);
 }
 
-/* Feed the held gesture to the bar, set its timer, and draw the bar alone if it changed. A frame still pending, or a
- * scene in the middle of a two-phase draw, goes first: the next display report calls this again. */
+/* A frame still pending, or a scene in the middle of a two-phase draw, goes first: the next display report calls this
+ * again.
+ * PERF(system): the debt of the bar counts for the whole panel, so a bar change can end in a whole-panel cleanup;
+ * debt_ui_max of the policy limits it. Not measured on BB0. */
 void BarView::update() noexcept {
+    const uint32_t         now_ms = ink_platform_now_ms();
     ink_gesture_progress_t progress;
-    bar_.on_progress(ink_input_progress(&progress) ? &progress : nullptr);
+    bar_.on_progress(ink_input_progress(&progress) ? &progress : nullptr, now_ms);
 
     if (const std::optional<uint32_t> deadline_ms = bar_.next_deadline()) {
-        const int32_t remaining_ms = static_cast<int32_t>(*deadline_ms - ink_platform_now_ms());
+        const int32_t remaining_ms = static_cast<int32_t>(*deadline_ms - now_ms);
         ESP_ERROR_CHECK_WITHOUT_ABORT(ink_platform_timer_start(timer_, remaining_ms > 0 ? static_cast<uint32_t>(remaining_ms) : 1));
     }
-    if (!apps_.bar_refresh_allowed()) { return; }
+    if (screen_.bar_hidden() || !apps_.bar_refresh_allowed()) { return; }
     if (!sleep_.session_active() || ink_display_has_pending()) { return; }
-    if (const std::optional<BarLabels> labels = apps_.bar_labels()) { refresh(*labels); }
+    const BarContent content = build_content();
+    if (content == drawn_) { return; }
+    ink::draw_frame(screen_.canvas(), TAG, INK_DISPLAY_INTENT_UI, 0, [&] { draw_content(content); });
 }
 
-void BarView::draw_into(ink_ui_canvas_t &canvas) noexcept {
-    if (const std::optional<BarLabels> labels = apps_.bar_labels()) {
-        drawn_ = build_content(*labels);
-        draw_content(canvas, drawn_);
-    }
+void BarView::draw() noexcept {
+    if (!screen_.bar_hidden()) { draw_content(build_content()); }
 }
 
 void BarView::set_notice(const char *text) noexcept {
     notice_ = text;
 }
 
-BarContent BarView::build_content(const BarLabels &labels) const noexcept {
-    BarContent content{};
-    content.look    = bar_.look();
-    content.label_a = press_label(labels, INK_GESTURE_BUTTON_A);
-    content.label_b = press_label(labels, INK_GESTURE_BUTTON_B);
-    content.notice  = notice_;
-    if (power_ != nullptr && power_->operations != nullptr) {
-        if (power_->capabilities.has_battery_adc && power_->operations->read_battery_percent != nullptr) {
-            uint8_t percent = INK_HAL_POWER_BATTERY_UNKNOWN;
-            if (power_->operations->read_battery_percent(power_->context, &percent) == ESP_OK) { content.battery_percent = percent; }
-        }
-        if (power_->capabilities.has_vbus_detect && power_->operations->is_vbus_present != nullptr) {
-            bool present = false;
-            if (power_->operations->is_vbus_present(power_->context, &present) == ESP_OK) { content.vbus_present = present; }
+BarContent BarView::build_content() const noexcept {
+    BarContent content = {.glyphs = bar_.glyphs(), .hint = apps_.bar_hint(), .notice = notice_};
+    if (power_ == nullptr || power_->operations == nullptr) { return content; }
+    if (power_->capabilities.has_battery_adc && power_->operations->read_battery_percent != nullptr) {
+        uint8_t percent = INK_HAL_POWER_BATTERY_UNKNOWN;
+        if (power_->operations->read_battery_percent(power_->context, &percent) == ESP_OK) {
+            content.battery_level = battery_level(percent);
         }
     }
-    if (!content.look.is_held) { return content; }
-    const char *label = gesture_command_label(labels, content.look.held);
-    if (label[0] != '\0') { std::snprintf(content.hold_label.data(), content.hold_label.size(), "Thả: %s", label); }
+    if (power_->capabilities.has_vbus_detect && power_->operations->is_vbus_present != nullptr) {
+        bool present = false;
+        if (power_->operations->is_vbus_present(power_->context, &present) == ESP_OK) { content.is_charging = present; }
+    }
     return content;
 }
 
-/* Draw only the bar into a frame and submit it, if the bar differs from what was drawn last.
- * PERF(system): the debt of the bar counts for the whole panel, so a bar change can end in a whole-panel cleanup.
- * REVIEW(system): intent UI adds debt 2 per change; not measured on BB0. */
-void BarView::refresh(const BarLabels &labels) noexcept {
-    const BarContent content = build_content(labels);
-    if (content_equal(content, drawn_)) { return; }
-    ink::draw_frame(canvas_, TAG, INK_DISPLAY_INTENT_UI, 0, [&] {
-        draw_content(canvas_, content);
-        drawn_ = content;
-    });
+/* EXTEND(system): signal level and the Wi-Fi, Bluetooth and offline icons once there is a radio. */
+void BarView::draw_content(const BarContent &content) noexcept {
+    ink_kit_system_bar_t bar{};
+    bar.gesture              = content.glyphs;
+    bar.status.icon          = content.is_charging ? &ink_kit_icon_charging_20 : nullptr;
+    bar.status.battery.level = content.battery_level;
+    if (content.notice != nullptr) {
+        bar.left = INK_KIT_SYSTEM_BAR_LEFT_NOTICE;
+        bar.text = content.notice;
+    } else if (content.hint.text != nullptr) {
+        bar.left         = INK_KIT_SYSTEM_BAR_LEFT_HINT;
+        bar.text         = content.hint.text;
+        bar.hint_gesture = content.hint.glyph;
+    }
+    ink_kit_system_bar(&screen_.canvas(), screen_.bar_rect(), &bar);
+    drawn_ = content;
 }
 
 } // namespace ink::system
@@ -208,8 +159,16 @@ void BarView::refresh(const BarLabels &labels) noexcept {
 
 namespace ink::system {
 
-void draw_bar(ink_ui_canvas_t &canvas) noexcept {
-    s_system.bar().draw_into(canvas);
+ink_ui_canvas_t &canvas() noexcept {
+    return s_system.screen().canvas();
+}
+
+ink_ui_rect_t content_rect() noexcept {
+    return s_system.screen().content_rect();
+}
+
+void draw_bar() noexcept {
+    s_system.bar().draw();
 }
 
 void notice(const char *text) noexcept {

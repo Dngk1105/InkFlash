@@ -48,6 +48,14 @@ esp_err_t ink_bsp_buttons(const ink_hal_button_device_t **out_devices, size_t *o
 uint64_t ink_bsp_wake_pin_mask(void);
 
 /**
+ * @brief Which buttons ink_bsp_wake_pin_mask() stands for, so the sleep screen can name them.
+ * @par Called from
+ * app_main.
+ * @return Bit 0 = A, bit 1 = B; never 0.
+ */
+uint8_t ink_bsp_wake_button_mask(void);
+
+/**
  * @brief Get the RTC GPIO that reads high while USB VBUS is present, used as a second deep sleep wake source.
  *        BB0: none. BB1: GPIO2 (100 kOhm / 150 kOhm divider from VBUS).
  * @par Called from

@@ -1,10 +1,15 @@
-/* Generated from Figma: design/figma/snapshot.json; hash: sha256:da052325802730bc */
+/* Generated from Figma: design/figma/snapshot.json; hash: sha256:2f3c698288101573 */
 /* Design: docs/design/figma-to-code.md */
 #pragma once
 
 /* Layout flashcard_word. Do not edit: edit Figma, then run tools/figma2ink.py sync. */
 #include "ink_kit.h"
 #include <stdint.h>
+
+#define FLASHCARD_WORD_VIEW_HEAD_PORTRAIT_WIDTH   208 /**< px */
+#define FLASHCARD_WORD_VIEW_HEAD_PORTRAIT_HEIGHT  83  /**< px */
+#define FLASHCARD_WORD_VIEW_HEAD_LANDSCAPE_WIDTH  239 /**< px */
+#define FLASHCARD_WORD_VIEW_HEAD_LANDSCAPE_HEIGHT 75  /**< px */
 
 #ifdef __cplusplus
 extern "C" {

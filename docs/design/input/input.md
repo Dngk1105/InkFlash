@@ -101,8 +101,8 @@ ràng buộc tại `ink_gesture_types.h`).
 
 ### Keymap table (`keymap`)
 
-- Shared command (`NEXT`, `PREV`, `SELECT`, `BACK`) và mốc bắt đầu command riêng của app (`INK_KEYMAP_COMMAND_APP_BASE`)
-  cùng giới hạn `INK_KEYMAP_ENTRY_MAX` khai báo tại `ink_keymap_types.h`. Khoảng mã giữa `BACK` và `APP_BASE` để dành
+- Shared command (`NEXT`, `PREV`, `SELECT`, `BACK`, `HELP`) và mốc bắt đầu command riêng của app (`INK_KEYMAP_COMMAND_APP_BASE`)
+  cùng giới hạn `INK_KEYMAP_ENTRY_MAX` khai báo tại `ink_keymap_types.h`. Khoảng mã giữa `HELP` và `APP_BASE` để dành
   cho shared command mới để tránh trùng mã đã lưu.
 - Một gesture chỉ trỏ tới một command; một command gán được nhiều gesture.
 - App khai báo app table; scene cần nghĩa riêng khai báo thêm scene table (chỉ gồm entry khác app table). Tra scene
@@ -111,7 +111,12 @@ ràng buộc tại `ink_gesture_types.h`).
   không giữ state (`ink_keymap.hpp`). `ink::keymap_lookup()` trả `std::optional` (rỗng thì gesture bị drop);
   `ink::keymap_validate()` trả `std::expected` kèm `ink::KeymapError` (`Count`, `Reserved`, `Duplicate`, `NoBack` — luôn
   bắt buộc còn ít nhất một đường về `BACK` ở effective table để người dùng không kẹt trong scene).
-- `system` giữ app table, scene table đang mở và bản table người dùng chỉnh sửa; Settings có chức năng khôi phục mặc định.
+- **Gesture của shared command là lựa chọn của người dùng**, lưu trong `ink::Settings::bindings`, đánh số theo command. App table ghi
+  gesture mặc định; `system` thay bằng gesture đã chọn qua `ink::keymap_bind()` trước khi tra, nên app không biết có thay đổi.
+- **Scene table giữ nguyên gesture đã khai báo.** Gesture ở đó in ngay trên màn (lật thẻ) hoặc ứng với một chỗ trên màn (bốn mức chấm),
+  nên không đi theo lựa chọn của người dùng. Command riêng của app cũng vậy.
+- `ink::keymap_rebind()`: gesture mới đang thuộc command khác thì hai command đổi chỗ, nên command nào cũng luôn còn gesture.
+- Màn gán gesture gọi `ink::system::capture_gesture()`: mọi wait mask được bật và gesture kế tiếp đi thẳng tới scene.
 
 ### Lần bấm đánh thức
 
@@ -135,10 +140,13 @@ cũ trở thành command trong scene mới.
 
 | Thao tác | Hiển thị trên bar |
 |---|---|
-| Giữ nút đơn qua `hold_short_ms`, `hold_ms`, `hold_long_ms` | Đổi hình nút theo mốc và hiện command nếu thả |
-| Giữ A+B đủ `ab_short_ms` | Báo thả để về Home (`HOLD_AB_SHORT`) |
-| Giữ A+B tới `ab_long_ms` | Đếm ngược tắt nguồn (`HOLD_AB_LONG`) |
-| Giữ nút đơn dưới `hold_short_ms` | Không hiện (tránh vẽ thừa khi thời gian giữ xấp xỉ thời gian quét panel) |
+| Nút vừa xuống | Glyph của `PRESS`, trừ khi người dùng tắt "Hiện khi bấm" |
+| Giữ nút đơn qua `hold_short_ms`, `hold_ms`, `hold_long_ms` | Thêm glyph của mốc vừa qua, không bỏ glyph trước |
+| Giữ A+B qua `ab_short_ms`, `ab_long_ms` | Như trên, với glyph của A+B |
+| Bấm lần hai của `DOUBLE_PRESS` | Thêm glyph bấm đúp khi gesture được phát |
+
+Hiện glyph ngay khi bấm làm chữ của frame sau hiện trễ hơn, vì panel phải vẽ xong glyph trước. Người làm chọn cách này để người dùng
+luôn thấy máy đã nhận nút; ai cần nhanh thì tắt trong `Settings`.
 
 ### IMU
 

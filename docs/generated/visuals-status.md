@@ -5,8 +5,8 @@
 Các file `*_sim.html` đọc hằng số động từ `docs/generated/ink-constants.js` (tự sinh từ header C/C++). Khi logic hoặc cấu trúc code liên quan thay đổi, `tools/sync_docs.py` tự đánh dấu `MARKED` tại đây để cập nhật đồng loạt khi có lệnh, sau đó chốt lại bằng `python tools/sync_docs.py --mark-visuals-reviewed`.
 
 - Tổng số file HTML theo dõi: **7**
-- Đã đánh dấu chờ cập nhật đồng loạt (`MARKED`): **3**
-- Khớp baseline (`OK`): **4**
+- Đã đánh dấu chờ cập nhật đồng loạt (`MARKED`): **6**
+- Khớp baseline (`OK`): **1**
 
 ## Danh sách đang đánh dấu chờ lệnh cập nhật đồng loạt
 
@@ -14,6 +14,9 @@ Các file `*_sim.html` đọc hằng số động từ `docs/generated/ink-const
 |---|---|---|---|
 | `components/core/ink_display_policy/test/display_policy_sim.html` | `ink_display_policy` | Code/header theo dõi đã đổi | `ink_display_policy.h`, `ink_display_types.h`, `ink_display_policy.cpp`, `ink_display_policy_cleanup.cpp` (+3) |
 | `components/core/ink_gesture/test/gesture_sim.html` | `ink_gesture` | Code/header theo dõi đã đổi | `ink_gesture.h`, `ink_gesture.hpp`, `ink_gesture_types.h`, `ink_gesture.cpp` (+1) |
+| `components/core/ink_keymap/test/keymap_sim.html` | `ink_keymap` | Code/header theo dõi đã đổi | `ink_keymap.hpp`, `ink_keymap_types.h`, `ink_keymap.cpp` |
+| `components/core/ink_scene/test/scene_sim.html` | `ink_scene` | Code/header theo dõi đã đổi | `ink_scene.hpp`, `ink_scene.cpp` |
+| `components/core/ink_session/test/session_sim.html` | `ink_session` | Code/header theo dõi đã đổi | `ink_session.hpp`, `ink_session.cpp` |
 | `components/drivers/ink_drv_uc8253/profiles/waveform_view.html` | `ink_drv_uc8253` | Code/header theo dõi đã đổi | `ink_drv_uc8253.h`, `ink_drv_uc8253_profiles.h`, `ink_drv_uc8253.c`, `ink_drv_uc8253_profiles.c` (+1) |
 
 ## Toàn bộ danh mục sơ đồ & simulator HTML
@@ -23,7 +26,7 @@ Các file `*_sim.html` đọc hằng số động từ `docs/generated/ink-const
 | `MARKED` | `components/core/ink_display_policy/test/display_policy_sim.html` | `ink_display_policy` | `9fd0fd43ef73293f` |
 | `OK` | `components/core/ink_frame_slots/test/frame_slots_sim.html` | `ink_frame_slots` | `39e797b93d80e727` |
 | `MARKED` | `components/core/ink_gesture/test/gesture_sim.html` | `ink_gesture` | `d5252048b0d62b34` |
-| `OK` | `components/core/ink_keymap/test/keymap_sim.html` | `ink_keymap` | `09684b46b76ada84` |
-| `OK` | `components/core/ink_scene/test/scene_sim.html` | `ink_scene` | `0be3f018cf61bac7` |
-| `OK` | `components/core/ink_session/test/session_sim.html` | `ink_session` | `72df7a2e8afa7b60` |
+| `MARKED` | `components/core/ink_keymap/test/keymap_sim.html` | `ink_keymap` | `e9de2d8e3659c1ba` |
+| `MARKED` | `components/core/ink_scene/test/scene_sim.html` | `ink_scene` | `0261ab2314a4c355` |
+| `MARKED` | `components/core/ink_session/test/session_sim.html` | `ink_session` | `4184e6be393db966` |
 | `MARKED` | `components/drivers/ink_drv_uc8253/profiles/waveform_view.html` | `ink_drv_uc8253` | `310812ffc94e0917` |

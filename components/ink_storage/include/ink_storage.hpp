@@ -6,6 +6,7 @@
  * Uses fixed stack buffers and avoids heap allocation inside record codecs and
  * file framing paths.
  */
+#include "ink_settings.hpp"
 #include "ink_study.hpp"
 
 #include "esp_err.h"
@@ -17,8 +18,8 @@
 
 namespace ink {
 
-/** Persistent StudyStorage backed by a LittleFS partition via ESP-IDF VFS. */
-class LittleFsStorage final : public StudyStorage {
+/** Persistent StudyStorage and SettingsStorage backed by a LittleFS partition via ESP-IDF VFS. */
+class LittleFsStorage final : public StudyStorage, public SettingsStorage {
   public:
     static constexpr const char *kBasePath       = "/littlefs";
     static constexpr const char *kPartitionLabel = "storage";
@@ -101,6 +102,23 @@ class LittleFsStorage final : public StudyStorage {
      * @retval false Storage is unmounted or file I/O failed; the old file is kept.
      */
     [[nodiscard]] bool save_last_time(uint32_t now_s) noexcept override;
+
+    /** @brief Read /littlefs/settings.bin. @par Called from SettingsStore::load(). */
+    [[nodiscard]] bool load_settings(std::span<uint8_t> out) noexcept override;
+
+    /** @brief Replace /littlefs/settings.bin. @par Called from SettingsStore::save(). */
+    [[nodiscard]] bool save_settings(std::span<const uint8_t> bytes) noexcept override;
+
+    /**
+     * @brief Delete every deck, card and review; settings and the clock stay.
+     * @par Called from
+     * Main task (Settings app). Reload the study session afterwards.
+     * @return False if a file could not be written; what was erased stays erased.
+     */
+    [[nodiscard]] bool erase_study_data() noexcept;
+
+    /** @brief Free space of the partition, percent; 0 when not mounted. @par Called from Main task. */
+    [[nodiscard]] uint8_t free_percent() const noexcept;
 
   private:
     bool mounted_ = false;

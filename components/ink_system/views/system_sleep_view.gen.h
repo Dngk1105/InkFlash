@@ -1,10 +1,17 @@
-/* Generated from Figma: design/figma/snapshot.json; hash: sha256:c0fefc6a019fca09 */
+/* Generated from Figma: design/figma/snapshot.json; hash: sha256:81fb20fb8165d108 */
 /* Design: docs/design/figma-to-code.md */
 #pragma once
 
 /* Layout system_sleep. Do not edit: edit Figma, then run tools/figma2ink.py sync. */
 #include "ink_kit.h"
 #include <stdint.h>
+
+#define SYSTEM_SLEEP_VIEW_WORD_PORTRAIT_WIDTH       208 /**< px */
+#define SYSTEM_SLEEP_VIEW_WORD_PORTRAIT_HEIGHT      51  /**< px */
+#define SYSTEM_SLEEP_VIEW_WORD_LANDSCAPE_WIDTH      384 /**< px */
+#define SYSTEM_SLEEP_VIEW_WORD_LANDSCAPE_HEIGHT     51  /**< px */
+#define SYSTEM_SLEEP_VIEW_WORD_TALL_PORTRAIT_WIDTH  208 /**< px */
+#define SYSTEM_SLEEP_VIEW_WORD_TALL_PORTRAIT_HEIGHT 51  /**< px */
 
 #ifdef __cplusplus
 extern "C" {

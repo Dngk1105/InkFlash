@@ -398,6 +398,10 @@ def view_header(view, symbol):
             lines += [f"#define {name}_PORTRAIT {f.counts[0]} /**< items drawn in the portrait layout */",
                       f"#define {name}_LANDSCAPE {f.counts[1]} /**< items drawn in the landscape layout */",
                       f"#define {name}_MAX {max(f.counts)}"]
+    for name, sizes in view.sizes.items():
+        for landscape, size in sizes.items():
+            prefix = f"{macro}_{name.upper()}_{'LANDSCAPE' if landscape else 'PORTRAIT'}"
+            lines += [f"#define {prefix}_WIDTH {size[0]} /**< px */", f"#define {prefix}_HEIGHT {size[1]} /**< px */"]
     body = ["/** Dynamic content of the screen. */", "typedef struct {"] + struct_lines(None, view.fields, macro)
     body += [f"}} {symbol}_data_t;", "",
              "/** @brief Clear `rect` and draw the screen into it, portrait or landscape as the canvas is. Main task only. */",
@@ -420,7 +424,30 @@ def view_source(components, view, symbol, include):
     return [DESIGN_LINE, f'#include "{include}"', ""] + style_lines(styles) + [""] + functions
 
 
-def generate(snapshot, components, views, manifest):
+def viewer_files(components, views, manifest, states):
+    """Table with every state of the views in ink_kit, for the app that flips through them on the panel."""
+    kit_views = {name: view_symbol(name, True) for name, folder in manifest["views"].items() if folder == manifest["kit"]}
+    header = [DESIGN_LINE, "#pragma once", "", "/* States of the ink_kit views (design/figma/states). Do not edit: run tools/figma2ink.py build. */",
+              f'#include "{KIT}.h"', "#include <stdint.h>", ""]
+    header += guard(["typedef struct {", "const char *name;", "bool landscape;",
+                     "void (*draw)(ink_ui_canvas_t *canvas, ink_ui_rect_t rect, const void *data);", "const void *data;",
+                     "} foundations_state_t;", "", "extern const foundations_state_t foundations_states[];",
+                     "extern const uint8_t foundations_states_count;"])
+    source = [DESIGN_LINE, '#include "foundations_states.gen.h"', ""] + [f'#include "{symbol}.gen.h"' for symbol in kit_views.values()]
+    for symbol in kit_views.values():
+        source += ["", f"static void draw_{symbol}(ink_ui_canvas_t *canvas, ink_ui_rect_t rect, const void *data) {{",
+                   f"{symbol}_draw(canvas, rect, data);", "}"]
+    table = []
+    for i, state in enumerate(s for s in states if s["view"] in kit_views):
+        symbol = kit_views[state["view"]]
+        source += ["", f"static const {symbol}_data_t s_data_{i} = {c_struct(components, None, views[state['view']].fields, state['data'])};"]
+        table.append(f"{{.name = {c_string(state['name'])}, .landscape = {str(state['landscape']).lower()}, .draw = draw_{symbol}, .data = &s_data_{i}}},")
+    source += ["", "const foundations_state_t foundations_states[] = {"] + table
+    source += ["};", "const uint8_t foundations_states_count = sizeof(foundations_states) / sizeof(foundations_states[0]);"]
+    return {f"{manifest['viewer']}/foundations_states.gen.h": header, f"{manifest['viewer']}/foundations_states.gen.c": source}
+
+
+def generate(snapshot, components, views, manifest, states):
     """{path relative to the repo: C text without the hash line}."""
     kit = manifest["kit"]
     files = {f"{kit}/include/{KIT}.gen.h": kit_header(snapshot, components), f"{kit}/{KIT}.gen.c": kit_source(snapshot, components)}
@@ -430,6 +457,7 @@ def generate(snapshot, components, views, manifest):
         header = f"{folder}/include/{symbol}.gen.h" if folder == kit else f"{folder}/{symbol}.gen.h"
         files[header] = view_header(view, symbol)
         files[f"{folder}/{symbol}.gen.c"] = view_source(components, view, symbol, f"{symbol}.gen.h")
+    files |= viewer_files(components, views, manifest, states)
     return {path: "\n".join(lines) + "\n" for path, lines in files.items()}
 
 

@@ -58,8 +58,9 @@ esp_err_t ink_platform_timer_stop(ink_platform_timer_t timer);
 
 /** One fixed-size RTC slot per module that keeps a snapshot. */
 typedef enum : uint8_t {
-    INK_PLATFORM_RTC_SLOT_SYSTEM = 0, /**< background frame metadata, open app index */
+    INK_PLATFORM_RTC_SLOT_SYSTEM = 0, /**< open app index, screen orientation */
     INK_PLATFORM_RTC_SLOT_APP,        /**< open app: scene stack and app-level state (its save()) */
+    INK_PLATFORM_RTC_SLOT_COVER,      /**< text of the background frame */
     INK_PLATFORM_RTC_SLOT_COUNT,
 } ink_platform_rtc_slot_t;
 

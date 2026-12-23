@@ -64,6 +64,7 @@ class View:
     operations: dict  # landscape → operations
     samples: dict  # landscape → data as drawn in Figma
     ids: dict  # landscape → Figma node id
+    sizes: dict = field(default_factory=dict)  # field of an @size component → {landscape: (width, height)}
 
 
 def add(edge, offset):
@@ -79,6 +80,7 @@ class Compiler:
         self.owner = ""
         self.fields = []
         self.sample = {}
+        self.sizes = {}
         self.is_view = False
 
     def error(self, node, message):
@@ -213,7 +215,10 @@ class Compiler:
             is_icon = node["component"].startswith("icon/")
             source = self.source(node, "icon" if is_icon else "gesture", node["bitmap"], "mainComponent")
             return (("icon", box[0], box[1], source),) if is_icon else (("gesture", box[0], box[1], node["size"], source),)
-        return (("call", node["component"], box, self.source(node, "struct", node["props"], "")),)
+        source = self.source(node, "struct", node["props"], "")
+        if source[0] == "field" and self.shapes[node["component"]].get("sized"):
+            self.sizes.setdefault(source[1], {})[self.landscape] = tuple(node["box"][2:])
+        return (("call", node["component"], box, source),)
 
     def frame(self, node, box, depth, in_flow):
         out = self.paints(node, box)
@@ -305,7 +310,8 @@ class Compiler:
 
     def view(self, name):
         self.owner, self.is_view, self.fields = f"bố cục {name}", True, []
-        out = View(name, self.fields, {}, {}, {})
+        self.sizes = {}
+        out = View(name, self.fields, {}, {}, {}, self.sizes)
         seen = {}
         for layout in sorted((x for x in self.snapshot["layouts"] if x["view"] == name), key=lambda x: x["landscape"]):
             self.landscape, self.sample = layout["landscape"], {}

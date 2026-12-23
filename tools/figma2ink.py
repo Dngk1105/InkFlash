@@ -90,7 +90,7 @@ def generate(root, manifest):
     """Write every generated file under `root`; returns their paths relative to it."""
     snapshot = read_json(SNAPSHOT)
     components, views = compile_design(snapshot, manifest)
-    files = emit.generate(snapshot, components, views, manifest)
+    files = emit.generate(snapshot, components, views, manifest, verify.load_states(os.path.join(DESIGN, "states"), views))
     emit.write_files(files, root, ROOT, clang_format())
     return list(files)
 

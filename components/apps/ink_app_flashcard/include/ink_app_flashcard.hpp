@@ -2,9 +2,8 @@
 #pragma once
 
 /*
- * Flashcard study app: deck selector, card front, and card back with FSRS-5
- * ratings. Uses static storage and zero heap allocation; the cards come from the
- * study service (ink::system::services()).
+ * Flashcard study app: deck list, what is due in one deck, the cards (question, answer pages, rating), and a summary.
+ * The cards come from the study service (ink::system::services()). Static storage, no heap.
  */
 #include "ink_system_app.hpp"
 

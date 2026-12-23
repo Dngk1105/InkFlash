@@ -4,9 +4,26 @@
 #include "ink_bar.hpp"
 #include "unity.h"
 
-#include <utility>
+namespace {
 
-static ink::Bar s_bar;
+ink::Bar s_bar;
+
+ink_gesture_t gesture(ink_gesture_button_t button, ink_gesture_type_t type, ink_gesture_modifier_t modifier = INK_GESTURE_MODIFIER_NONE) {
+    return {.modifier = modifier, .source = INK_GESTURE_SOURCE_BUTTON, .button = button, .type = type};
+}
+
+void hold(ink_gesture_button_t button, ink_gesture_type_t on_release, uint32_t now_ms) {
+    ink_gesture_progress_t progress{};
+    progress.button     = button;
+    progress.on_release = on_release;
+    s_bar.on_progress(&progress, now_ms);
+}
+
+void expect(ink_kit_gesture_t glyphs) {
+    TEST_ASSERT_EQUAL_HEX32(INK_KIT_GESTURE_IDLE | glyphs, s_bar.glyphs());
+}
+
+} // namespace
 
 void setUp(void) {
     s_bar.reset();
@@ -15,117 +32,90 @@ void setUp(void) {
 void tearDown(void) {
 }
 
-static void emit(uint8_t modifier, uint8_t button, ink_gesture_type_t type, uint32_t now_ms) {
-    const ink_gesture_t gesture = {
-        .modifier = static_cast<ink_gesture_modifier_t>(modifier),
-        .source   = INK_GESTURE_SOURCE_BUTTON,
-        .button   = static_cast<ink_gesture_button_t>(button),
-        .type     = type,
-    };
-    s_bar.on_gesture(gesture, now_ms);
-}
-
-static void hold(uint8_t button, ink_gesture_type_t on_release) {
-    const ink_gesture_progress_t progress = {
-        .modifier   = INK_GESTURE_MODIFIER_NONE,
-        .button     = static_cast<ink_gesture_button_t>(button),
-        .on_release = on_release,
-        .has_next   = false,
-        .next       = INK_GESTURE_TYPE_PRESS,
-        .start_ms   = 0,
-        .next_ms    = 0,
-    };
-    s_bar.on_progress(&progress);
-}
-
-static void expect(ink::BarButton a, ink::BarButton b, bool hug, bool is_held) {
-    const ink::BarLook &look = s_bar.look();
-    TEST_ASSERT_EQUAL(std::to_underlying(a), std::to_underlying(look.buttons[0]));
-    TEST_ASSERT_EQUAL(std::to_underlying(b), std::to_underlying(look.buttons[1]));
-    TEST_ASSERT_EQUAL(hug, look.hug);
-    TEST_ASSERT_EQUAL(is_held, look.is_held);
-}
-
-static void test_every_type_has_its_picture(void) {
-    emit(0, INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_PRESS, 0);
-    expect(ink::BarButton::Press, ink::BarButton::Idle, false, false);
-    emit(0, INK_GESTURE_BUTTON_B, INK_GESTURE_TYPE_DOUBLE_PRESS, 0);
-    expect(ink::BarButton::Idle, ink::BarButton::DoublePress, false, false);
-    emit(0, INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_HOLD_SHORT, 0);
-    expect(ink::BarButton::HoldShort, ink::BarButton::Idle, false, false);
-    emit(0, INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_HOLD, 0);
-    expect(ink::BarButton::Hold, ink::BarButton::Idle, false, false);
-    emit(0, INK_GESTURE_BUTTON_B, INK_GESTURE_TYPE_HOLD_LONG, 0);
-    expect(ink::BarButton::Idle, ink::BarButton::HoldLong, false, false);
-}
-
-static void test_ab_and_modifier(void) {
-    emit(0, INK_GESTURE_BUTTON_AB, INK_GESTURE_TYPE_PRESS, 0);
-    expect(ink::BarButton::Reach, ink::BarButton::Reach, false, false);
-    emit(0, INK_GESTURE_BUTTON_AB, INK_GESTURE_TYPE_HOLD_AB_SHORT, 0);
-    expect(ink::BarButton::Reach, ink::BarButton::Reach, true, false);
-    emit(INK_GESTURE_MODIFIER_B, INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_PRESS, 0);
-    expect(ink::BarButton::Press, ink::BarButton::Modifier, false, false);
-}
-
-static void test_reverts_after_the_last_gesture(void) {
-    TEST_ASSERT_FALSE(s_bar.next_deadline().has_value());
-    emit(0, INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_PRESS, 100);
-    emit(0, INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_PRESS, 500);
-    const auto deadline = s_bar.next_deadline();
-    TEST_ASSERT_TRUE(deadline.has_value());
-    TEST_ASSERT_EQUAL_UINT32(500 + ink::kBarRevertMs, *deadline);
-    s_bar.tick(*deadline - 1);
-    expect(ink::BarButton::Press, ink::BarButton::Idle, false, false);
-    s_bar.tick(*deadline);
-    expect(ink::BarButton::Idle, ink::BarButton::Idle, false, false);
+/* Purpose: a held button only adds ink.
+ * Does: goes through the thresholds of A; every glyph passed must still be shown. */
+static void test_hold_adds_glyphs(void) {
+    hold(INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_PRESS, 0);
+    expect(INK_KIT_GESTURE_PRESS_A);
+    hold(INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_HOLD_SHORT, 600);
+    expect(INK_KIT_GESTURE_PRESS_A | INK_KIT_GESTURE_HOLD_SHORT_A);
+    s_bar.on_gesture(gesture(INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_HOLD), 2000);
+    expect(INK_KIT_GESTURE_PRESS_A | INK_KIT_GESTURE_HOLD_SHORT_A | INK_KIT_GESTURE_HOLD_A);
     TEST_ASSERT_FALSE(s_bar.next_deadline().has_value());
 }
 
+/* Purpose: glyphs stay kBarRevertMs after release, then go back in one step.
+ * Does: presses B, releases it with its gesture, ticks just before and at the deadline. */
+static void test_reverts_after_release(void) {
+    hold(INK_GESTURE_BUTTON_B, INK_GESTURE_TYPE_PRESS, 100);
+    s_bar.on_gesture(gesture(INK_GESTURE_BUTTON_B, INK_GESTURE_TYPE_PRESS), 180);
+    s_bar.on_progress(nullptr, 180);
+    TEST_ASSERT_EQUAL_UINT32(180 + ink::kBarRevertMs, s_bar.next_deadline().value());
+    s_bar.tick(179 + ink::kBarRevertMs);
+    expect(INK_KIT_GESTURE_PRESS_B);
+    s_bar.tick(180 + ink::kBarRevertMs);
+    expect(INK_KIT_GESTURE_NONE);
+    TEST_ASSERT_FALSE(s_bar.next_deadline().has_value());
+}
+
+/* Purpose: pressing the same button again redraws nothing; the other button replaces the old glyph.
+ * Does: presses B twice within the revert time, then A. */
+static void test_next_press_replaces_the_old_glyph(void) {
+    hold(INK_GESTURE_BUTTON_B, INK_GESTURE_TYPE_PRESS, 0);
+    s_bar.on_progress(nullptr, 80);
+    hold(INK_GESTURE_BUTTON_B, INK_GESTURE_TYPE_PRESS, 300);
+    expect(INK_KIT_GESTURE_PRESS_B);
+    TEST_ASSERT_FALSE(s_bar.next_deadline().has_value());
+    s_bar.on_progress(nullptr, 380);
+    hold(INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_PRESS, 500);
+    expect(INK_KIT_GESTURE_PRESS_A);
+}
+
+/* Purpose: a double press is only known at its end, and joins the press already shown.
+ * Does: emits DOUBLE_PRESS after the second release. */
+static void test_double_press_is_added(void) {
+    hold(INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_PRESS, 0);
+    s_bar.on_progress(nullptr, 80);
+    s_bar.on_gesture(gesture(INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_DOUBLE_PRESS), 300);
+    expect(INK_KIT_GESTURE_PRESS_A | INK_KIT_GESTURE_DOUBLE_A);
+}
+
+/* Purpose: the setting hides plain presses only.
+ * Does: turns presses off, then presses, holds, and presses with a modifier. */
+static void test_press_can_be_hidden(void) {
+    s_bar.set_show_press(false);
+    hold(INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_PRESS, 0);
+    s_bar.on_gesture(gesture(INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_PRESS), 50);
+    s_bar.on_progress(nullptr, 50);
+    expect(INK_KIT_GESTURE_NONE);
+    TEST_ASSERT_FALSE(s_bar.next_deadline().has_value());
+    hold(INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_HOLD_SHORT, 700);
+    expect(INK_KIT_GESTURE_HOLD_SHORT_A);
+    s_bar.on_progress(nullptr, 900);
+    s_bar.tick(900 + ink::kBarRevertMs);
+    s_bar.on_gesture(gesture(INK_GESTURE_BUTTON_B, INK_GESTURE_TYPE_PRESS, INK_GESTURE_MODIFIER_A), 3000);
+    expect(INK_KIT_GESTURE_MOD_A_PRESS_B);
+}
+
+/* Purpose: the deadline works when the 32-bit clock wraps.
+ * Does: releases just before the wrap. */
 static void test_deadline_wraps(void) {
-    emit(0, INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_PRESS, UINT32_MAX - 10);
-    s_bar.tick(UINT32_MAX);
-    expect(ink::BarButton::Press, ink::BarButton::Idle, false, false);
-    s_bar.tick(ink::kBarRevertMs);
-    expect(ink::BarButton::Idle, ink::BarButton::Idle, false, false);
-}
-
-static void test_hold_shows_each_threshold_until_release(void) {
-    hold(INK_GESTURE_BUTTON_B, INK_GESTURE_TYPE_PRESS);
-    expect(ink::BarButton::Idle, ink::BarButton::Idle, false, false);
-    hold(INK_GESTURE_BUTTON_B, INK_GESTURE_TYPE_HOLD_SHORT);
-    expect(ink::BarButton::Idle, ink::BarButton::HoldShort, false, true);
-    hold(INK_GESTURE_BUTTON_B, INK_GESTURE_TYPE_HOLD);
-    expect(ink::BarButton::Idle, ink::BarButton::Hold, false, true);
-    TEST_ASSERT_EQUAL(INK_GESTURE_TYPE_HOLD, s_bar.look().held.type);
-    /* the release emits the gesture, then nothing is held */
-    emit(0, INK_GESTURE_BUTTON_B, INK_GESTURE_TYPE_HOLD, 0);
-    s_bar.on_progress(nullptr);
-    expect(ink::BarButton::Idle, ink::BarButton::Hold, false, false);
-}
-
-static void test_hold_cancelled_goes_idle(void) {
-    hold(INK_GESTURE_BUTTON_AB, INK_GESTURE_TYPE_HOLD_AB_SHORT);
-    expect(ink::BarButton::Reach, ink::BarButton::Reach, true, true);
-    s_bar.on_progress(nullptr);
-    expect(ink::BarButton::Idle, ink::BarButton::Idle, false, false);
-}
-
-static void test_hold_stops_the_revert_of_an_older_gesture(void) {
-    emit(0, INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_PRESS, 0);
-    hold(INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_HOLD_SHORT);
-    s_bar.tick(ink::kBarRevertMs);
-    expect(ink::BarButton::HoldShort, ink::BarButton::Idle, false, true);
+    const uint32_t now_ms = UINT32_MAX - 100;
+    hold(INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_PRESS, now_ms - 50);
+    s_bar.on_progress(nullptr, now_ms);
+    s_bar.tick(now_ms + 50);
+    expect(INK_KIT_GESTURE_PRESS_A);
+    s_bar.tick(now_ms + ink::kBarRevertMs);
+    expect(INK_KIT_GESTURE_NONE);
 }
 
 int main(void) {
     UNITY_BEGIN();
-    RUN_TEST(test_every_type_has_its_picture);
-    RUN_TEST(test_ab_and_modifier);
-    RUN_TEST(test_reverts_after_the_last_gesture);
+    RUN_TEST(test_hold_adds_glyphs);
+    RUN_TEST(test_reverts_after_release);
+    RUN_TEST(test_next_press_replaces_the_old_glyph);
+    RUN_TEST(test_double_press_is_added);
+    RUN_TEST(test_press_can_be_hidden);
     RUN_TEST(test_deadline_wraps);
-    RUN_TEST(test_hold_shows_each_threshold_until_release);
-    RUN_TEST(test_hold_cancelled_goes_idle);
-    RUN_TEST(test_hold_stops_the_revert_of_an_older_gesture);
     return UNITY_END();
 }

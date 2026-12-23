@@ -1,600 +1,369 @@
 /* Design: docs/design/app-framework.md */
 #include "ink_app_flashcard.hpp"
 
+#include "esp_attr.h"
 #include "esp_log.h"
-#include "ink_display_frame.h"
-#include "ink_fsrs.hpp"
-#include "ink_record.hpp"
-#include "ink_study.hpp"
-#include "ink_system_app.hpp"
+#include "ink_app_flashcard_internal.hpp"
+#include "ink_kit.h"
+#include "ink_kit_list_view.gen.h"
+#include "ink_kit_message_view.gen.h"
 #include "ink_system_frame.hpp"
-#include "ink_ui.h"
-#include "ink_ui.hpp"
+#include "views/flashcard_deck_view.gen.h"
+#include "views/flashcard_summary_view.gen.h"
 
 #include <algorithm>
 #include <array>
-#include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <cstring>
 #include <span>
+#include <string_view>
 
-namespace ink {
+namespace ink::flashcard {
+
+/* ---- Shared by the scenes ---- */
+
+Run s_run;
+/* In PSRAM: only the CPU reads it. Zero bytes are an empty pool, so it needs no constructor at startup. */
+EXT_RAM_BSS_ATTR TextPool<1024> s_text;
+
+const char *deck_name(const DeckRecord *deck) noexcept {
+    return deck != nullptr ? s_text.copy({deck->name.data(), deck->name_len}) : "Flashcard";
+}
+
+void draw_message(ink_display_intent_t intent, const char *header, const ink_kit_message_t &message) noexcept {
+    const ink_kit_message_view_data_t data = {
+        .header = {.title = header, .side = "", .tone = INK_KIT_HEADER_TONE_PLAIN},
+          .message = message
+    };
+    draw_screen(TAG, intent, [&](ink_ui_canvas_t *canvas, ink_ui_rect_t rect) { ink_kit_message_view_draw(canvas, rect, &data); });
+}
+
 namespace {
 
-constexpr const char *TAG = "ink_app_flashcard";
-
-/* ---- Layout constants (240 x 416 portrait, system bar at y = 384..415) ---- */
-
-constexpr int16_t kBarHeight          = 32;
-constexpr int16_t kHeaderHeight       = 32;
-constexpr int16_t kPaddingX           = 8;
-constexpr uint8_t kRatingCount        = 4;
-constexpr uint8_t kDefaultRatingIndex = 2; /* Good (third rating label) */
-
-constexpr std::array<const char *, kRatingCount> s_rating_labels{"Lại", "Khó", "Tốt", "Dễ"};
-constexpr std::array<FsrsRating, kRatingCount>   s_rating_values{
-    FsrsRating::Again,
-    FsrsRating::Hard,
-    FsrsRating::Good,
-    FsrsRating::Easy,
-};
-
-/* ---- Scenes and RTC state ---- */
-
-enum : uint8_t {
-    SCENE_DECK_LIST = 0, /* root scene; state: DeckListState */
-    SCENE_CARD_FRONT,    /* prompt side; state: CardSceneState */
-    SCENE_CARD_BACK,     /* answer side + ratings; state: CardSceneState */
-    SCENE_COUNT,
-};
-
-/* WARN: stored in RTC memory; plain numbers, <= kSceneStateBytes. */
-struct DeckListState {
-    uint8_t selected;
-};
-
-/* WARN: stored in RTC memory; plain numbers, <= kSceneStateBytes. */
-struct CardSceneState {
-    uint8_t deck_index;
-    uint8_t rating_index;
-};
-
-static_assert(sizeof(DeckListState) <= kSceneStateBytes);
-static_assert(sizeof(CardSceneState) <= kSceneStateBytes);
-
-/* ---- Keymap tables ---- */
-
-/* A PRESS prev, B PRESS next, B HOLD select, A HOLD back. */
-constexpr ink_keymap_table_t s_app_table = {
-    .count = 4,
-    .entries =
-        {
-                  {.gesture = {INK_GESTURE_MODIFIER_NONE, INK_GESTURE_SOURCE_BUTTON, INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_PRESS},
-             .command = INK_KEYMAP_COMMAND_PREV},
-                  {.gesture = {INK_GESTURE_MODIFIER_NONE, INK_GESTURE_SOURCE_BUTTON, INK_GESTURE_BUTTON_B, INK_GESTURE_TYPE_PRESS},
-             .command = INK_KEYMAP_COMMAND_NEXT},
-                  {.gesture = {INK_GESTURE_MODIFIER_NONE, INK_GESTURE_SOURCE_BUTTON, INK_GESTURE_BUTTON_B, INK_GESTURE_TYPE_HOLD},
-             .command = INK_KEYMAP_COMMAND_SELECT},
-                  {.gesture = {INK_GESTURE_MODIFIER_NONE, INK_GESTURE_SOURCE_BUTTON, INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_HOLD},
-             .command = INK_KEYMAP_COMMAND_BACK},
-                  },
-};
-
-/* On card front, a quick B press flips the card immediately. BACK remains reachable via A HOLD. */
-constexpr ink_keymap_table_t s_card_front_table = {
-    .count = 3,
-    .entries =
-        {
-                  {.gesture = {INK_GESTURE_MODIFIER_NONE, INK_GESTURE_SOURCE_BUTTON, INK_GESTURE_BUTTON_B, INK_GESTURE_TYPE_PRESS},
-             .command = INK_KEYMAP_COMMAND_SELECT},
-                  {.gesture = {INK_GESTURE_MODIFIER_NONE, INK_GESTURE_SOURCE_BUTTON, INK_GESTURE_BUTTON_B, INK_GESTURE_TYPE_HOLD},
-             .command = INK_KEYMAP_COMMAND_SELECT},
-                  {.gesture = {INK_GESTURE_MODIFIER_NONE, INK_GESTURE_SOURCE_BUTTON, INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_HOLD},
-             .command = INK_KEYMAP_COMMAND_BACK},
-                  },
-};
-
-StudySession &study() noexcept {
-    return system::services().study;
+/* When the last cards were studied, in s_text. */
+const char *last_day_text() noexcept {
+    std::array<char, 48> text{};
+    study_day_text(study().last_day(), text);
+    return s_text.copy(text.data());
 }
 
-/* ---- Text helpers ---- */
+/* ---- Deck list ---- */
 
-template <size_t N> void copy_bounded(const std::array<char, N> &src, uint8_t len, std::array<char, N + 1> &dst) noexcept {
-    const size_t n = std::min<size_t>(len, N);
-    if (n > 0) { std::memcpy(dst.data(), src.data(), n); }
-    dst[n] = '\0';
+class DecksScene final : public SceneOf<DecksState> {
+  private:
+    void               enter(DecksState &state, bool restored) noexcept override;
+    [[nodiscard]] bool command(DecksState &state, ink_keymap_command_t command) noexcept override;
+
+    void draw(const DecksState &state) const noexcept override {
+        submit(state, INK_DISPLAY_INTENT_PAGE);
+    }
+
+    [[nodiscard]] const char *label(const DecksState &state, ink_keymap_command_t command) const noexcept override;
+
+    [[nodiscard]] const char *hint(const DecksState &state) const noexcept override {
+        (void)state;
+        return study().deck_count() > 0 ? "Mở" : nullptr;
+    }
+
+    void submit(const DecksState &state, ink_display_intent_t intent) const noexcept;
+};
+
+ink_kit_list_view_data_t s_list;
+
+/* Rows of the list on one page, as drawn in Figma for this orientation. */
+uint8_t rows_per_page() noexcept {
+    const ink_ui_rect_t rect = system::content_rect();
+    return rect.width > rect.height ? INK_KIT_LIST_VIEW_ROWS_LANDSCAPE : INK_KIT_LIST_VIEW_ROWS_PORTRAIT;
 }
 
-const char *label_of(ink_keymap_command_t command) noexcept {
+void DecksScene::enter(DecksState &state, bool restored) noexcept {
+    (void)restored;
+    if (state.focus >= study().deck_count()) { state.focus = 0; }
+}
+
+void DecksScene::submit(const DecksState &state, ink_display_intent_t intent) const noexcept {
+    s_text.clear();
+    const auto count = static_cast<uint8_t>(study().deck_count());
+    if (count == 0) {
+        draw_message(intent, "Flashcard",
+                     {
+                         .title = "Chưa có bộ thẻ",
+                         .body  = "Nối máy với máy tính rồi chép bộ thẻ vào.",
+                         .hint  = {.label = "Thử lại", .gesture = system::gesture_glyph(INK_KEYMAP_COMMAND_SELECT)}
+        });
+        return;
+    }
+    const uint8_t per_page = rows_per_page();
+    const auto    first    = static_cast<uint8_t>(state.focus / per_page * per_page);
+    s_list                 = {};
+    s_list.header          = {.title = "Flashcard", .side = "", .tone = INK_KIT_HEADER_TONE_STRONG};
+    if (count > per_page) { s_list.header.side = s_text.print("%d / %d", first / per_page + 1, (count + per_page - 1) / per_page); }
+    s_list.rows_count = std::min<uint8_t>(per_page, static_cast<uint8_t>(count - first));
+    for (uint8_t i = 0; i < s_list.rows_count; i++) {
+        const auto        index = static_cast<uint8_t>(first + i);
+        const DeckRecord *deck  = study().deck_at(index);
+        s_list.rows[i]          = {
+                     .label = deck_name(deck),
+                     .value = s_text.print("%u", static_cast<unsigned>(study().due_count_for_deck(deck->deck_id))),
+                     .state = index == state.focus ? INK_KIT_LIST_ROW_STATE_FOCUS : INK_KIT_LIST_ROW_STATE_IDLE,
+                     .steps = {},
+        };
+    }
+    draw_screen(TAG, intent, [](ink_ui_canvas_t *canvas, ink_ui_rect_t rect) { ink_kit_list_view_draw(canvas, rect, &s_list); });
+}
+
+bool DecksScene::command(DecksState &state, ink_keymap_command_t command) noexcept {
+    const auto    count = static_cast<uint8_t>(study().deck_count());
+    const uint8_t page  = static_cast<uint8_t>(state.focus / rows_per_page());
+    if (command == INK_KEYMAP_COMMAND_BACK) { return false; }
+    if (count == 0) {
+        if (command == INK_KEYMAP_COMMAND_SELECT) {
+            study().reload();
+            submit(state, INK_DISPLAY_INTENT_PAGE);
+        }
+        return true;
+    }
     switch (command) {
-        case INK_KEYMAP_COMMAND_PREV:
-            return "Prev";
         case INK_KEYMAP_COMMAND_NEXT:
-            return "Next";
+            state.focus = static_cast<uint8_t>((state.focus + 1) % count);
+            break;
+        case INK_KEYMAP_COMMAND_PREV:
+            state.focus = static_cast<uint8_t>((state.focus + count - 1) % count);
+            break;
         case INK_KEYMAP_COMMAND_SELECT:
-            return "Select";
-        case INK_KEYMAP_COMMAND_BACK:
-            return "Back";
+            if (study().select_deck(study().deck_at(state.focus)->deck_id)) {
+                ESP_ERROR_CHECK_WITHOUT_ABORT(system::push_scene(SCENE_DECK, DeckState{.deck = state.focus}));
+            }
+            return true;
         default:
-            return "";
+            return false;
     }
+    submit(state, page == state.focus / rows_per_page() ? INK_DISPLAY_INTENT_UI : INK_DISPLAY_INTENT_TEXT);
+    return true;
 }
 
-void draw_centered_text(Canvas &canvas, ink_ui_rect_t outer, const char *text, const ink_ui_text_style_t &style,
-                        ink_ui_paint_t paint) noexcept {
-    const ink_ui_size_t measured = canvas.text_measure(text, outer.width, style);
-    const ink_ui_rect_t box =
-        rect_align(outer, {outer.width, std::min(measured.height, outer.height)}, INK_UI_ALIGN_CENTER, INK_UI_ALIGN_CENTER);
-    canvas.text_draw(box, text, style, paint);
+const char *DecksScene::label(const DecksState &state, ink_keymap_command_t command) const noexcept {
+    (void)state;
+    if (command == INK_KEYMAP_COMMAND_BACK) { return nullptr; }
+    if (study().deck_count() == 0) { return command == INK_KEYMAP_COMMAND_SELECT ? "Thử lại" : ""; }
+    return command == INK_KEYMAP_COMMAND_SELECT ? "Mở" : nullptr;
 }
 
-void draw_header(Canvas &canvas, ink_ui_rect_t bounds, const char *title, uint16_t due) noexcept {
-    constexpr ink_ui_text_style_t title_style = {
-        .font      = &ink_ui_font_unifont_vi_16,
-        .align     = INK_UI_ALIGN_START,
-        .max_lines = 1,
-        .line_gap  = 0,
-    };
-    constexpr ink_ui_text_style_t count_style = {
-        .font      = &ink_ui_font_tiny5_8,
-        .align     = INK_UI_ALIGN_END,
-        .max_lines = 1,
-        .line_gap  = 0,
-    };
+/* ---- One deck ---- */
 
-    const int16_t count_w = 96;
-    const int16_t title_w = static_cast<int16_t>(bounds.width - kPaddingX * 2 - count_w - 4);
-    canvas.text_draw({kPaddingX, 8, title_w, 20}, title, title_style, INK_UI_PAINT_BLACK);
-
-    std::array<char, 24> count_buf{};
-    if (due > 0) {
-        std::snprintf(count_buf.data(), count_buf.size(), "Còn %u thẻ", static_cast<unsigned>(due));
-    } else {
-        std::snprintf(count_buf.data(), count_buf.size(), "Xong");
-    }
-    canvas.text_draw({static_cast<int16_t>(bounds.width - kPaddingX - count_w), 10, count_w, 16}, count_buf.data(), count_style,
-                     INK_UI_PAINT_BLACK);
-    canvas.line(0, kHeaderHeight, static_cast<int16_t>(bounds.width - 1), kHeaderHeight, 1, INK_UI_PAINT_BLACK);
-}
-
-const char *deck_title_at(uint8_t deck_index, std::array<char, kDeckNameMaxBytes + 1> &buf) noexcept {
-    const DeckRecord *deck = study().deck_at(deck_index);
-    if (deck == nullptr) { return "Flashcard"; }
-    copy_bounded(deck->name, deck->name_len, buf);
-    return buf.data();
-}
-
-/* ---- App and scenes ---- */
-
-class FlashcardApp;
-
-class DeckListScene final : public SceneOf<DeckListState> {
-  public:
-    constexpr explicit DeckListScene(FlashcardApp &app) noexcept : app_(app) {
-    }
-
+class DeckScene final : public SceneOf<DeckState> {
   private:
-    void enter(DeckListState &state, bool restored) noexcept override;
-    bool command(DeckListState &state, ink_keymap_command_t command) noexcept override;
-    void draw(const DeckListState &state) const noexcept override;
+    void enter(DeckState &state, bool restored) noexcept override {
+        (void)restored;
+        if (state.deck >= study().deck_count()) { state.deck = 0; }
+    }
 
-    FlashcardApp &app_;
+    [[nodiscard]] bool        command(DeckState &state, ink_keymap_command_t command) noexcept override;
+    void                      draw(const DeckState &state) const noexcept override;
+    [[nodiscard]] const char *label(const DeckState &state, ink_keymap_command_t command) const noexcept override;
 };
 
-class CardFrontScene final : public SceneOf<CardSceneState> {
-  public:
-    constexpr explicit CardFrontScene(FlashcardApp &app) noexcept : SceneOf(&s_card_front_table), app_(app) {
+flashcard_deck_view_data_t s_deck;
+
+void DeckScene::draw(const DeckState &state) const noexcept {
+    s_text.clear();
+    const DeckRecord *deck = study().deck_at(state.deck);
+    const char       *name = deck_name(deck);
+    if (study().due_count() == 0) {
+        draw_message(INK_DISPLAY_INTENT_PAGE, name,
+                     {
+                         .title = "Đã ôn hết",
+                         .body  = s_text.print("Ngày mai có %u thẻ đến hạn.", static_cast<unsigned>(study().tomorrow_count())),
+                         .hint  = {.label = "Quay lại", .gesture = system::gesture_glyph(INK_KEYMAP_COMMAND_BACK)}
+        });
+        return;
+    }
+    const DeckCounts counts = study().counts_for_deck(study().selected_deck_id());
+    const auto       number = [](uint16_t value) { return s_text.print("%u", static_cast<unsigned>(value)); };
+    s_deck                  = {};
+    s_deck.header = {.title = name, .side = s_text.print("%u thẻ", static_cast<unsigned>(counts.total)), .tone = INK_KIT_HEADER_TONE_PLAIN};
+    s_deck.due    = {.value = number(study().due_count()), .label = "thẻ hôm nay"};
+    s_deck.stats[0]    = {.value = number(counts.fresh), .label = "Mới"};
+    s_deck.stats[1]    = {.value = number(counts.learning), .label = "Đang học"};
+    s_deck.stats[2]    = {.value = number(counts.review), .label = "Đến hạn"};
+    s_deck.stats_count = 3;
+    s_deck.last        = last_day_text();
+    s_deck.hint        = {.label = "Bắt đầu học", .gesture = system::gesture_glyph(INK_KEYMAP_COMMAND_SELECT)};
+    draw_screen(TAG, INK_DISPLAY_INTENT_PAGE,
+                [](ink_ui_canvas_t *canvas, ink_ui_rect_t rect) { flashcard_deck_view_draw(canvas, rect, &s_deck); });
+}
+
+bool DeckScene::command(DeckState &state, ink_keymap_command_t command) noexcept {
+    (void)state;
+    if (command == INK_KEYMAP_COMMAND_BACK) { return false; }
+    if (command == INK_KEYMAP_COMMAND_SELECT && study().due_count() > 0) {
+        s_run           = {};
+        s_run.started_s = system::services().device_info().now_s;
+        ESP_ERROR_CHECK_WITHOUT_ABORT(system::replace_scene(SCENE_CARD));
+    }
+    return true;
+}
+
+const char *DeckScene::label(const DeckState &state, ink_keymap_command_t command) const noexcept {
+    (void)state;
+    if (command == INK_KEYMAP_COMMAND_BACK) { return nullptr; }
+    return command == INK_KEYMAP_COMMAND_SELECT && study().due_count() > 0 ? "Bắt đầu học" : "";
+}
+
+/* ---- Summary ---- */
+
+class SummaryScene final : public SceneOf<SummaryState> {
+  private:
+    void enter(SummaryState &state, bool restored) noexcept override {
+        (void)state;
+        (void)restored;
     }
 
-  private:
-    void enter(CardSceneState &state, bool restored) noexcept override;
-    bool command(CardSceneState &state, ink_keymap_command_t command) noexcept override;
-    void draw(const CardSceneState &state) const noexcept override;
-
-    FlashcardApp &app_;
-};
-
-class CardBackScene final : public SceneOf<CardSceneState> {
-  public:
-    constexpr explicit CardBackScene(FlashcardApp &app) noexcept : app_(app) {
+    [[nodiscard]] bool command(SummaryState &state, ink_keymap_command_t command) noexcept override {
+        (void)state;
+        return command != INK_KEYMAP_COMMAND_BACK; /* BACK leaves to the deck list */
     }
 
-  private:
-    void enter(CardSceneState &state, bool restored) noexcept override;
-    bool command(CardSceneState &state, ink_keymap_command_t command) noexcept override;
-    void draw(const CardSceneState &state) const noexcept override;
+    void draw(const SummaryState &state) const noexcept override;
 
-    FlashcardApp &app_;
+    [[nodiscard]] const char *label(const SummaryState &state, ink_keymap_command_t command) const noexcept override {
+        (void)state;
+        return command == INK_KEYMAP_COMMAND_BACK ? "Về bộ thẻ" : "";
+    }
 };
+
+flashcard_summary_view_data_t s_summary;
+
+void SummaryScene::draw(const SummaryState &state) const noexcept {
+    (void)state;
+    s_text.clear();
+    constexpr uint32_t                    kSecondsPerMinute = 60;
+    constexpr std::array<const char *, 4> kLabels{"Lại", "Khó", "Tốt", "Dễ"}; /* index: FsrsRating - 1 */
+    const uint32_t                        now_s   = system::services().device_info().now_s;
+    const uint32_t                        seconds = now_s > s_run.started_s ? now_s - s_run.started_s : 0;
+    const auto minutes = static_cast<unsigned>(std::max<uint32_t>((seconds + kSecondsPerMinute / 2) / kSecondsPerMinute, 1));
+
+    s_summary        = {};
+    s_summary.header = {.title = "Xong phiên", .side = s_text.print("%u phút", minutes), .tone = INK_KIT_HEADER_TONE_STRONG};
+    s_summary.total  = {.value = s_text.print("%u", static_cast<unsigned>(s_run.done)), .label = "thẻ"};
+    for (size_t i = 0; i < kLabels.size(); i++) {
+        s_summary.stats[i] = {.value = s_text.print("%u", static_cast<unsigned>(s_run.ratings[i])), .label = kLabels[i]};
+    }
+    s_summary.stats_count = kLabels.size();
+    s_summary.next        = s_text.print("Ngày mai: %u thẻ", static_cast<unsigned>(study().tomorrow_count()));
+    s_summary.hint        = {.label = "Về bộ thẻ", .gesture = system::gesture_glyph(INK_KEYMAP_COMMAND_BACK)};
+    draw_screen(TAG, INK_DISPLAY_INTENT_PAGE,
+                [](ink_ui_canvas_t *canvas, ink_ui_rect_t rect) { flashcard_summary_view_draw(canvas, rect, &s_summary); });
+}
+
+/* ---- App ---- */
+
+/* App-level state in the RTC slot. WARN: a change needs a new app slot version (ink_system_sleep.cpp). */
+struct Snapshot {
+    StudySnapshot study;
+    Run           run;
+};
+
+static_assert(std::is_trivially_copyable_v<Snapshot> && sizeof(Snapshot) == 32);
 
 class FlashcardApp final : public App {
   public:
-    constexpr FlashcardApp() noexcept : App("Flashcard", s_app_table, true), deck_list_(*this), card_front_(*this), card_back_(*this) {
+    constexpr FlashcardApp() noexcept : App("Flashcard", &ink_kit_icon_flashcard_15) {
     }
 
     esp_err_t start(std::span<const uint8_t> snapshot) noexcept override;
     void      save(std::span<uint8_t> snapshot) const noexcept override;
+    void      fill_home_slot(HomeSlot &slot) const noexcept override;
 
     [[nodiscard]] std::span<Scene *const> scenes() const noexcept override {
         return scenes_;
     }
 
-    [[nodiscard]] const char *command_label(ink_keymap_command_t command) const noexcept override {
-        return label_of(command);
-    }
-
-    void submit_deck_list(const DeckListState &state, ink_display_intent_t intent) noexcept;
-    void submit_card_front(const CardSceneState &state, ink_display_intent_t intent) noexcept;
-    void submit_card_back(const CardSceneState &state, ink_display_intent_t intent) noexcept;
-
   private:
-    ink_ui_canvas_t                       canvas_{}; /* WARN: must not move after start(); the app is static */
-    DeckListScene                         deck_list_;
-    CardFrontScene                        card_front_;
-    CardBackScene                         card_back_;
-    std::array<Scene *const, SCENE_COUNT> scenes_{&deck_list_, &card_front_, &card_back_};
+    DecksScene                            decks_;
+    DeckScene                             deck_;
+    CardScene                             card_;
+    SummaryScene                          summary_;
+    std::array<Scene *const, SCENE_COUNT> scenes_{&decks_, &deck_, &card_, &summary_};
 };
 
-/* ---- FlashcardApp ---- */
-
 esp_err_t FlashcardApp::start(std::span<const uint8_t> snapshot) noexcept {
-    ink_display_frame_info_t info;
-    const esp_err_t          error = ink_display_frame_info(&info);
-    if (error != ESP_OK) { return error; }
-    if (Canvas(canvas_).init(info, INK_UI_ROTATION_0) != INK_UI_OK) { return ESP_ERR_NOT_SUPPORTED; }
-
-    study().reload();
-    if (snapshot.size() >= sizeof(StudySnapshot)) {
-        StudySnapshot snap{};
-        std::memcpy(&snap, snapshot.data(), sizeof(snap));
-        if (snap.deck_id != 0 && !study().restore_snapshot(snap)) {
-            ESP_LOGW(TAG, "restore deck %lu failed", static_cast<unsigned long>(snap.deck_id));
-        }
+    study().reload(); /* cards may have come due since the last time */
+    s_run = {};
+    if (snapshot.size() < sizeof(Snapshot)) { return ESP_OK; }
+    Snapshot saved;
+    std::memcpy(&saved, snapshot.data(), sizeof(saved));
+    s_run = saved.run;
+    if (saved.study.deck_id != 0 && !study().restore_snapshot(saved.study)) {
+        ESP_LOGW(TAG, "restore deck %lu failed", static_cast<unsigned long>(saved.study.deck_id));
     }
     return ESP_OK;
 }
 
 void FlashcardApp::save(std::span<uint8_t> snapshot) const noexcept {
-    if (snapshot.size() < sizeof(StudySnapshot)) { return; }
-    const StudySnapshot snap = study().export_snapshot();
-    std::memcpy(snapshot.data(), &snap, sizeof(snap));
+    if (snapshot.size() < sizeof(Snapshot)) { return; }
+    const Snapshot saved = {.study = study().export_snapshot(), .run = s_run};
+    std::memcpy(snapshot.data(), &saved, sizeof(saved));
 }
 
-void FlashcardApp::submit_deck_list(const DeckListState &state, ink_display_intent_t intent) noexcept {
-    draw_frame(canvas_, TAG, intent, 0, [&] {
-        Canvas              canvas(canvas_);
-        const ink_ui_rect_t bounds = canvas.bounds();
-        canvas.fill(bounds, 0, INK_UI_PAINT_WHITE);
+/* One line of numbers in the slot of Home. */
+struct SlotLine {
+    const char *name   = "";
+    const char *number = "";
+};
 
-        const uint16_t total_due = study().total_due_count();
-        draw_header(canvas, bounds, "Flashcard", total_due);
-
-        const size_t count = study().deck_count();
-        if (count == 0) {
-            constexpr ink_ui_text_style_t empty_style = {
-                .font      = &ink_ui_font_unifont_vi_16,
-                .align     = INK_UI_ALIGN_CENTER,
-                .max_lines = 2,
-                .line_gap  = 2,
-            };
-            draw_centered_text(canvas,
-                               {kPaddingX, kHeaderHeight + 16, static_cast<int16_t>(bounds.width - kPaddingX * 2),
-                                static_cast<int16_t>(bounds.height - kHeaderHeight - kBarHeight - 32)},
-                               "Chưa có bộ thẻ", empty_style, INK_UI_PAINT_BLACK);
-            system::draw_bar(canvas_);
-            return;
-        }
-
-        constexpr ink_ui_text_style_t name_style = {
-            .font      = &ink_ui_font_unifont_vi_16,
-            .align     = INK_UI_ALIGN_START,
-            .max_lines = 1,
-            .line_gap  = 0,
-        };
-        constexpr ink_ui_text_style_t due_style = {
-            .font      = &ink_ui_font_tiny5_8,
-            .align     = INK_UI_ALIGN_START,
-            .max_lines = 1,
-            .line_gap  = 0,
-        };
-
-        const int16_t row_w   = static_cast<int16_t>(bounds.width - kPaddingX * 2);
-        const int16_t row_h   = 64;
-        const int16_t row_gap = 8;
-        int16_t       y       = static_cast<int16_t>(kHeaderHeight + 12);
-
-        for (size_t i = 0; i < count && i < kStudyMaxDecks; ++i) {
-            const DeckRecord *deck = study().deck_at(i);
-            if (deck == nullptr) { break; }
-            const bool           is_selected = (i == state.selected);
-            const ink_ui_rect_t  row_rect    = {kPaddingX, y, row_w, row_h};
-            const ink_ui_paint_t fg          = is_selected ? INK_UI_PAINT_WHITE : INK_UI_PAINT_BLACK;
-
-            if (is_selected) {
-                canvas.fill(row_rect, 6, INK_UI_PAINT_BLACK);
-            } else {
-                canvas.stroke(row_rect, 1, 6, INK_UI_PAINT_BLACK);
-            }
-
-            std::array<char, kDeckNameMaxBytes + 1> name_buf{};
-            copy_bounded(deck->name, deck->name_len, name_buf);
-            canvas.text_draw({static_cast<int16_t>(row_rect.x + 12), static_cast<int16_t>(row_rect.y + 10),
-                              static_cast<int16_t>(row_rect.width - 24), 22},
-                             name_buf.data(), name_style, fg);
-
-            const uint16_t       deck_due = study().due_count_for_deck(deck->deck_id);
-            std::array<char, 24> due_buf{};
-            if (deck_due > 0) {
-                std::snprintf(due_buf.data(), due_buf.size(), "Còn %u thẻ", static_cast<unsigned>(deck_due));
-            } else {
-                std::snprintf(due_buf.data(), due_buf.size(), "Xong");
-            }
-            canvas.text_draw({static_cast<int16_t>(row_rect.x + 12), static_cast<int16_t>(row_rect.y + 38),
-                              static_cast<int16_t>(row_rect.width - 24), 18},
-                             due_buf.data(), due_style, fg);
-
-            y = static_cast<int16_t>(y + row_h + row_gap);
-        }
-
-        system::draw_bar(canvas_);
-    });
+const char *slot_number(HomeSlot &slot, uint16_t value) noexcept {
+    return slot.text.print("%u", static_cast<unsigned>(value));
 }
 
-void FlashcardApp::submit_card_front(const CardSceneState &state, ink_display_intent_t intent) noexcept {
-    draw_frame(canvas_, TAG, intent, 0, [&] {
-        Canvas              canvas(canvas_);
-        const ink_ui_rect_t bounds = canvas.bounds();
-        canvas.fill(bounds, 0, INK_UI_PAINT_WHITE);
-
-        std::array<char, kDeckNameMaxBytes + 1> title_buf{};
-        const uint16_t                          due = study().due_count();
-        draw_header(canvas, bounds, deck_title_at(state.deck_index, title_buf), due);
-
-        const int16_t       content_h = static_cast<int16_t>(bounds.height - kBarHeight);
-        const ink_ui_rect_t card_rect = {12, static_cast<int16_t>(kHeaderHeight + 16), static_cast<int16_t>(bounds.width - 24),
-                                         static_cast<int16_t>(content_h - kHeaderHeight - 58)};
-        canvas.stroke(card_rect, 2, 8, INK_UI_PAINT_BLACK);
-
-        constexpr ink_ui_text_style_t front_style = {
-            .font      = &ink_ui_font_unifont_vi_16,
-            .align     = INK_UI_ALIGN_CENTER,
-            .max_lines = 0,
-            .line_gap  = 4,
-        };
-        const ink_ui_rect_t inner = rect_inset(card_rect, 12, 12);
-
-        const StudyCard *card = study().current_card();
-        if (card == nullptr) {
-            draw_centered_text(canvas, inner, "Đã ôn hết thẻ", front_style, INK_UI_PAINT_BLACK);
-        } else {
-            std::array<char, kCardFrontMaxBytes + 1> front_buf{};
-            copy_bounded(card->record.front, card->record.front_len, front_buf);
-            draw_centered_text(canvas, inner, front_buf.data(), front_style, INK_UI_PAINT_BLACK);
-
-            constexpr ink_ui_text_style_t hint_style = {
-                .font      = &ink_ui_font_tiny5_8,
-                .align     = INK_UI_ALIGN_CENTER,
-                .max_lines = 1,
-                .line_gap  = 0,
-            };
-            canvas.text_draw({kPaddingX, static_cast<int16_t>(content_h - 30), static_cast<int16_t>(bounds.width - kPaddingX * 2), 18},
-                             "B: Xem đáp án", hint_style, INK_UI_PAINT_BLACK);
-        }
-
-        system::draw_bar(canvas_);
-    });
-}
-
-void FlashcardApp::submit_card_back(const CardSceneState &state, ink_display_intent_t intent) noexcept {
-    draw_frame(canvas_, TAG, intent, 0, [&] {
-        Canvas              canvas(canvas_);
-        const ink_ui_rect_t bounds = canvas.bounds();
-        canvas.fill(bounds, 0, INK_UI_PAINT_WHITE);
-
-        std::array<char, kDeckNameMaxBytes + 1> title_buf{};
-        const uint16_t                          due = study().due_count();
-        draw_header(canvas, bounds, deck_title_at(state.deck_index, title_buf), due);
-
-        const int16_t    content_h = static_cast<int16_t>(bounds.height - kBarHeight);
-        const StudyCard *card      = study().current_card();
-
-        constexpr ink_ui_text_style_t text_style = {
-            .font      = &ink_ui_font_unifont_vi_16,
-            .align     = INK_UI_ALIGN_CENTER,
-            .max_lines = 0,
-            .line_gap  = 3,
-        };
-
-        if (card == nullptr) {
-            draw_centered_text(canvas,
-                               {12, static_cast<int16_t>(kHeaderHeight + 16), static_cast<int16_t>(bounds.width - 24),
-                                static_cast<int16_t>(content_h - kHeaderHeight - 32)},
-                               "Đã ôn hết thẻ", text_style, INK_UI_PAINT_BLACK);
-            system::draw_bar(canvas_);
-            return;
-        }
-
-        constexpr ink_ui_text_style_t front_compact_style = {
-            .font      = &ink_ui_font_unifont_vi_16,
-            .align     = INK_UI_ALIGN_CENTER,
-            .max_lines = 4,
-            .line_gap  = 2,
-        };
-
-        std::array<char, kCardFrontMaxBytes + 1> front_buf{};
-        copy_bounded(card->record.front, card->record.front_len, front_buf);
-        draw_centered_text(canvas, {12, static_cast<int16_t>(kHeaderHeight + 8), static_cast<int16_t>(bounds.width - 24), 84},
-                           front_buf.data(), front_compact_style, INK_UI_PAINT_BLACK);
-
-        const int16_t divider_y = static_cast<int16_t>(kHeaderHeight + 100);
-        canvas.line(16, divider_y, static_cast<int16_t>(bounds.width - 17), divider_y, 1, INK_UI_PAINT_BLACK);
-
-        const int16_t btn_h  = 40;
-        const int16_t btn_y  = static_cast<int16_t>(content_h - btn_h - 12);
-        const int16_t back_y = static_cast<int16_t>(divider_y + 8);
-        const int16_t back_h = static_cast<int16_t>(btn_y - back_y - 10);
-
-        std::array<char, kCardBackMaxBytes + 1> back_buf{};
-        copy_bounded(card->record.back, card->record.back_len, back_buf);
-        draw_centered_text(canvas, {12, back_y, static_cast<int16_t>(bounds.width - 24), back_h}, back_buf.data(), text_style,
-                           INK_UI_PAINT_BLACK);
-
-        /* 4 rating buttons row above the system bar. */
-        const int16_t gap   = 5;
-        const int16_t btn_w = static_cast<int16_t>((bounds.width - kPaddingX * 2 - gap * (kRatingCount - 1)) / kRatingCount);
-        constexpr ink_ui_text_style_t btn_style = {
-            .font      = &ink_ui_font_unifont_vi_16,
-            .align     = INK_UI_ALIGN_CENTER,
-            .max_lines = 1,
-            .line_gap  = 0,
-        };
-
-        for (uint8_t i = 0; i < kRatingCount; ++i) {
-            const ink_ui_rect_t  btn_rect = {static_cast<int16_t>(kPaddingX + i * (btn_w + gap)), btn_y, btn_w, btn_h};
-            const bool           selected = (i == state.rating_index);
-            const ink_ui_paint_t fg       = selected ? INK_UI_PAINT_WHITE : INK_UI_PAINT_BLACK;
-            if (selected) {
-                canvas.fill(btn_rect, 5, INK_UI_PAINT_BLACK);
-            } else {
-                canvas.stroke(btn_rect, 1, 5, INK_UI_PAINT_BLACK);
-            }
-            draw_centered_text(canvas, btn_rect, s_rating_labels[i], btn_style, fg);
-        }
-
-        system::draw_bar(canvas_);
-    });
-}
-
-/* ---- DeckListScene ---- */
-
-void DeckListScene::enter(DeckListState &state, bool restored) noexcept {
-    (void)restored;
-    const size_t count = study().deck_count();
-    if (count == 0 || state.selected >= count) { state.selected = 0; }
-}
-
-void DeckListScene::draw(const DeckListState &state) const noexcept {
-    app_.submit_deck_list(state, INK_DISPLAY_INTENT_PAGE);
-}
-
-bool DeckListScene::command(DeckListState &state, ink_keymap_command_t command) noexcept {
-    const size_t count = study().deck_count();
-    switch (command) {
-        case INK_KEYMAP_COMMAND_NEXT:
-            if (count == 0) { return true; }
-            state.selected = static_cast<uint8_t>((state.selected + 1) % count);
-            app_.submit_deck_list(state, INK_DISPLAY_INTENT_TEXT);
-            return true;
-        case INK_KEYMAP_COMMAND_PREV:
-            if (count == 0) { return true; }
-            state.selected = static_cast<uint8_t>((state.selected + count - 1) % count);
-            app_.submit_deck_list(state, INK_DISPLAY_INTENT_TEXT);
-            return true;
-        case INK_KEYMAP_COMMAND_SELECT: {
-            if (count == 0) {
-                system::notice("Chưa có bộ thẻ");
-                return true;
-            }
-            const DeckRecord *deck = study().deck_at(state.selected);
-            if (deck == nullptr || !study().select_deck(deck->deck_id)) {
-                system::notice("Chưa có bộ thẻ");
-                return true;
-            }
-            if (study().due_count() == 0) {
-                system::notice("Đã ôn hết thẻ");
-                return true;
-            }
-            ESP_ERROR_CHECK_WITHOUT_ABORT(
-                system::push_scene(SCENE_CARD_FRONT, CardSceneState{.deck_index = state.selected, .rating_index = kDefaultRatingIndex}));
-            return true;
-        }
-        default:
-            return false; /* BACK returns to Home via system */
+/* The first two decks with due cards. */
+std::array<SlotLine, 2> due_lines(HomeSlot &slot) noexcept {
+    std::array<SlotLine, 2> lines{};
+    size_t                  used = 0;
+    for (size_t i = 0; i < study().deck_count() && used < lines.size(); i++) {
+        const DeckRecord *deck = study().deck_at(i);
+        const uint16_t    due  = study().due_count_for_deck(deck->deck_id);
+        if (due > 0) { lines[used++] = {.name = slot.text.copy({deck->name.data(), deck->name_len}), .number = slot_number(slot, due)}; }
     }
+    return lines;
 }
 
-/* ---- CardFrontScene ---- */
-
-void CardFrontScene::enter(CardSceneState &state, bool restored) noexcept {
-    (void)restored;
-    const size_t deck_count = study().deck_count();
-    if (deck_count == 0 || state.deck_index >= deck_count) { state.deck_index = 0; }
-    if (state.rating_index >= kRatingCount) { state.rating_index = kDefaultRatingIndex; }
+/* Result of today, when nothing is left to do. */
+std::array<SlotLine, 2> done_lines(HomeSlot &slot) noexcept {
+    StudyDay day = study().last_day();
+    if (day.days_ago != 0) { day = {}; }
+    return {
+        {{.name = "Đã ôn hôm nay", .number = slot_number(slot, day.reviewed)},
+         {.name = "Nhớ được", .number = slot_number(slot, day.remembered)}}
+    };
 }
 
-void CardFrontScene::draw(const CardSceneState &state) const noexcept {
-    app_.submit_card_front(state, INK_DISPLAY_INTENT_PAGE);
-}
-
-bool CardFrontScene::command(CardSceneState &state, ink_keymap_command_t command) noexcept {
-    if (command != INK_KEYMAP_COMMAND_SELECT) { return false; }
-    if (study().current_card() == nullptr) {
-        system::notice("Đã ôn hết thẻ");
-        return true;
+void FlashcardApp::fill_home_slot(HomeSlot &slot) const noexcept {
+    if (study().deck_count() == 0) {
+        slot.message = {.title = "Chưa có bộ thẻ", .body = "Nối máy với máy tính rồi chép bộ thẻ vào."};
+        return;
     }
-    study().reveal();
-    ESP_ERROR_CHECK_WITHOUT_ABORT(
-        system::replace_scene(SCENE_CARD_BACK, CardSceneState{.deck_index = state.deck_index, .rating_index = kDefaultRatingIndex}));
-    return true;
-}
-
-/* ---- CardBackScene ---- */
-
-void CardBackScene::enter(CardSceneState &state, bool restored) noexcept {
-    (void)restored;
-    const size_t deck_count = study().deck_count();
-    if (deck_count == 0 || state.deck_index >= deck_count) { state.deck_index = 0; }
-    if (state.rating_index >= kRatingCount) { state.rating_index = kDefaultRatingIndex; }
-}
-
-void CardBackScene::draw(const CardSceneState &state) const noexcept {
-    app_.submit_card_back(state, INK_DISPLAY_INTENT_PAGE);
-}
-
-bool CardBackScene::command(CardSceneState &state, ink_keymap_command_t command) noexcept {
-    switch (command) {
-        case INK_KEYMAP_COMMAND_PREV:
-            state.rating_index = static_cast<uint8_t>((state.rating_index + kRatingCount - 1) % kRatingCount);
-            app_.submit_card_back(state, INK_DISPLAY_INTENT_UI);
-            return true;
-        case INK_KEYMAP_COMMAND_NEXT:
-            state.rating_index = static_cast<uint8_t>((state.rating_index + 1) % kRatingCount);
-            app_.submit_card_back(state, INK_DISPLAY_INTENT_UI);
-            return true;
-        case INK_KEYMAP_COMMAND_SELECT: {
-            if (study().current_card() == nullptr) {
-                system::notice("Xong phiên ôn!");
-                ESP_ERROR_CHECK_WITHOUT_ABORT(system::pop_scene());
-                return true;
-            }
-            const FsrsRating rating = s_rating_values[state.rating_index < kRatingCount ? state.rating_index : kDefaultRatingIndex];
-            const auto       result = study().rate(rating);
-            if (!result.has_value()) {
-                system::notice("Lỗi lưu thẻ");
-                return true;
-            }
-            if (study().due_count() > 0) {
-                ESP_ERROR_CHECK_WITHOUT_ABORT(system::replace_scene(
-                    SCENE_CARD_FRONT, CardSceneState{.deck_index = state.deck_index, .rating_index = kDefaultRatingIndex}));
-            } else {
-                system::notice("Xong phiên ôn!");
-                ESP_ERROR_CHECK_WITHOUT_ABORT(system::pop_scene());
-            }
-            return true;
-        }
-        default:
-            return false; /* BACK pops to DeckList via system */
-    }
+    const uint16_t                due   = study().total_due_count();
+    const std::array<SlotLine, 2> lines = due > 0 ? due_lines(slot) : done_lines(slot);
+    std::array<char, 48>          last{};
+    study_day_text(study().last_day(), last);
+    slot.count = {
+        .title   = due > 0 ? "Đến hạn hôm nay" : "Đã ôn hết. Ngày mai có",
+        .name_1  = lines[0].name,
+        .num_1   = lines[0].number,
+        .name_2  = lines[1].name,
+        .num_2   = lines[1].number,
+        .last    = slot.text.copy(last.data()),
+        .numbers = INK_KIT_HOME_SLOT_COUNT_NUMBERS_NARROW,
+        .count   = {.value = slot_number(slot, due > 0 ? due : study().tomorrow_count()), .label = "thẻ"},
+    };
 }
 
 constinit FlashcardApp s_app;
 
 } // namespace
+} // namespace ink::flashcard
 
-App &app_flashcard() noexcept {
-    return s_app;
+ink::App &ink::app_flashcard() noexcept {
+    return flashcard::s_app;
 }
-
-} // namespace ink

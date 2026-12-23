@@ -10,6 +10,7 @@
 #include "ink_display.h"
 #include "ink_input.h"
 #include "ink_platform.h"
+#include "ink_settings.hpp"
 #include "ink_system_internal.hpp"
 
 #include <atomic>
@@ -165,21 +166,24 @@ constinit System s_system;
 
 esp_err_t System::start(const Config &config) noexcept {
     if (config.display == nullptr || config.services == nullptr || !AppHost::list_is_valid(config.apps)) { return ESP_ERR_INVALID_ARG; }
-    if (config.idle_ms == 0 || config.wake_pin_mask == 0) { return ESP_ERR_INVALID_ARG; }
+    if (config.wake_pin_mask == 0) { return ESP_ERR_INVALID_ARG; }
     if (s_queue != nullptr) { return ESP_ERR_INVALID_STATE; }
 
     services_ = config.services;
     apps_.init(config.apps);
-    if (sleep_.init(config.idle_ms, config.wake_pin_mask, config.vbus_wake_pin) != ESP_OK) { return ESP_ERR_INVALID_ARG; }
+    forced_idle_ms_ = config.idle_ms;
+    if (sleep_.init(idle_ms(), config.wake_pin_mask, config.vbus_wake_pin) != ESP_OK) { return ESP_ERR_INVALID_ARG; }
     bar_.set_power(config.power);
     sleep_.set_power(config.power);
-    sleep_.set_due_count(config.due_count);
-    const ink_display_frame_info_t frame_info = {
+    sleep_.set_cover(config.sleep_cover, config.wake_buttons);
+    frame_info_ = {
         .width  = config.display->capabilities.width,
         .height = config.display->capabilities.height,
         .format = config.display->capabilities.pixel_format,
     };
-    if (!sleep_.init_background(frame_info) || !bar_.init(frame_info)) { return ESP_ERR_NOT_SUPPORTED; }
+    sleep_.set_frame_info(frame_info_);
+    const ink::Settings &settings = services_->settings.get();
+    if (!screen_.init(frame_info_, settings.landscape, settings.bar_hidden)) { return ESP_ERR_NOT_SUPPORTED; }
 
     esp_err_t error = sleep_.create_idle_timer(post_idle);
     if (error != ESP_OK) { return error; }
@@ -202,6 +206,20 @@ esp_err_t System::start(const Config &config) noexcept {
 
     post_message_without_payload(MessageSource::Boot);
     return ESP_OK;
+}
+
+uint32_t System::idle_ms() const noexcept {
+    constexpr uint32_t kMsPerMinute = 60000;
+    return forced_idle_ms_ != 0 ? forced_idle_ms_ : services_->settings.get().sleep_minutes * kMsPerMinute;
+}
+
+void System::apply_settings() noexcept {
+    const ink::Settings &settings = services_->settings.get();
+    (void)screen_.init(frame_info_, settings.landscape, settings.bar_hidden); /* start() already accepted this panel */
+    bar_.set_show_press(settings.press_glyph);
+    sleep_.set_preferences(settings.landscape, idle_ms());
+    ESP_ERROR_CHECK_WITHOUT_ABORT(ink_input_set_hold_short_ms(settings.hold_short_ms));
+    apps_.set_keymap(settings.bindings, settings.hold_short_ms);
 }
 
 void System::run() noexcept {
@@ -228,6 +246,7 @@ void System::run() noexcept {
                 apps_.handle_display_report(message.display);
                 break;
             case MessageSource::Boot:
+                apply_settings();
                 sleep_.handle_boot_message();
                 break;
             case MessageSource::Idle:
@@ -250,4 +269,8 @@ void System::run() noexcept {
 
 esp_err_t ink::system::start(const Config &config) noexcept {
     return s_system.start(config);
+}
+
+void ink::system::apply_settings() noexcept {
+    s_system.apply_settings();
 }

@@ -125,9 +125,7 @@ def draw(states, components, views, manifest, root, build):
     if not os.path.isfile(source) or open(source, encoding="utf-8").read() != text:
         with open(source, "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
-    folders = [f for f in sorted(set(manifest["views"].values())) if f != manifest["kit"]]
-    sources = [p for folder in folders for p in sorted(glob.glob(os.path.join(root, folder, "*.gen.c")))
-               if os.path.basename(p)[:-len("_view.gen.c")] in views]
+    sources = [os.path.join(root, folder, f"{name}_view.gen.c") for name, folder in manifest["views"].items() if folder != manifest["kit"]]
     posix = lambda paths: ";".join(p.replace(os.sep, "/") for p in paths)  # noqa: E731
     run(["cmake", "-S", "tools/render_view", "-B", build, "-G", "Ninja", "-DCMAKE_C_COMPILER=gcc", "-DCMAKE_CXX_COMPILER=g++",
          f"-DRENDER_MAIN={posix([source])}", f"-DVIEW_SOURCES={posix(sources)}"], root, "cấu hình CMake")

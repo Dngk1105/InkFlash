@@ -54,6 +54,7 @@ Hàm nhận `rect` và struct thuộc tính. Toạ độ tính từ cạnh của
 | Constraints Left, Right, Left and right (và Top, Bottom) | Tính từ cạnh trái, phải, hoặc cả hai |
 | Auto Layout có chữ Hug | Đo chữ lúc chạy, layer sau đứng tiếp ngay sau |
 | Description có `@native` | Chỉ sinh struct và khai báo; hàm viết tay ở `ink_kit_native.cpp` |
+| Description có `@size` | View xuất bề rộng và chiều cao của field đó thành macro, để app chia trang hoặc chọn cỡ chữ |
 
 - Lệnh vẽ giống nhau ở mọi variant được sinh một lần; lệnh chỉ có ở vài variant nằm trong `if` theo thuộc tính.
 - Variant `orientation` không vào struct: hàm tự biết hướng từ canvas.

@@ -2,6 +2,7 @@
 #include "ink_study.hpp"
 
 #include <algorithm>
+#include <cstdio>
 #include <limits>
 #include <tuple>
 #include <utility>
@@ -11,6 +12,13 @@ namespace {
 
 constexpr uint32_t kSecondsPerDay  = 86400u;
 constexpr uint32_t kClockSaveStepS = 3600u; /* flash wear: at most one save per hour */
+/* REVIEW(study): a study day starts at midnight in Vietnam (UTC+7); there is no time zone setting. */
+constexpr uint32_t kDayOffsetS = 7u * 3600u;
+
+/* Number of the local day a time falls on. */
+[[nodiscard]] constexpr uint32_t day_of(uint32_t time_s) noexcept {
+    return static_cast<uint32_t>((static_cast<uint64_t>(time_s) + kDayOffsetS) / kSecondsPerDay);
+}
 
 [[nodiscard]] constexpr uint32_t saturating_add_days(uint32_t base_s, uint16_t days) noexcept {
     const uint64_t due = static_cast<uint64_t>(base_s) + static_cast<uint64_t>(days) * kSecondsPerDay;
@@ -40,6 +48,19 @@ constexpr uint32_t kClockSaveStepS = 3600u; /* flash wear: at most one save per 
 }
 
 } // namespace
+
+void study_day_text(const StudyDay &day, std::span<char> out) noexcept {
+    const auto reviewed = static_cast<unsigned>(day.reviewed);
+    if (day.reviewed == 0u) {
+        std::snprintf(out.data(), out.size(), "Chưa học lần nào");
+    } else if (day.days_ago == 0u) {
+        std::snprintf(out.data(), out.size(), "Lần cuối: hôm nay, %u thẻ", reviewed);
+    } else if (day.days_ago == 1u) {
+        std::snprintf(out.data(), out.size(), "Lần cuối: hôm qua, %u thẻ", reviewed);
+    } else {
+        std::snprintf(out.data(), out.size(), "Lần cuối: %u ngày trước, %u thẻ", static_cast<unsigned>(day.days_ago), reviewed);
+    }
+}
 
 StudySession::StudySession(StudyStorage &storage, StudyClock &clock, uint32_t device_id) noexcept
     : storage_(storage), clock_(clock), device_id_(device_id) {
@@ -105,6 +126,9 @@ void StudySession::load_cards() noexcept {
 void StudySession::replay_reviews() noexcept {
     next_seq_        = 1u;
     newest_review_s_ = 0u;
+    last_day_        = {};
+    hard_card_id_    = 0u;
+    hard_card_at_s_  = 0u;
     storage_.for_each_review([](void *context, const ReviewRecord &review) { static_cast<StudySession *>(context)->apply_review(review); },
                              this);
 }
@@ -115,6 +139,7 @@ void StudySession::apply_review(const ReviewRecord &review) noexcept {
     }
     /* TODO(study): once sync exists, reject a review far in the future: it would drag an untrusted clock with it. */
     newest_review_s_ = std::max(newest_review_s_, review.reviewed_at_s);
+    note_review(review);
 
     const int index = find_card_index(review.card_id);
     if (index < 0) { return; }
@@ -210,13 +235,8 @@ std::expected<FsrsResult, FsrsError> StudySession::rate(FsrsRating rating) noexc
     StudyCard     &card     = cards_[card_idx];
     const uint32_t now_s    = clock_.now_seconds();
 
-    uint16_t elapsed_days = 0u;
-    if (card.last_review_s > 0u && now_s > card.last_review_s) {
-        const uint32_t days = (now_s - card.last_review_s) / kSecondsPerDay;
-        elapsed_days        = static_cast<uint16_t>(std::min<uint32_t>(days, UINT16_MAX));
-    }
-
-    const auto result = fsrs_review(card.fsrs, rating, elapsed_days);
+    const uint16_t elapsed = elapsed_days(card, now_s);
+    const auto     result  = fsrs_review(card.fsrs, rating, elapsed);
     if (!result.has_value()) { return std::unexpected(result.error()); }
 
     ReviewRecord rec{};
@@ -224,7 +244,7 @@ std::expected<FsrsResult, FsrsError> StudySession::rate(FsrsRating rating) noexc
     rec.reviewed_at_s      = now_s;
     rec.device_id          = device_id_;
     rec.seq                = next_seq_;
-    rec.elapsed_days       = elapsed_days;
+    rec.elapsed_days       = elapsed;
     rec.next_interval_days = result->next_interval_days;
     rec.rating             = static_cast<uint8_t>(rating);
     rec.flags              = clock_.time_trusted() ? 0u : kRecordFlagClockUntrusted;
@@ -238,6 +258,7 @@ std::expected<FsrsResult, FsrsError> StudySession::rate(FsrsRating rating) noexc
     if (!storage_.append_review(rec)) { return std::unexpected(FsrsError::InvalidArgument); }
 
     if (next_seq_ < UINT32_MAX) { ++next_seq_; }
+    note_review(rec);
     card.fsrs          = result->card;
     card.last_review_s = now_s;
 
@@ -256,6 +277,80 @@ std::expected<FsrsResult, FsrsError> StudySession::rate(FsrsRating rating) noexc
     revealed_ = false;
     return *result;
 }
+
+/* ---- Numbers for the screens ---- */
+
+/* Keep the totals of the latest day and the latest hard card. The log may hold reviews of several devices out of order. */
+void StudySession::note_review(const ReviewRecord &review) noexcept {
+    const uint32_t day    = day_of(review.reviewed_at_s);
+    const uint32_t latest = day_of(last_day_.last_time_s);
+    if (last_day_.reviewed == 0u || day > latest) { last_day_ = {}; }
+    if (last_day_.reviewed == 0u || day == latest) {
+        ++last_day_.reviewed;
+        if (review.rating != static_cast<uint8_t>(FsrsRating::Again)) { ++last_day_.remembered; }
+        last_day_.last_time_s = std::max(last_day_.last_time_s, review.reviewed_at_s);
+    }
+    if (review.rating <= static_cast<uint8_t>(FsrsRating::Hard) && review.reviewed_at_s >= hard_card_at_s_) {
+        hard_card_id_   = review.card_id;
+        hard_card_at_s_ = review.reviewed_at_s;
+    }
+}
+
+uint16_t StudySession::elapsed_days(const StudyCard &card, uint32_t now_s) const noexcept {
+    if (card.last_review_s == 0u || now_s <= card.last_review_s) { return 0u; }
+    return static_cast<uint16_t>(std::min<uint32_t>((now_s - card.last_review_s) / kSecondsPerDay, UINT16_MAX));
+}
+
+DeckCounts StudySession::counts_for_deck(uint32_t deck_id) const noexcept {
+    DeckCounts     counts{};
+    const uint32_t now_s = clock_.now_seconds();
+    for (const StudyCard &card : std::span{cards_}.first(card_count_)) {
+        if (card.record.deck_id != deck_id) { continue; }
+        ++counts.total;
+        if (card.due_at_s > now_s) { continue; }
+        switch (card.fsrs.state) {
+            case FsrsState::New:
+                ++counts.fresh;
+                break;
+            case FsrsState::Learning:
+            case FsrsState::Relearning:
+                ++counts.learning;
+                break;
+            case FsrsState::Review:
+                ++counts.review;
+                break;
+        }
+    }
+    return counts;
+}
+
+uint16_t StudySession::tomorrow_count() const noexcept {
+    const uint32_t tomorrow_s = saturating_add_days(clock_.now_seconds(), 1u);
+    return static_cast<uint16_t>(std::ranges::count_if(std::span{cards_}.first(card_count_), [&](const StudyCard &card) {
+        return card.due_at_s <= tomorrow_s && find_deck_index(card.record.deck_id) >= 0;
+    }));
+}
+
+StudyDay StudySession::last_day() const noexcept {
+    StudyDay       day   = last_day_;
+    const uint32_t today = day_of(clock_.now_seconds());
+    if (day.reviewed != 0u && today > day_of(day.last_time_s)) { day.days_ago = today - day_of(day.last_time_s); }
+    return day;
+}
+
+const StudyCard *StudySession::hard_card() const noexcept {
+    const int index = hard_card_id_ != 0u ? find_card_index(hard_card_id_) : -1;
+    return index >= 0 ? &cards_[static_cast<size_t>(index)] : nullptr;
+}
+
+uint16_t StudySession::preview_days(FsrsRating rating) const noexcept {
+    const StudyCard *card = current_card();
+    if (card == nullptr) { return 0u; }
+    const auto result = fsrs_review(card->fsrs, rating, elapsed_days(*card, clock_.now_seconds()));
+    return result.has_value() ? result->next_interval_days : uint16_t{0};
+}
+
+/* ---- Snapshot ---- */
 
 StudySnapshot StudySession::export_snapshot() const noexcept {
     StudySnapshot snap{};

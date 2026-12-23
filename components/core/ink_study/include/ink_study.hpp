@@ -130,6 +130,22 @@ struct StudyCard {
     uint32_t   last_seq       = 0; /**< sequence number of the review last replayed */
 };
 
+/** Cards of one deck: all of them, then those due now by what the learner has to do. */
+struct DeckCounts {
+    uint16_t total    = 0;
+    uint16_t fresh    = 0; /**< due, never rated */
+    uint16_t learning = 0; /**< due, still being learned or learned again */
+    uint16_t review   = 0; /**< due, known before */
+};
+
+/** The latest day with reviews. */
+struct StudyDay {
+    uint16_t reviewed    = 0; /**< ratings given that day; 0 = never studied */
+    uint16_t remembered  = 0; /**< of them, not Again */
+    uint32_t last_time_s = 0; /**< time of the last one, Unix seconds */
+    uint32_t days_ago    = 0; /**< 0 = today */
+};
+
 /** Compact snapshot saved across sleep cycles in RTC memory. */
 struct StudySnapshot {
     uint64_t               current_card_id = 0;
@@ -139,6 +155,14 @@ struct StudySnapshot {
 };
 
 static_assert(std::is_trivially_copyable_v<StudySnapshot> && sizeof(StudySnapshot) == 16);
+
+/**
+ * @brief Write how long ago the last cards were studied and how many, or that nothing was studied yet.
+ * @par Called from
+ * Main task (Home, Flashcard).
+ * @param out At least 48 bytes; always terminated.
+ */
+void study_day_text(const StudyDay &day, std::span<char> out) noexcept;
 
 /* ---- Study session ---- */
 
@@ -252,6 +276,43 @@ class StudySession {
     [[nodiscard]] std::expected<FsrsResult, FsrsError> rate(FsrsRating rating) noexcept;
 
     /**
+     * @brief Count the cards of a deck. All zeros if deck_id is not found.
+     * @par Called from
+     * Main task or host tests.
+     */
+    [[nodiscard]] DeckCounts counts_for_deck(uint32_t deck_id) const noexcept;
+
+    /**
+     * @brief Count the cards of every deck that will be due a day from now, those due already included.
+     * @par Called from
+     * Main task or host tests.
+     */
+    [[nodiscard]] uint16_t tomorrow_count() const noexcept;
+
+    /**
+     * @brief Return the numbers of the latest day with reviews.
+     * @par Called from
+     * Main task or host tests.
+     */
+    [[nodiscard]] StudyDay last_day() const noexcept;
+
+    /**
+     * @brief Return the card last rated Again or Hard; the sleep screen shows it.
+     * @par Called from
+     * Main task or host tests.
+     * @return Valid until the next reload(); nullptr if there is none.
+     */
+    [[nodiscard]] const StudyCard *hard_card() const noexcept;
+
+    /**
+     * @brief Tell when the current card would come back for a rating, without rating it.
+     * @par Called from
+     * Main task or host tests.
+     * @return Days; 0 = again in this session, or no card is due.
+     */
+    [[nodiscard]] uint16_t preview_days(FsrsRating rating) const noexcept;
+
+    /**
      * @brief Capture the active deck, front card, and reveal flag into a compact snapshot.
      * @par Called from
      * Before deep sleep or host tests.
@@ -269,16 +330,18 @@ class StudySession {
     [[nodiscard]] bool restore_snapshot(const StudySnapshot &snapshot) noexcept;
 
   private:
-    void              load_decks() noexcept;
-    void              load_cards() noexcept;
-    void              replay_reviews() noexcept;
-    void              apply_review(const ReviewRecord &review) noexcept;
-    void              catch_up_clock() noexcept;
-    void              select_deck_or_first(uint32_t deck_id) noexcept;
-    void              rebuild_due_counts(uint32_t now_s) noexcept;
-    void              rebuild_due_queue(uint32_t now_s) noexcept;
-    [[nodiscard]] int find_deck_index(uint32_t deck_id) const noexcept;
-    [[nodiscard]] int find_card_index(uint64_t card_id) const noexcept;
+    void                   load_decks() noexcept;
+    void                   load_cards() noexcept;
+    void                   replay_reviews() noexcept;
+    void                   apply_review(const ReviewRecord &review) noexcept;
+    void                   note_review(const ReviewRecord &review) noexcept;
+    void                   catch_up_clock() noexcept;
+    void                   select_deck_or_first(uint32_t deck_id) noexcept;
+    void                   rebuild_due_counts(uint32_t now_s) noexcept;
+    void                   rebuild_due_queue(uint32_t now_s) noexcept;
+    [[nodiscard]] uint16_t elapsed_days(const StudyCard &card, uint32_t now_s) const noexcept;
+    [[nodiscard]] int      find_deck_index(uint32_t deck_id) const noexcept;
+    [[nodiscard]] int      find_card_index(uint64_t card_id) const noexcept;
 
     StudyStorage &storage_;
     StudyClock   &clock_;
@@ -287,6 +350,9 @@ class StudySession {
     uint32_t      newest_review_s_  = 0u;
     uint32_t      selected_deck_id_ = 0u;
     bool          revealed_         = false;
+    StudyDay      last_day_{};          /* days_ago is computed when asked for */
+    uint64_t      hard_card_id_   = 0u; /* card last rated Again or Hard, and when */
+    uint32_t      hard_card_at_s_ = 0u;
 
     size_t                                 deck_count_ = 0u;
     std::array<DeckRecord, kStudyMaxDecks> decks_{};

@@ -21,7 +21,7 @@ State machine này nằm trong `session`, là core module: nhận event (nút, h
 action (đặt timer, lưu snapshot và vẽ background frame, ngủ). Phần gọi phần cứng nằm ở `system`. Event đến sai trạng
 thái thì bị drop: ví dụ bấm nút lúc đang Save thì không vẽ gì đè lên background frame.
 
-Giờ chờ được cấu hình qua `idle_ms` khi khởi động `system` (xem `ink_system.hpp` và `main.cpp`). Mỗi lần nhấn hoặc nhả
+Giờ chờ là lựa chọn của người dùng trong `Settings`; `Config::idle_ms` khác 0 thì thay nó (bản debug, xem `main.cpp`). Mỗi lần nhấn hoặc nhả
 nút đặt lại giờ chờ ngay, không chờ gesture xong, nên thao tác giữ lâu không bị ngủ giữa chừng.
 
 ### Snapshot trong RTC memory
@@ -29,8 +29,8 @@ nút đặt lại giờ chờ ngay, không chờ gesture xong, nên thao tác gi
 RTC memory là vùng RAM nhỏ vẫn giữ dữ liệu khi deep sleep. Snapshot nằm trong RTC slow memory (`RTC_DATA_ATTR`); RTC
 fast memory dùng làm heap.
 
-- Mỗi module sở hữu một RTC slot riêng, cỡ cố định, khai báo tại `ink_platform.h` (`system` lưu metadata của background
-  frame và app đang mở; app lưu scene stack và state cấp app). Snapshot chỉ chứa dữ liệu thuần số, không chứa pointer
+- Mỗi module sở hữu một RTC slot riêng, cỡ cố định, khai báo tại `ink_platform.h` (`system` lưu app đang mở, hướng màn và
+  chữ của background frame; app lưu scene stack và state cấp app). Snapshot chỉ chứa dữ liệu thuần số, không chứa pointer
   hay địa chỉ RAM.
 - Đầu mỗi RTC slot có header: magic, version, độ dài payload, CRC của payload (định nghĩa tại `ink_session.hpp`).
 - Wake thấy RTC slot nào sai magic, sai version, sai độ dài hoặc sai CRC thì chỉ bỏ RTC slot đó; module đó khởi động
@@ -54,8 +54,12 @@ Nạp firmware mới cũng gây reset khác deep sleep, nên snapshot luôn do c
 
 ### Background frame dựng lại từ metadata
 
-Một frame K1 đầy đủ vượt dung lượng RTC slow memory (8 KB). Vì vậy `system` không lưu ảnh, chỉ lưu metadata tối giản
-vào RTC slot của mình (chi tiết trường và giới hạn hiện hành xem trong `ink_system_sleep.cpp`).
+Một frame K1 đầy đủ vượt dung lượng RTC slow memory (8 KB). Vì vậy `system` không lưu ảnh, chỉ lưu hướng màn và những chữ đã vẽ
+(`SleepCover` trong `ink_system.hpp`).
+
+Background frame hiện thẻ vừa bị chấm Lại hoặc Khó, để người dùng gặp lại thẻ khó khi nhìn vào máy đang ngủ, cùng số thẻ của ngày
+mai. Nội dung do `main.cpp` điền qua callback, vì `system` không biết module học thẻ. Màn không có bar: lúc ngủ máy không vẽ lại nên
+số pin sẽ sai. Dòng cuối ghi tên mọi nút mở được máy, vì khi một nút kẹt thì chỉ nút còn lại mở được.
 
 Wake xong, `system` vẽ lại background frame bằng chính hàm vẽ đã dùng trước khi ngủ từ metadata đọc trong RTC slot.
 Cùng firmware, cùng hàm, cùng metadata thì ra cùng pixel. `system` đưa callback `draw_background` cho

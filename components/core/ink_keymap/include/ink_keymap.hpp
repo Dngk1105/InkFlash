@@ -6,6 +6,8 @@
  * Pure C++23, zero ESP-IDF include, zero heap allocation.
  */
 #include "ink_keymap_types.h"
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <optional>
@@ -58,5 +60,49 @@ using KeymapStatus = std::expected<void, KeymapError>;
  */
 [[nodiscard]] ink_gesture_wait_mask_t keymap_wait_mask(const ink_keymap_table_t *scene, const ink_keymap_table_t &app,
                                                        ink_gesture_button_t button) noexcept;
+
+/* ---- Gestures of the shared commands ---- */
+/* An app table gives every shared command its default gesture; before use, system replaces it with the one the user
+ * picked, so apps never see the setting. A scene table is used as it is: its gestures are printed on the screen (turn the
+ * card) or stand for a place (the four ratings), so they do not follow the setting. */
+
+inline constexpr size_t kBindingCount = INK_KEYMAP_BINDING_COUNT;
+
+/** Gesture of each shared command, indexed by ink_keymap_command_t. */
+using KeymapBindings = std::array<ink_gesture_t, kBindingCount>;
+
+/** A press = previous, B press = next, A short hold = back, B short hold = select, A+B press = help. */
+inline constexpr KeymapBindings kDefaultBindings{
+    {
+     {INK_GESTURE_MODIFIER_NONE, INK_GESTURE_SOURCE_BUTTON, INK_GESTURE_BUTTON_B, INK_GESTURE_TYPE_PRESS},
+     {INK_GESTURE_MODIFIER_NONE, INK_GESTURE_SOURCE_BUTTON, INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_PRESS},
+     {INK_GESTURE_MODIFIER_NONE, INK_GESTURE_SOURCE_BUTTON, INK_GESTURE_BUTTON_B, INK_GESTURE_TYPE_HOLD_SHORT},
+     {INK_GESTURE_MODIFIER_NONE, INK_GESTURE_SOURCE_BUTTON, INK_GESTURE_BUTTON_A, INK_GESTURE_TYPE_HOLD_SHORT},
+     {INK_GESTURE_MODIFIER_NONE, INK_GESTURE_SOURCE_BUTTON, INK_GESTURE_BUTTON_AB, INK_GESTURE_TYPE_PRESS},
+     }
+};
+
+/** @brief Compare two gestures. @return True when both describe the same one. */
+[[nodiscard]] bool keymap_same_gesture(const ink_gesture_t &a, const ink_gesture_t &b) noexcept;
+
+/** @brief Check a set of bindings. @return True when every gesture is one the buttons can make, none is reserved, and no two commands share
+ * one. */
+[[nodiscard]] bool keymap_bindings_valid(const KeymapBindings &bindings) noexcept;
+
+/**
+ * @brief Give `command` another gesture. A command that already has it takes the old gesture of `command` (swap), so
+ *        every command keeps one.
+ * @par Called from
+ * Main task (Settings app).
+ * @return False, with nothing changed, when `command` is not shared or `gesture` is reserved or not usable.
+ */
+[[nodiscard]] bool keymap_rebind(KeymapBindings &bindings, ink_keymap_command_t command, const ink_gesture_t &gesture) noexcept;
+
+/**
+ * @brief Copy of `table` with the gestures of `bindings` for its shared commands.
+ * @par Called from
+ * Main task (system), when the scene or the settings change.
+ */
+[[nodiscard]] ink_keymap_table_t keymap_bind(const ink_keymap_table_t &table, const KeymapBindings &bindings) noexcept;
 
 } // namespace ink

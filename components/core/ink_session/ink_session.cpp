@@ -22,6 +22,10 @@ SessionError Session::init(uint32_t idle_ms) noexcept {
     return SessionError::Ok;
 }
 
+void Session::set_idle(uint32_t idle_ms) noexcept {
+    if (idle_ms != 0) { idle_ms_ = idle_ms; }
+}
+
 /* Time the machine may sleep: idle_ms after the last activity, or the end of keep awake if later. */
 uint32_t Session::sleep_deadline() const noexcept {
     const uint32_t idle_end = activity_ms_ + idle_ms_;
