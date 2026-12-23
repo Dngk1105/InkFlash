@@ -4,8 +4,8 @@
 U8g2 gom mọi font vào một file third_party/u8g2/csrc/u8g2_fonts.c (39,7 MB) nên firmware không biên dịch file đó.
 Script này tìm mảng font theo tên, chép nguyên dữ liệu và bọc trong một biến ink_ui_font_t.
 
-  python tools/u8g2_font.py u8g2_font_unifont_t_vietnamese2 unifont_vi_16
-      sinh components/core/ink_ui/fonts/ink_ui_font_unifont_vi_16.c với biến ink_ui_font_unifont_vi_16
+  python tools/u8g2_font.py u8g2_font_6x10_tf fixed_10
+      sinh components/core/ink_ui/fonts/ink_ui_font_fixed_10.c với biến ink_ui_font_fixed_10
 
 Sinh xong thì thêm file vào SRCS của components/core/ink_ui/CMakeLists.txt và khai báo biến trong ink_ui.h.
 Giấy phép của từng font: third_party/u8g2/LICENSE.

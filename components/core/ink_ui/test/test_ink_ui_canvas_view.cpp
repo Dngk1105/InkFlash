@@ -41,7 +41,7 @@ static void test_null_facade_arguments_safe(void) {
     const ink_ui_rect_t       rect   = {.x = 0, .y = 0, .width = 16, .height = 16};
     const uint8_t             bm_raw = 0xFF;
     const ink_ui_bitmap_t     bm     = {.width = 8, .height = 1, .format = INK_UI_BITMAP_FORMAT_MASK1, .data = &bm_raw};
-    const ink_ui_text_style_t style  = {.font = &ink_ui_font_unifont_vi_16, .align = INK_UI_ALIGN_START, .max_lines = 0, .line_gap = 0};
+    const ink_ui_text_style_t style  = {.font = &ink_ui_font_sans_16, .align = INK_UI_ALIGN_START, .max_lines = 0, .line_gap = 0};
 
     ink_ui_canvas_bind(nullptr, s_frame.data());
     ink_ui_canvas_set_clip(nullptr, rect);
@@ -56,7 +56,7 @@ static void test_null_facade_arguments_safe(void) {
     ink_ui_bitmap(nullptr, 0, 0, &bm, kPaintBlack);
     ink_ui_bitmap(&s_canvas, 0, 0, nullptr, kPaintBlack);
 
-    TEST_ASSERT_EQUAL_INT16(0, ink_ui_text_line_height(nullptr, &ink_ui_font_unifont_vi_16));
+    TEST_ASSERT_EQUAL_INT16(0, ink_ui_text_line_height(nullptr, &ink_ui_font_sans_16));
     TEST_ASSERT_EQUAL_INT16(0, ink_ui_text_line_height(&s_canvas, nullptr));
 
     const ink_ui_size_t m_null_canvas = ink_ui_text_measure(nullptr, "abc", 100, &style);
@@ -78,7 +78,7 @@ static void test_unbound_canvas_skips_writes(void) {
     ink_ui_canvas_bind(&s_canvas, nullptr);
     TEST_ASSERT_NULL(ink_ui_canvas_frame(&s_canvas, nullptr));
 
-    const ink_ui_text_style_t style = {.font = &ink_ui_font_unifont_vi_16, .align = INK_UI_ALIGN_START, .max_lines = 0, .line_gap = 0};
+    const ink_ui_text_style_t style = {.font = &ink_ui_font_sans_16, .align = INK_UI_ALIGN_START, .max_lines = 0, .line_gap = 0};
     ink_ui_fill(&s_canvas, {.x = 0, .y = 0, .width = 16, .height = 16}, 0, kPaintBlack);
     const ink_ui_size_t drawn = ink_ui_text_draw(&s_canvas, {.x = 0, .y = 0, .width = 64, .height = 32}, "Hi", &style, kPaintBlack);
     TEST_ASSERT_EQUAL_INT16(0, drawn.width);
@@ -89,7 +89,7 @@ static void test_unbound_canvas_skips_writes(void) {
 
 static void test_text_measure_and_draw_edge_cases(void) {
     const ink_ui_text_style_t no_font = {.font = nullptr, .align = INK_UI_ALIGN_START, .max_lines = 0, .line_gap = 0};
-    const ink_ui_text_style_t style   = {.font = &ink_ui_font_unifont_vi_16, .align = INK_UI_ALIGN_START, .max_lines = 0, .line_gap = 2};
+    const ink_ui_text_style_t style   = {.font = &ink_ui_font_sans_16, .align = INK_UI_ALIGN_START, .max_lines = 0, .line_gap = 2};
 
     const ink_ui_size_t zero_width = ink_ui_text_measure(&s_canvas, "a b", 0, &style);
     TEST_ASSERT_EQUAL_INT16(0, zero_width.width);
@@ -99,13 +99,12 @@ static void test_text_measure_and_draw_edge_cases(void) {
     TEST_ASSERT_EQUAL_INT16(0, missing_font.width);
     TEST_ASSERT_EQUAL_INT16(0, missing_font.height);
 
-    const int16_t       lh        = ink_ui_text_line_height(&s_canvas, &ink_ui_font_unifont_vi_16);
+    const int16_t       lh        = ink_ui_text_line_height(&s_canvas, &ink_ui_font_sans_16);
     const ink_ui_size_t two_lines = ink_ui_text_measure(&s_canvas, "line 1\nline 2", 200, &style);
     TEST_ASSERT_EQUAL_INT16(lh * 2 + 2, two_lines.height);
 
-    const ink_ui_text_style_t one_line_style = {
-        .font = &ink_ui_font_unifont_vi_16, .align = INK_UI_ALIGN_START, .max_lines = 1, .line_gap = 2};
-    const ink_ui_size_t one_line = ink_ui_text_measure(&s_canvas, "line 1\nline 2", 200, &one_line_style);
+    const ink_ui_text_style_t one_line_style = {.font = &ink_ui_font_sans_16, .align = INK_UI_ALIGN_START, .max_lines = 1, .line_gap = 2};
+    const ink_ui_size_t       one_line       = ink_ui_text_measure(&s_canvas, "line 1\nline 2", 200, &one_line_style);
     TEST_ASSERT_EQUAL_INT16(lh, one_line.height);
 
     const ink_ui_rect_t cut_rect = {.x = 0, .y = 0, .width = 48, .height = lh};
@@ -137,14 +136,14 @@ static void test_layout_size_of_empty_layout_is_zero(void) {
 }
 
 static void test_view_measure_matches_c_api(void) {
-    const ink_ui_text_style_t style = {.font = &ink_ui_font_unifont_vi_16, .align = INK_UI_ALIGN_START, .max_lines = 0, .line_gap = 2};
+    const ink_ui_text_style_t style = {.font = &ink_ui_font_sans_16, .align = INK_UI_ALIGN_START, .max_lines = 0, .line_gap = 2};
     const char               *text  = "first line\nsecond line";
 
     const ink_ui_size_t from_view = ink::ui::Canvas(s_canvas).text_measure(text, 200, style);
     const ink_ui_size_t from_c    = ink_ui_text_measure(&s_canvas, text, 200, &style);
     TEST_ASSERT_EQUAL_INT16(from_c.width, from_view.width);
     TEST_ASSERT_EQUAL_INT16(from_c.height, from_view.height);
-    TEST_ASSERT_TRUE(from_view.height > ink_ui_text_line_height(&s_canvas, &ink_ui_font_unifont_vi_16));
+    TEST_ASSERT_TRUE(from_view.height > ink_ui_text_line_height(&s_canvas, &ink_ui_font_sans_16));
 }
 
 int main(void) {

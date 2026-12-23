@@ -37,7 +37,10 @@ struct Settings {
     KeymapBindings bindings      = kDefaultBindings;       /**< gestures of the shared commands, indexed by command */
 };
 
-/** @return True when every value is one the menu offers and the bindings are usable. */
+/**
+ * @brief Check every value.
+ * @return True when every value is one the menu offers and the bindings are usable.
+ */
 [[nodiscard]] bool settings_are_valid(const Settings &settings) noexcept;
 
 /* ---- Stored form ---- */
@@ -50,7 +53,10 @@ using SettingsBytes = std::array<uint8_t, kSettingsBytes>;
 /** @brief Encode for flash. */
 [[nodiscard]] SettingsBytes settings_encode(const Settings &settings) noexcept;
 
-/** @return Decoded settings; std::nullopt when the bytes are damaged, of another version, or not valid. */
+/**
+ * @brief Decode bytes read from flash.
+ * @return Decoded settings; std::nullopt when the bytes are damaged, of another version, or not valid.
+ */
 [[nodiscard]] std::optional<Settings> settings_decode(std::span<const uint8_t> bytes) noexcept;
 
 /* ---- Store ---- */

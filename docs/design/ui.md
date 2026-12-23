@@ -63,7 +63,7 @@ Paint giữ màu mong muốn để tách app khỏi pixel format. Ánh xạ sang
 
 Font là dữ liệu const trong flash theo định dạng U8g2, sinh bởi các script `tools/u8g2_font*.py` vào
 `components/core/ink_ui/fonts/`. Danh sách symbol font (`ink_ui_font_*`), chiều cao dòng và độ phủ ký tự khai báo trực
-tiếp tại `ink_ui.h`. Font có dấu chồng cao (như `tiny5_*`) dùng `line_gap` âm để thu gọn khoảng cách dòng.
+tiếp tại `ink_ui.h`. Khoảng cách dòng khác mặc định thì đặt `line_gap` (nhận số âm).
 
 ### U8g2 nằm sau API của `ui`
 

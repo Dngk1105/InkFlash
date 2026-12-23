@@ -105,7 +105,7 @@ modules:
     meaning: 'core module: state machine của wake session (event vào, action ra) và kiểm header của RTC slot.'
   - id: app_home
     prefix: ink_app_home
-    meaning: 'app Home: room có mỗi app một mascot, mục Ngủ, bảng trợ giúp.'
+    meaning: 'app Home: menu các app, mục Ngủ, home slot.'
 
 terms:
   # ---- Task ----

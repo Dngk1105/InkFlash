@@ -186,7 +186,7 @@ static void test_text_stays_inside_odd_size_frame(void) {
     };
 
     const ink_display_frame_info_t info  = {.width = WIDTH, .height = HEIGHT, .format = INK_DISPLAY_PIXEL_FORMAT_K1};
-    const ink_ui_text_style_t      style = {.font = &ink_ui_font_unifont_vi_16};
+    const ink_ui_text_style_t      style = {.font = &ink_ui_font_sans_16};
     for (int rotation = INK_UI_ROTATION_0; rotation <= INK_UI_ROTATION_270; rotation++) {
         ink_ui_canvas_t canvas;
         TEST_ASSERT_EQUAL(INK_UI_OK, ink_ui_canvas_init(&canvas, &info, (ink_ui_rotation_t)rotation));
@@ -334,7 +334,7 @@ static void test_preview_pbm(void) {
 
     /* Vietnamese text */
     const ink_ui_text_style_t style = {
-        .font      = &ink_ui_font_unifont_vi_16,
+        .font      = &ink_ui_font_sans_16,
         .align     = INK_UI_ALIGN_CENTER,
         .max_lines = 4,
         .line_gap  = 4,

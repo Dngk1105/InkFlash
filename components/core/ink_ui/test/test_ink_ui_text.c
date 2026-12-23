@@ -28,23 +28,22 @@ void setUp(void) {
 void tearDown(void) {
 }
 
-/* Purpose: font line height must return a positive pixel value for both GNU Unifont and Fixed fonts.
- * Does: calls ink_ui_text_line_height for unifont_vi_16 (16 px) and fixed_10, asserting both return heights greater than zero. */
+/* Purpose: font line height must return a positive pixel value for every font.
+ * Does: calls ink_ui_text_line_height for sans_16 and sans_12 and compares with the heights in ink_ui.h. */
 static void test_line_height_positive(void) {
-    const int16_t h_unifont = ink_ui_text_line_height(&s_canvas, &ink_ui_font_unifont_vi_16);
-    TEST_ASSERT_TRUE(h_unifont > 0);
-    TEST_ASSERT_EQUAL_INT16(16, h_unifont);
+    const int16_t h_sans_16 = ink_ui_text_line_height(&s_canvas, &ink_ui_font_sans_16);
+    TEST_ASSERT_EQUAL_INT16(27, h_sans_16);
 
-    const int16_t h_fixed = ink_ui_text_line_height(&s_canvas, &ink_ui_font_fixed_10);
-    TEST_ASSERT_TRUE(h_fixed > 0);
+    const int16_t h_sans_12 = ink_ui_text_line_height(&s_canvas, &ink_ui_font_sans_12);
+    TEST_ASSERT_EQUAL_INT16(20, h_sans_12);
 }
 
-/* Purpose: GNU Unifont font data must include glyphs for all Vietnamese accented vowels and consonants.
+/* Purpose: font data must include glyphs for all Vietnamese accented vowels and consonants.
  * Does: measures each Vietnamese character individually with ink_ui_text_measure and asserts its width is greater than zero. */
 static void test_vietnamese_glyphs_present(void) {
     const char               *viet_chars = "ăâđêôơư áàảãạ ấầẩẫậ ắằẳẵặ ếềểễệ ốồổỗộ ớờởỡợ ứừửữự ýỳỷỹỵ ĂÂĐÊÔƠƯ";
     const ink_ui_text_style_t style      = {
-             .font      = &ink_ui_font_unifont_vi_16,
+             .font      = &ink_ui_font_sans_16,
              .align     = INK_UI_ALIGN_START,
              .max_lines = 1,
              .line_gap  = 0,
@@ -82,7 +81,7 @@ static void test_vietnamese_glyphs_present(void) {
 static void test_example5_measure_wrap(void) {
     const char               *text  = "Xin chào thế giới";
     const ink_ui_text_style_t style = {
-        .font      = &ink_ui_font_unifont_vi_16,
+        .font      = &ink_ui_font_sans_16,
         .align     = INK_UI_ALIGN_START,
         .max_lines = 0,
         .line_gap  = 0,
@@ -90,7 +89,7 @@ static void test_example5_measure_wrap(void) {
 
     /* Measure with huge max_width -> single line, height = line_height */
     const ink_ui_size_t single_sz = ink_ui_text_measure(&s_canvas, text, 1000, &style);
-    TEST_ASSERT_EQUAL_INT16(ink_ui_text_line_height(&s_canvas, &ink_ui_font_unifont_vi_16), single_sz.height);
+    TEST_ASSERT_EQUAL_INT16(ink_ui_text_line_height(&s_canvas, &ink_ui_font_sans_16), single_sz.height);
     TEST_ASSERT_TRUE(single_sz.width > 0);
 
     /* Measure with max_width smaller than full text width -> multiple lines, none wider than max_width */
@@ -105,12 +104,12 @@ static void test_example5_measure_wrap(void) {
 static void test_newline_forces_break(void) {
     const char               *text  = "Dòng 1\nDòng 2\nDòng 3";
     const ink_ui_text_style_t style = {
-        .font      = &ink_ui_font_unifont_vi_16,
+        .font      = &ink_ui_font_sans_16,
         .align     = INK_UI_ALIGN_START,
         .max_lines = 0,
         .line_gap  = 0,
     };
-    const int16_t       lh = ink_ui_text_line_height(&s_canvas, &ink_ui_font_unifont_vi_16);
+    const int16_t       lh = ink_ui_text_line_height(&s_canvas, &ink_ui_font_sans_16);
     const ink_ui_size_t sz = ink_ui_text_measure(&s_canvas, text, 500, &style);
     TEST_ASSERT_EQUAL_INT16(lh * 3, sz.height);
 }
@@ -121,12 +120,12 @@ static void test_long_word_breaks_between_utf8_chars(void) {
     /* Long word in Vietnamese without spaces, wider than 40 px */
     const char               *long_word = "Nghiêngnghiêng";
     const ink_ui_text_style_t style     = {
-            .font      = &ink_ui_font_unifont_vi_16,
+            .font      = &ink_ui_font_sans_16,
             .align     = INK_UI_ALIGN_START,
             .max_lines = 0,
             .line_gap  = 0,
     };
-    const int16_t       lh = ink_ui_text_line_height(&s_canvas, &ink_ui_font_unifont_vi_16);
+    const int16_t       lh = ink_ui_text_line_height(&s_canvas, &ink_ui_font_sans_16);
     const ink_ui_size_t sz = ink_ui_text_measure(&s_canvas, long_word, 40, &style);
     TEST_ASSERT_TRUE(sz.height > lh);
     TEST_ASSERT_TRUE(sz.width <= 40);
@@ -136,10 +135,10 @@ static void test_long_word_breaks_between_utf8_chars(void) {
  * Does: measures a 5-line string with max_lines set to 2 and verifies height equals exactly two line heights. */
 static void test_max_lines_limits_measure(void) {
     const char   *text = "Một\nHai\nBa\nBốn\nNăm";
-    const int16_t lh   = ink_ui_text_line_height(&s_canvas, &ink_ui_font_unifont_vi_16);
+    const int16_t lh   = ink_ui_text_line_height(&s_canvas, &ink_ui_font_sans_16);
 
     const ink_ui_text_style_t style2 = {
-        .font      = &ink_ui_font_unifont_vi_16,
+        .font      = &ink_ui_font_sans_16,
         .align     = INK_UI_ALIGN_START,
         .max_lines = 2,
         .line_gap  = 0,
@@ -152,9 +151,9 @@ static void test_max_lines_limits_measure(void) {
  * Does: draws 4 lines into a rect sized for 2 lines and verifies the returned drawn size height equals two line heights. */
 static void test_draw_capped_by_rect_height(void) {
     const char               *text  = "Dòng 1\nDòng 2\nDòng 3\nDòng 4";
-    const int16_t             lh    = ink_ui_text_line_height(&s_canvas, &ink_ui_font_unifont_vi_16);
+    const int16_t             lh    = ink_ui_text_line_height(&s_canvas, &ink_ui_font_sans_16);
     const ink_ui_text_style_t style = {
-        .font      = &ink_ui_font_unifont_vi_16,
+        .font      = &ink_ui_font_sans_16,
         .align     = INK_UI_ALIGN_START,
         .max_lines = 0,
         .line_gap  = 0,
@@ -170,7 +169,7 @@ static void test_draw_capped_by_rect_height(void) {
 static void test_draw_matches_measure_when_fits(void) {
     const char               *text  = "Vừa vặn trong khung";
     const ink_ui_text_style_t style = {
-        .font      = &ink_ui_font_unifont_vi_16,
+        .font      = &ink_ui_font_sans_16,
         .align     = INK_UI_ALIGN_START,
         .max_lines = 0,
         .line_gap  = 0,
@@ -190,7 +189,7 @@ static void test_draw_pixels_only_inside_rect(void) {
 
     const ink_ui_rect_t       rect  = {.x = 24, .y = 30, .width = 80, .height = 30};
     const ink_ui_text_style_t style = {
-        .font      = &ink_ui_font_unifont_vi_16,
+        .font      = &ink_ui_font_sans_16,
         .align     = INK_UI_ALIGN_START,
         .max_lines = 1,
         .line_gap  = 0,
@@ -237,7 +236,7 @@ static void test_line_longer_than_127_bytes_stays_whole(void) {
     memset(frame, 0xFF, sizeof(frame));
     ink_ui_canvas_bind(&canvas, frame);
 
-    const ink_ui_text_style_t style         = {.font = &ink_ui_font_unifont_vi_16};
+    const ink_ui_text_style_t style         = {.font = &ink_ui_font_sans_12};
     const char               *one_character = "\xE1\xBA\xBF"; /* U+1EBF */
     char                      text[50 * 3 + 1];
     for (int i = 0; i < 50; i++) { memcpy(text + i * 3, one_character, 3); }
@@ -260,7 +259,7 @@ static void test_line_longer_than_127_bytes_stays_whole(void) {
  * Does: lays out 120 copies of one 3-byte character (360 bytes) in 240 px and checks every line is at most 240 px
  * wide and a whole number of characters wide. */
 static void test_word_longer_than_line_buffer_breaks_cleanly(void) {
-    const ink_ui_text_style_t style         = {.font = &ink_ui_font_unifont_vi_16};
+    const ink_ui_text_style_t style         = {.font = &ink_ui_font_sans_16};
     const char               *one_character = "\xE1\xBA\xBF";
     char                      text[120 * 3 + 1];
     for (int i = 0; i < 120; i++) { memcpy(text + i * 3, one_character, 3); }
@@ -289,42 +288,42 @@ static void black_rows(int x0, int x1, int y0, int y1, int *first, int *last) {
     }
 }
 
-/* Purpose: the glyph baseline must sit ascent (14 px) below the top of the line, like a TrueType font with ascent 14/16 em
- * (Figma), and a descender must not be cut by the line box.
- * Does: draws "Hg" at the top of a 16 px rect and checks 'H' spans rows 4..13 and 'g' ends on row 15, the last row of the
- * line. */
+/* Purpose: the glyph baseline must sit ascent (22 px) below the top of the line, like ink-sans-16.ttf in Figma, and a
+ * descender must not be cut by the line box.
+ * Does: draws "Hg" at the top of a 27 px rect and checks 'H' (11 px high) spans rows 11..21 and 'g' (4 px below the
+ * baseline) ends on row 25. */
 static void test_baseline_is_ascent_below_top(void) {
-    const ink_ui_rect_t       rect  = {.x = 8, .y = 8, .width = 40, .height = 16};
-    const ink_ui_text_style_t style = {.font = &ink_ui_font_unifont_vi_16, .align = INK_UI_ALIGN_START, .max_lines = 1, .line_gap = 0};
+    const ink_ui_rect_t       rect  = {.x = 8, .y = 8, .width = 40, .height = 27};
+    const ink_ui_text_style_t style = {.font = &ink_ui_font_sans_16, .align = INK_UI_ALIGN_START, .max_lines = 1, .line_gap = 0};
     ink_ui_text_draw(&s_canvas, rect, "Hg", &style, INK_UI_PAINT_BLACK);
 
     int first, last;
-    black_rows(rect.x, rect.x + 8, rect.y - 4, rect.y + 24, &first, &last);
-    TEST_ASSERT_EQUAL_INT(rect.y + 4, first);
-    TEST_ASSERT_EQUAL_INT(rect.y + 13, last);
-    black_rows(rect.x + 8, rect.x + 16, rect.y - 4, rect.y + 24, &first, &last);
-    TEST_ASSERT_EQUAL_INT(rect.y + 15, last);
+    black_rows(rect.x, rect.x + 12, rect.y - 4, rect.y + 32, &first, &last);
+    TEST_ASSERT_EQUAL_INT(rect.y + 11, first);
+    TEST_ASSERT_EQUAL_INT(rect.y + 21, last);
+    black_rows(rect.x + 12, rect.x + 21, rect.y - 4, rect.y + 32, &first, &last);
+    TEST_ASSERT_EQUAL_INT(rect.y + 25, last);
 }
 
 /* Purpose: right and center alignment must count the blank columns after the last glyph, as Figma does.
- * Does: "Hg" advances 16 px in a 48 px rect; END and CENTER must give the same frame as START moved 32 px and 16 px. */
+ * Does: "Hg" advances 21 px in a 49 px rect; END and CENTER must give the same frame as START moved 28 px and 14 px. */
 static void test_align_uses_advance_width(void) {
     static uint8_t       expected[FRAME_BYTES];
     const ink_ui_align_t aligns[]  = {INK_UI_ALIGN_CENTER, INK_UI_ALIGN_END};
-    const int16_t        offsets[] = {16, 32};
-    ink_ui_text_style_t  style     = {.font = &ink_ui_font_unifont_vi_16, .max_lines = 1, .line_gap = 0};
+    const int16_t        offsets[] = {14, 28};
+    ink_ui_text_style_t  style     = {.font = &ink_ui_font_sans_16, .max_lines = 1, .line_gap = 0};
     for (int i = 0; i < 2; i++) {
-        ink_ui_rect_t rect = {.x = (int16_t)(8 + offsets[i]), .y = 8, .width = 16, .height = 16};
+        ink_ui_rect_t rect = {.x = (int16_t)(8 + offsets[i]), .y = 8, .width = 21, .height = 27};
         style.align        = INK_UI_ALIGN_START;
         memset(s_frame, 0xFF, sizeof(s_frame));
         ink_ui_text_draw(&s_canvas, rect, "Hg", &style, INK_UI_PAINT_BLACK);
         memcpy(expected, s_frame, sizeof(expected));
 
-        rect        = (ink_ui_rect_t){.x = 8, .y = 8, .width = 48, .height = 16};
+        rect        = (ink_ui_rect_t){.x = 8, .y = 8, .width = 49, .height = 27};
         style.align = aligns[i];
         memset(s_frame, 0xFF, sizeof(s_frame));
         const ink_ui_size_t drawn = ink_ui_text_draw(&s_canvas, rect, "Hg", &style, INK_UI_PAINT_BLACK);
-        TEST_ASSERT_EQUAL_INT16(16, drawn.width);
+        TEST_ASSERT_EQUAL_INT16(21, drawn.width);
         TEST_ASSERT_EQUAL_MEMORY(expected, s_frame, sizeof(expected));
     }
 }

@@ -204,27 +204,22 @@ void ink_ui_bitmap(ink_ui_canvas_t *canvas, int16_t x, int16_t y, const ink_ui_b
 
 /* ---- Text ---- */
 
-/** One font; create with tools/u8g2_font.py (U8g2 fonts) or tools/u8g2_font_ttf.py (pixel TTF). */
+/** One font; create with tools/u8g2_font_raster.py (outline TTF), u8g2_font_ttf.py (pixel TTF) or u8g2_font.py (U8g2). */
 typedef struct {
     const uint8_t *data; /**< font data in U8g2 format */
 } ink_ui_font_t;
 
-extern const ink_ui_font_t ink_ui_font_unifont_vi_16; /**< GNU Unifont, 16 px line, Vietnamese */
-extern const ink_ui_font_t ink_ui_font_fixed_10;      /**< X11 6x10, 10 px line, Latin-1 only */
-extern const ink_ui_font_t ink_ui_font_tiny5_8;       /**< Tiny5 at 1x, 14 px line, Vietnamese, IPA */
-extern const ink_ui_font_t ink_ui_font_tiny5_16;      /**< Tiny5 at 2x, 28 px line, Vietnamese, IPA */
-extern const ink_ui_font_t ink_ui_font_tiny5_24;      /**< Tiny5 at 3x, 42 px line, Vietnamese, IPA */
-extern const ink_ui_font_t ink_ui_font_sans_12;       /**< Ink Sans 12, 20 px line */
-extern const ink_ui_font_t ink_ui_font_sans_14;       /**< Ink Sans 14, 22 px line */
-extern const ink_ui_font_t ink_ui_font_sans_14_bold;  /**< Ink Sans 14 Bold, 23 px line */
-extern const ink_ui_font_t ink_ui_font_sans_16;       /**< Ink Sans 16, 27 px line */
-extern const ink_ui_font_t ink_ui_font_sans_16_bold;  /**< Ink Sans 16 Bold, 26 px line */
-extern const ink_ui_font_t ink_ui_font_sans_20;       /**< Ink Sans 20, 33 px line */
-extern const ink_ui_font_t ink_ui_font_sans_20_bold;  /**< Ink Sans 20 Bold, 32 px line */
-extern const ink_ui_font_t ink_ui_font_serif_16;      /**< Ink Serif 16, 23 px line */
-extern const ink_ui_font_t ink_ui_font_serif_28;      /**< Ink Serif 28, 41 px line */
-extern const ink_ui_font_t ink_ui_font_serif_36;      /**< Ink Serif 36, 51 px line */
-extern const ink_ui_font_t ink_ui_font_serif_72;      /**< Ink Serif 72, 52 px line */
+extern const ink_ui_font_t ink_ui_font_sans_12;      /**< Ink Sans 12, 20 px line */
+extern const ink_ui_font_t ink_ui_font_sans_14;      /**< Ink Sans 14, 22 px line */
+extern const ink_ui_font_t ink_ui_font_sans_14_bold; /**< Ink Sans 14 Bold, 23 px line */
+extern const ink_ui_font_t ink_ui_font_sans_16;      /**< Ink Sans 16, 27 px line */
+extern const ink_ui_font_t ink_ui_font_sans_16_bold; /**< Ink Sans 16 Bold, 26 px line */
+extern const ink_ui_font_t ink_ui_font_sans_20;      /**< Ink Sans 20, 33 px line */
+extern const ink_ui_font_t ink_ui_font_sans_20_bold; /**< Ink Sans 20 Bold, 32 px line */
+extern const ink_ui_font_t ink_ui_font_serif_16;     /**< Ink Serif 16, 23 px line */
+extern const ink_ui_font_t ink_ui_font_serif_28;     /**< Ink Serif 28, 41 px line */
+extern const ink_ui_font_t ink_ui_font_serif_36;     /**< Ink Serif 36, 51 px line */
+extern const ink_ui_font_t ink_ui_font_serif_72;     /**< Ink Serif 72, 52 px line */
 
 typedef struct {
     const ink_ui_font_t *font;      /**< font used to measure and draw */

@@ -11,8 +11,8 @@ panel. Một TTF gốc (ví dụ Tiny5 của Google Fonts) thì khác: Figma áp
 
 Cách dùng (cần fontTools):
     python tools/figma2ink/make_u8g2_ttf.py u8g2_font_6x10_tf --family "Fixed 6x10" -o fixed-6x10.ttf --install
-    python tools/figma2ink/make_u8g2_ttf.py components/core/ink_ui/fonts/ink_ui_font_tiny5_8.c --family "Tiny5 Ink" \
-        -o tiny5-ink.ttf --install
+    python tools/figma2ink/make_u8g2_ttf.py components/core/ink_ui/fonts/ink_ui_font_sans_16.c --family "Ink Sans 16" \
+        -o ink-sans-16.ttf --install
 
 --install chép file vào thư mục font của người dùng và đăng ký với Windows, như make_unifont_ttf.py.
 """
@@ -250,7 +250,7 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8")  # Windows consoles may use a legacy code page
     parser = argparse.ArgumentParser(description="Đổi font U8g2 sang TTF cho Figma")
     parser.add_argument("u8g2_name", help="tên mảng font trong u8g2_fonts.c (ví dụ u8g2_font_6x10_tf), hoặc file font "
-                                          "của ink_ui (ví dụ components/core/ink_ui/fonts/ink_ui_font_tiny5_8.c)")
+                                          "của ink_ui (ví dụ components/core/ink_ui/fonts/ink_ui_font_sans_16.c)")
     parser.add_argument("--family", required=True, help='tên font hiện trong Figma, ví dụ "Fixed 6x10"')
     parser.add_argument("-o", "--output", required=True)
     parser.add_argument("--install", action="store_true", help="cài vào thư mục font của người dùng (Windows)")
