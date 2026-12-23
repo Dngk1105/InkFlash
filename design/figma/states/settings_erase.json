@@ -1,0 +1,66 @@
+[
+ {
+  "name": "settings_erase",
+  "landscape": false,
+  "bar": {
+   "left": "none",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   }
+  },
+  "data": {
+   "header": {
+    "title": "Máy",
+    "side": "",
+    "tone": "strong"
+   },
+   "cancel": {
+    "label": "Quay lại",
+    "gesture": "hold_short_a"
+   },
+   "confirm": {
+    "label": "Giữ 2 s để xoá hết",
+    "gesture": "hold_b"
+   }
+  }
+ },
+ {
+  "name": "settings_erase_wide",
+  "landscape": true,
+  "bar": {
+   "left": "none",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   }
+  },
+  "data": {
+   "header": {
+    "title": "Máy",
+    "side": "",
+    "tone": "strong"
+   },
+   "cancel": {
+    "label": "Quay lại",
+    "gesture": "hold_short_a"
+   },
+   "confirm": {
+    "label": "Giữ 2 s để xoá hết",
+    "gesture": "hold_b"
+   }
+  }
+ }
+]

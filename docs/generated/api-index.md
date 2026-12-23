@@ -22,6 +22,7 @@ Danh sách tự sinh từ `components/**/CMakeLists.txt` và `include/`. Thông 
 | `ink_fsrs` | `components/core/ink_fsrs` | `ink_fsrs.hpp` | `docs/design/data-and-sync.md` |
 | `ink_gesture` | `components/core/ink_gesture` | `ink_gesture.h`, `ink_gesture.hpp`, `ink_gesture_types.h` | `docs/design/input/input.md` |
 | `ink_keymap` | `components/core/ink_keymap` | `ink_keymap.hpp`, `ink_keymap_types.h` | `docs/design/input/input.md` |
+| `ink_kit` | `components/core/ink_kit` | `ink_kit.gen.h`, `ink_kit.h`, `ink_kit_list_view.gen.h`, `ink_kit_message_view.gen.h` | `docs/design/figma-to-code.md` |
 | `ink_record` | `components/core/ink_record` | `ink_record.hpp` | `docs/design/data-and-sync.md` |
 | `ink_scene` | `components/core/ink_scene` | `ink_scene.hpp` | `docs/design/app-framework.md` |
 | `ink_session` | `components/core/ink_session` | `ink_session.hpp` | `docs/design/wake-session.md` |

@@ -1,0 +1,194 @@
+[
+ {
+  "name": "flashcard_empty",
+  "landscape": false,
+  "bar": {
+   "left": "none",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   }
+  },
+  "data": {
+   "header": {
+    "title": "Flashcard",
+    "side": "",
+    "tone": "plain"
+   },
+   "message": {
+    "title": "Chưa có bộ thẻ",
+    "body": "Nối máy với máy tính rồi chép bộ thẻ vào.",
+    "hint": {
+     "label": "Thử lại",
+     "gesture": "press_b"
+    }
+   }
+  }
+ },
+ {
+  "name": "flashcard_all_done",
+  "landscape": false,
+  "bar": {
+   "left": "none",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   }
+  },
+  "data": {
+   "header": {
+    "title": "Tiếng Anh B2",
+    "side": "",
+    "tone": "plain"
+   },
+   "message": {
+    "title": "Đã ôn hết",
+    "body": "Ngày mai có 12 thẻ đến hạn. Còn 5 thẻ mới chưa học.",
+    "hint": {
+     "label": "Học thẻ mới",
+     "gesture": "hold_short_b"
+    }
+   }
+  }
+ },
+ {
+  "name": "flashcard_save_error",
+  "landscape": false,
+  "bar": {
+   "left": "none",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   }
+  },
+  "data": {
+   "header": {
+    "title": "Tiếng Anh B2",
+    "side": "",
+    "tone": "plain"
+   },
+   "message": {
+    "title": "Chưa lưu được",
+    "body": "Thẻ vừa chấm chưa ghi vào máy. Kiểm tra bộ nhớ.",
+    "hint": {
+     "label": "Thử lại",
+     "gesture": "press_b"
+    }
+   }
+  }
+ },
+ {
+  "name": "flashcard_empty_wide",
+  "landscape": true,
+  "bar": {
+   "left": "none",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   }
+  },
+  "data": {
+   "header": {
+    "title": "Flashcard",
+    "side": "",
+    "tone": "plain"
+   },
+   "message": {
+    "title": "Chưa có bộ thẻ",
+    "body": "Nối máy với máy tính rồi chép bộ thẻ vào.",
+    "hint": {
+     "label": "Thử lại",
+     "gesture": "press_b"
+    }
+   }
+  }
+ },
+ {
+  "name": "flashcard_all_done_wide",
+  "landscape": true,
+  "bar": {
+   "left": "none",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   }
+  },
+  "data": {
+   "header": {
+    "title": "Tiếng Anh B2",
+    "side": "",
+    "tone": "plain"
+   },
+   "message": {
+    "title": "Đã ôn hết",
+    "body": "Ngày mai có 12 thẻ đến hạn. Còn 5 thẻ mới chưa học.",
+    "hint": {
+     "label": "Học thẻ mới",
+     "gesture": "hold_short_b"
+    }
+   }
+  }
+ },
+ {
+  "name": "flashcard_save_error_wide",
+  "landscape": true,
+  "bar": {
+   "left": "none",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   }
+  },
+  "data": {
+   "header": {
+    "title": "Tiếng Anh B2",
+    "side": "",
+    "tone": "plain"
+   },
+   "message": {
+    "title": "Chưa lưu được",
+    "body": "Thẻ vừa chấm chưa ghi vào máy. Kiểm tra bộ nhớ.",
+    "hint": {
+     "label": "Thử lại",
+     "gesture": "press_b"
+    }
+   }
+  }
+ }
+]

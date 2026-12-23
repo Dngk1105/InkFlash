@@ -1,0 +1,104 @@
+[
+ {
+  "name": "flashcard_summary",
+  "landscape": false,
+  "bar": {
+   "left": "none",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   }
+  },
+  "data": {
+   "header": {
+    "title": "Xong phiên",
+    "side": "12 phút",
+    "tone": "strong"
+   },
+   "total": {
+    "value": "20",
+    "label": "thẻ"
+   },
+   "stats": [
+    {
+     "value": "3",
+     "label": "Lại"
+    },
+    {
+     "value": "4",
+     "label": "Khó"
+    },
+    {
+     "value": "10",
+     "label": "Tốt"
+    },
+    {
+     "value": "3",
+     "label": "Dễ"
+    }
+   ],
+   "next": "Ngày mai: 12 thẻ",
+   "hint": {
+    "label": "Về bộ thẻ",
+    "gesture": "hold_short_a"
+   }
+  }
+ },
+ {
+  "name": "flashcard_summary_wide",
+  "landscape": true,
+  "bar": {
+   "left": "none",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   }
+  },
+  "data": {
+   "header": {
+    "title": "Xong phiên",
+    "side": "12 phút",
+    "tone": "strong"
+   },
+   "total": {
+    "value": "20",
+    "label": "thẻ"
+   },
+   "stats": [
+    {
+     "value": "3",
+     "label": "Lại"
+    },
+    {
+     "value": "4",
+     "label": "Khó"
+    },
+    {
+     "value": "10",
+     "label": "Tốt"
+    },
+    {
+     "value": "3",
+     "label": "Dễ"
+    }
+   ],
+   "next": "Ngày mai: 12 thẻ",
+   "hint": {
+    "label": "Về bộ thẻ",
+    "gesture": "hold_short_a"
+   }
+  }
+ }
+]

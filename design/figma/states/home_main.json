@@ -1,0 +1,598 @@
+[
+ {
+  "name": "home_due",
+  "landscape": false,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "show_count": true,
+   "count": {
+    "title": "Đến hạn hôm nay",
+    "name_1": "Tiếng Anh B2",
+    "num_1": "16",
+    "name_2": "Thuật ngữ ESP32",
+    "num_2": "8",
+    "last": "Lần cuối: hôm qua, 20 thẻ",
+    "numbers": "narrow",
+    "count": {
+     "value": "24",
+     "label": "thẻ"
+    }
+   },
+   "apps": [
+    {
+     "label": "Flashcard",
+     "icon": "flashcard_15",
+     "state": "focus"
+    },
+    {
+     "label": "Cài đặt",
+     "icon": "settings_15",
+     "state": "idle"
+    },
+    {
+     "label": "Ngủ",
+     "icon": "sleep_15",
+     "state": "idle"
+    }
+   ]
+  }
+ },
+ {
+  "name": "home_done",
+  "landscape": false,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "show_count": true,
+   "count": {
+    "title": "Đã ôn hết. Ngày mai có",
+    "name_1": "Đã ôn hôm nay",
+    "num_1": "24",
+    "name_2": "Nhớ được",
+    "num_2": "21",
+    "last": "Lần cuối: 21:40",
+    "numbers": "narrow",
+    "count": {
+     "value": "12",
+     "label": "thẻ"
+    }
+   },
+   "apps": [
+    {
+     "label": "Flashcard",
+     "icon": "flashcard_15",
+     "state": "focus"
+    },
+    {
+     "label": "Cài đặt",
+     "icon": "settings_15",
+     "state": "idle"
+    },
+    {
+     "label": "Ngủ",
+     "icon": "sleep_15",
+     "state": "idle"
+    }
+   ]
+  }
+ },
+ {
+  "name": "home_empty",
+  "landscape": false,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "show_message": true,
+   "message": {
+    "title": "Chưa có bộ thẻ",
+    "body": "Nối máy với máy tính rồi chép bộ thẻ vào."
+   },
+   "apps": [
+    {
+     "label": "Flashcard",
+     "icon": "flashcard_15",
+     "state": "focus"
+    },
+    {
+     "label": "Cài đặt",
+     "icon": "settings_15",
+     "state": "idle"
+    },
+    {
+     "label": "Ngủ",
+     "icon": "sleep_15",
+     "state": "idle"
+    }
+   ]
+  }
+ },
+ {
+  "name": "home_settings",
+  "landscape": false,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "show_count": true,
+   "count": {
+    "title": "Pin còn",
+    "name_1": "Đồng bộ",
+    "num_1": "21:40",
+    "name_2": "Bộ nhớ trống",
+    "num_2": "38%",
+    "last": "Wi-Fi: đã nối",
+    "numbers": "wide",
+    "count": {
+     "value": "82",
+     "label": "%"
+    }
+   },
+   "apps": [
+    {
+     "label": "Flashcard",
+     "icon": "flashcard_15",
+     "state": "idle"
+    },
+    {
+     "label": "Cài đặt",
+     "icon": "settings_15",
+     "state": "focus"
+    },
+    {
+     "label": "Ngủ",
+     "icon": "sleep_15",
+     "state": "idle"
+    }
+   ]
+  }
+ },
+ {
+  "name": "home_sleep",
+  "landscape": false,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "show_word": true,
+   "word": {
+    "title": "Thẻ hiện khi ngủ",
+    "word": "ephemeral",
+    "ipa": "adj.  /ɪˈfemərəl/",
+    "meaning": "phù du, chóng tàn",
+    "tomorrow": "Ngày mai: 12 thẻ",
+    "last": "Tự ngủ sau 5 phút"
+   },
+   "apps": [
+    {
+     "label": "Flashcard",
+     "icon": "flashcard_15",
+     "state": "idle"
+    },
+    {
+     "label": "Cài đặt",
+     "icon": "settings_15",
+     "state": "idle"
+    },
+    {
+     "label": "Ngủ",
+     "icon": "sleep_15",
+     "state": "focus"
+    }
+   ]
+  }
+ },
+ {
+  "name": "home_long_name",
+  "landscape": false,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "show_count": true,
+   "count": {
+    "title": "Đến hạn hôm nay",
+    "name_1": "English for Hardware Engineers",
+    "num_1": "100",
+    "name_2": "Thuật ngữ ESP32",
+    "num_2": "8",
+    "last": "Lần cuối: hôm qua, 20 thẻ",
+    "numbers": "narrow",
+    "count": {
+     "value": "108",
+     "label": "thẻ"
+    }
+   },
+   "apps": [
+    {
+     "label": "Flashcard",
+     "icon": "flashcard_15",
+     "state": "focus"
+    },
+    {
+     "label": "Cài đặt",
+     "icon": "settings_15",
+     "state": "idle"
+    },
+    {
+     "label": "Ngủ",
+     "icon": "sleep_15",
+     "state": "idle"
+    }
+   ]
+  }
+ },
+ {
+  "name": "home_due_wide",
+  "landscape": true,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "show_count": true,
+   "count": {
+    "title": "Đến hạn hôm nay",
+    "name_1": "Tiếng Anh B2",
+    "num_1": "16",
+    "name_2": "Thuật ngữ ESP32",
+    "num_2": "8",
+    "last": "Lần cuối: hôm qua, 20 thẻ",
+    "numbers": "narrow",
+    "count": {
+     "value": "24",
+     "label": "thẻ"
+    }
+   },
+   "apps": [
+    {
+     "label": "Flashcard",
+     "icon": "flashcard_15",
+     "state": "focus"
+    },
+    {
+     "label": "Cài đặt",
+     "icon": "settings_15",
+     "state": "idle"
+    },
+    {
+     "label": "Ngủ",
+     "icon": "sleep_15",
+     "state": "idle"
+    }
+   ]
+  }
+ },
+ {
+  "name": "home_done_wide",
+  "landscape": true,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "show_count": true,
+   "count": {
+    "title": "Đã ôn hết. Ngày mai có",
+    "name_1": "Đã ôn hôm nay",
+    "num_1": "24",
+    "name_2": "Nhớ được",
+    "num_2": "21",
+    "last": "Lần cuối: 21:40",
+    "numbers": "narrow",
+    "count": {
+     "value": "12",
+     "label": "thẻ"
+    }
+   },
+   "apps": [
+    {
+     "label": "Flashcard",
+     "icon": "flashcard_15",
+     "state": "focus"
+    },
+    {
+     "label": "Cài đặt",
+     "icon": "settings_15",
+     "state": "idle"
+    },
+    {
+     "label": "Ngủ",
+     "icon": "sleep_15",
+     "state": "idle"
+    }
+   ]
+  }
+ },
+ {
+  "name": "home_empty_wide",
+  "landscape": true,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "show_message": true,
+   "message": {
+    "title": "Chưa có bộ thẻ",
+    "body": "Nối máy với máy tính rồi chép bộ thẻ vào."
+   },
+   "apps": [
+    {
+     "label": "Flashcard",
+     "icon": "flashcard_15",
+     "state": "focus"
+    },
+    {
+     "label": "Cài đặt",
+     "icon": "settings_15",
+     "state": "idle"
+    },
+    {
+     "label": "Ngủ",
+     "icon": "sleep_15",
+     "state": "idle"
+    }
+   ]
+  }
+ },
+ {
+  "name": "home_settings_wide",
+  "landscape": true,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "show_count": true,
+   "count": {
+    "title": "Pin còn",
+    "name_1": "Đồng bộ",
+    "num_1": "21:40",
+    "name_2": "Bộ nhớ trống",
+    "num_2": "38%",
+    "last": "Wi-Fi: đã nối",
+    "numbers": "wide",
+    "count": {
+     "value": "82",
+     "label": "%"
+    }
+   },
+   "apps": [
+    {
+     "label": "Flashcard",
+     "icon": "flashcard_15",
+     "state": "idle"
+    },
+    {
+     "label": "Cài đặt",
+     "icon": "settings_15",
+     "state": "focus"
+    },
+    {
+     "label": "Ngủ",
+     "icon": "sleep_15",
+     "state": "idle"
+    }
+   ]
+  }
+ },
+ {
+  "name": "home_sleep_wide",
+  "landscape": true,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "show_word": true,
+   "word": {
+    "title": "Thẻ hiện khi ngủ",
+    "word": "ephemeral",
+    "ipa": "adj.  /ɪˈfemərəl/",
+    "meaning": "phù du, chóng tàn",
+    "tomorrow": "Ngày mai: 12 thẻ",
+    "last": "Tự ngủ sau 5 phút"
+   },
+   "apps": [
+    {
+     "label": "Flashcard",
+     "icon": "flashcard_15",
+     "state": "idle"
+    },
+    {
+     "label": "Cài đặt",
+     "icon": "settings_15",
+     "state": "idle"
+    },
+    {
+     "label": "Ngủ",
+     "icon": "sleep_15",
+     "state": "focus"
+    }
+   ]
+  }
+ },
+ {
+  "name": "home_long_name_wide",
+  "landscape": true,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "show_count": true,
+   "count": {
+    "title": "Đến hạn hôm nay",
+    "name_1": "English for Hardware Engineers",
+    "num_1": "100",
+    "name_2": "Thuật ngữ ESP32",
+    "num_2": "8",
+    "last": "Lần cuối: hôm qua, 20 thẻ",
+    "numbers": "narrow",
+    "count": {
+     "value": "108",
+     "label": "thẻ"
+    }
+   },
+   "apps": [
+    {
+     "label": "Flashcard",
+     "icon": "flashcard_15",
+     "state": "focus"
+    },
+    {
+     "label": "Cài đặt",
+     "icon": "settings_15",
+     "state": "idle"
+    },
+    {
+     "label": "Ngủ",
+     "icon": "sleep_15",
+     "state": "idle"
+    }
+   ]
+  }
+ }
+]

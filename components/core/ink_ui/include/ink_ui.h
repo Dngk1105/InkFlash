@@ -214,6 +214,17 @@ extern const ink_ui_font_t ink_ui_font_fixed_10;      /**< X11 6x10, 10 px line,
 extern const ink_ui_font_t ink_ui_font_tiny5_8;       /**< Tiny5 at 1x, 14 px line, Vietnamese, IPA */
 extern const ink_ui_font_t ink_ui_font_tiny5_16;      /**< Tiny5 at 2x, 28 px line, Vietnamese, IPA */
 extern const ink_ui_font_t ink_ui_font_tiny5_24;      /**< Tiny5 at 3x, 42 px line, Vietnamese, IPA */
+extern const ink_ui_font_t ink_ui_font_sans_12;       /**< Ink Sans 12, 20 px line */
+extern const ink_ui_font_t ink_ui_font_sans_14;       /**< Ink Sans 14, 22 px line */
+extern const ink_ui_font_t ink_ui_font_sans_14_bold;  /**< Ink Sans 14 Bold, 23 px line */
+extern const ink_ui_font_t ink_ui_font_sans_16;       /**< Ink Sans 16, 27 px line */
+extern const ink_ui_font_t ink_ui_font_sans_16_bold;  /**< Ink Sans 16 Bold, 26 px line */
+extern const ink_ui_font_t ink_ui_font_sans_20;       /**< Ink Sans 20, 33 px line */
+extern const ink_ui_font_t ink_ui_font_sans_20_bold;  /**< Ink Sans 20 Bold, 32 px line */
+extern const ink_ui_font_t ink_ui_font_serif_16;      /**< Ink Serif 16, 23 px line */
+extern const ink_ui_font_t ink_ui_font_serif_28;      /**< Ink Serif 28, 41 px line */
+extern const ink_ui_font_t ink_ui_font_serif_36;      /**< Ink Serif 36, 51 px line */
+extern const ink_ui_font_t ink_ui_font_serif_72;      /**< Ink Serif 72, 52 px line */
 
 typedef struct {
     const ink_ui_font_t *font;      /**< font used to measure and draw */
@@ -243,10 +254,22 @@ int16_t ink_ui_text_line_height(ink_ui_canvas_t *canvas, const ink_ui_font_t *fo
 ink_ui_size_t ink_ui_text_measure(ink_ui_canvas_t *canvas, const char *text, int16_t max_width, const ink_ui_text_style_t *style);
 
 /**
+ * @brief Bytes of `text` that the first `lines` lines take when laid out in `max_width`, for splitting text into pages.
+ *
+ * Same line breaking as ink_ui_text_draw(). The count includes the space or '\n' the last of these lines ends at, so
+ * text + result is the first character of the next line.
+ * @par Called from
+ * Main task.
+ * @param lines Number of lines, 1 to 31; style->max_lines is ignored.
+ * @return strlen(text) when the text has no more lines than that; 0 on a NULL argument, empty text or a bad `lines`.
+ */
+size_t ink_ui_text_fit(ink_ui_canvas_t *canvas, const char *text, int16_t max_width, const ink_ui_text_style_t *style, uint8_t lines);
+
+/**
  * @brief Draw text inside `rect`, starting at its top edge.
  *
  * Lines that do not fit the height of `rect` or exceed max_lines are not drawn; when text is cut, the last drawn
- * line ends with "…". The background is not cleared.
+ * line is filled up to the edge and ends with "…". The background is not cleared.
  * @par Called from
  * Main task.
  * @param paint Mapped as in ink_ui_stroke().

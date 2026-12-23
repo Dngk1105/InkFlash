@@ -1,0 +1,82 @@
+[
+ {
+  "name": "system_sleep_card",
+  "landscape": false,
+  "bar": null,
+  "data": {
+   "show_card": true,
+   "show_word": true,
+   "word": {
+    "word": "ephemeral",
+    "fit": "large"
+   },
+   "ipa": "adj.  /ɪˈfemərəl/",
+   "meaning": "phù du, chóng tàn",
+   "example": "Fame in the digital age is often ephemeral.",
+   "tomorrow": "Ngày mai: 12 thẻ",
+   "wake": "Bấm nút để mở máy"
+  }
+ },
+ {
+  "name": "system_sleep_long_word",
+  "landscape": false,
+  "bar": null,
+  "data": {
+   "show_card": true,
+   "show_word_tall": true,
+   "word_tall": {
+    "word": "acknowledge-\nment",
+    "fit": "two_lines"
+   },
+   "ipa": "n.  /əkˈnɒlɪdʒmənt/",
+   "meaning": "sự thừa nhận; lời cảm ơn",
+   "example": "She nodded in acknowledgement of his help.",
+   "tomorrow": "Ngày mai: 12 thẻ",
+   "wake": "Bấm nút để mở máy"
+  }
+ },
+ {
+  "name": "system_sleep_none",
+  "landscape": false,
+  "bar": null,
+  "data": {
+   "show_none": true,
+   "total": {
+    "value": "12",
+    "label": "thẻ"
+   },
+   "wake": "Bấm nút để mở máy"
+  }
+ },
+ {
+  "name": "system_sleep_card_wide",
+  "landscape": true,
+  "bar": null,
+  "data": {
+   "show_card": true,
+   "show_word": true,
+   "word": {
+    "word": "ephemeral",
+    "fit": "large"
+   },
+   "ipa": "adj.  /ɪˈfemərəl/",
+   "meaning": "phù du, chóng tàn",
+   "example": "Fame in the digital age is often ephemeral.",
+   "tomorrow": "Ngày mai: 12 thẻ",
+   "wake": "Bấm nút để mở máy"
+  }
+ },
+ {
+  "name": "system_sleep_none_wide",
+  "landscape": true,
+  "bar": null,
+  "data": {
+   "show_none": true,
+   "total": {
+    "value": "12",
+    "label": "thẻ"
+   },
+   "wake": "Bấm nút để mở máy"
+  }
+ }
+]

@@ -1,0 +1,21 @@
+{
+  "file_key": "SU7kpiOJEQ2DaBnUmDPBff",
+  "pages": {"icons": "209:60", "kit": "236:2", "layouts": "238:2"},
+  "skip": ["icon/sync"],
+  "kit": "components/core/ink_kit",
+  "views": {
+    "kit_list": "components/core/ink_kit",
+    "kit_message": "components/core/ink_kit",
+    "home_main": "components/apps/ink_app_home/views",
+    "flashcard_deck": "components/apps/ink_app_flashcard/views",
+    "flashcard_word": "components/apps/ink_app_flashcard/views",
+    "flashcard_concept": "components/apps/ink_app_flashcard/views",
+    "flashcard_summary": "components/apps/ink_app_flashcard/views",
+    "settings_gestures": "components/apps/ink_app_settings/views",
+    "settings_connect": "components/apps/ink_app_settings/views",
+    "settings_device": "components/apps/ink_app_settings/views",
+    "settings_erase": "components/apps/ink_app_settings/views",
+    "system_help": "components/ink_system/views",
+    "system_sleep": "components/ink_system/views"
+  }
+}

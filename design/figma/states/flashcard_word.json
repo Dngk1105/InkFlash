@@ -1,0 +1,247 @@
+[
+ {
+  "name": "flashcard_word_front",
+  "landscape": false,
+  "bar": {
+   "left": "none",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   }
+  },
+  "data": {
+   "header": {
+    "title": "Tiếng Anh B2",
+    "side": "3 / 20",
+    "tone": "plain"
+   },
+   "head": {
+    "word": "ephemeral",
+    "ipa": "adj.  /ɪˈfemərəl/",
+    "fit": "large"
+   },
+   "show_hint": true,
+   "hint": {
+    "label": "Lật thẻ",
+    "gesture": "press_b"
+   }
+  }
+ },
+ {
+  "name": "flashcard_word_back",
+  "landscape": false,
+  "bar": {
+   "left": "none",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   }
+  },
+  "data": {
+   "header": {
+    "title": "Tiếng Anh B2",
+    "side": "3 / 20",
+    "tone": "plain"
+   },
+   "head": {
+    "word": "ephemeral",
+    "ipa": "adj.  /ɪˈfemərəl/",
+    "fit": "large"
+   },
+   "show_answer": true,
+   "answer": {
+    "meaning": "phù du, chóng tàn",
+    "example": "Fame in the digital age is often ephemeral.",
+    "note": "Chỉ điều kéo dài trong thời gian rất ngắn.",
+    "size": "medium"
+   },
+   "show_rating": true,
+   "rating": {
+    "again": {
+     "label": "Lại",
+     "interval": "1 phút",
+     "gesture": "press_a"
+    },
+    "good": {
+     "label": "Tốt",
+     "interval": "3 ngày",
+     "gesture": "press_b"
+    },
+    "hard": {
+     "label": "Khó",
+     "interval": "8 phút",
+     "gesture": "hold_short_a"
+    },
+    "easy": {
+     "label": "Dễ",
+     "interval": "7 ngày",
+     "gesture": "hold_short_b"
+    }
+   }
+  }
+ },
+ {
+  "name": "flashcard_word_long",
+  "landscape": false,
+  "bar": {
+   "left": "none",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   }
+  },
+  "data": {
+   "header": {
+    "title": "Tiếng Anh B2",
+    "side": "4 / 20",
+    "tone": "plain"
+   },
+   "head": {
+    "word": "acknowledge-\nment",
+    "ipa": "n.  /əkˈnɒlɪdʒmənt/",
+    "fit": "two_lines"
+   },
+   "show_answer": true,
+   "answer": {
+    "meaning": "sự thừa nhận; lời cảm ơn",
+    "example": "She nodded in acknowledgement of his help.",
+    "note": "",
+    "size": "medium"
+   },
+   "show_rating": true,
+   "rating": {
+    "again": {
+     "label": "Lại",
+     "interval": "1 phút",
+     "gesture": "press_a"
+    },
+    "good": {
+     "label": "Tốt",
+     "interval": "3 ngày",
+     "gesture": "press_b"
+    },
+    "hard": {
+     "label": "Khó",
+     "interval": "8 phút",
+     "gesture": "hold_short_a"
+    },
+    "easy": {
+     "label": "Dễ",
+     "interval": "7 ngày",
+     "gesture": "hold_short_b"
+    }
+   }
+  }
+ },
+ {
+  "name": "flashcard_word_front_wide",
+  "landscape": true,
+  "bar": {
+   "left": "none",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   }
+  },
+  "data": {
+   "header": {
+    "title": "Tiếng Anh B2",
+    "side": "3 / 20",
+    "tone": "plain"
+   },
+   "head": {
+    "word": "ephemeral",
+    "ipa": "adj.  /ɪˈfemərəl/",
+    "fit": "large"
+   },
+   "show_hint": true,
+   "hint": {
+    "label": "Lật thẻ",
+    "gesture": "press_b"
+   }
+  }
+ },
+ {
+  "name": "flashcard_word_back_wide",
+  "landscape": true,
+  "bar": {
+   "left": "none",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   }
+  },
+  "data": {
+   "header": {
+    "title": "Tiếng Anh B2",
+    "side": "3 / 20",
+    "tone": "plain"
+   },
+   "head": {
+    "word": "ephemeral",
+    "ipa": "adj.  /ɪˈfemərəl/",
+    "fit": "large"
+   },
+   "show_answer": true,
+   "answer": {
+    "meaning": "phù du, chóng tàn",
+    "example": "Fame in the digital age is often ephemeral.",
+    "note": "Chỉ kéo dài rất ngắn.",
+    "size": "medium"
+   },
+   "show_rating": true,
+   "rating": {
+    "again": {
+     "label": "Lại",
+     "interval": "1 phút",
+     "gesture": "press_a"
+    },
+    "good": {
+     "label": "Tốt",
+     "interval": "3 ngày",
+     "gesture": "press_b"
+    },
+    "hard": {
+     "label": "Khó",
+     "interval": "8 phút",
+     "gesture": "hold_short_a"
+    },
+    "easy": {
+     "label": "Dễ",
+     "interval": "7 ngày",
+     "gesture": "hold_short_b"
+    }
+   }
+  }
+ }
+]

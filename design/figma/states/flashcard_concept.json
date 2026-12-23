@@ -1,0 +1,370 @@
+[
+ {
+  "name": "flashcard_concept_front",
+  "landscape": false,
+  "bar": {
+   "left": "none",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   }
+  },
+  "data": {
+   "header": {
+    "title": "Thuật ngữ ESP32",
+    "side": "5 / 8",
+    "tone": "plain"
+   },
+   "term": {
+    "word": "Ghosting",
+    "fit": "large"
+   },
+   "question": "Vì sao xảy ra trên e-ink, khắc phục thế nào?",
+   "show_hint": true,
+   "hint": {
+    "label": "Xem đáp án",
+    "gesture": "press_b"
+   }
+  }
+ },
+ {
+  "name": "flashcard_concept_back_1",
+  "landscape": false,
+  "bar": {
+   "left": "none",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   }
+  },
+  "data": {
+   "header": {
+    "title": "Thuật ngữ ESP32",
+    "side": "5 / 8",
+    "tone": "plain"
+   },
+   "term": {
+    "word": "Ghosting",
+    "fit": "large"
+   },
+   "question": "Vì sao xảy ra trên e-ink, khắc phục thế nào?",
+   "show_page": true,
+   "page": {
+    "pages": 3,
+    "current": 1
+   },
+   "show_body": true,
+   "body": {
+    "text": "Hạt mực không về hết vị trí cũ sau khi vẽ, nên hình trước còn in mờ lại trên màn.",
+    "size": "medium"
+   },
+   "show_next": true,
+   "next": {
+    "label": "Trang sau",
+    "gesture": "press_b"
+   }
+  }
+ },
+ {
+  "name": "flashcard_concept_back_2",
+  "landscape": false,
+  "bar": {
+   "left": "none",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   }
+  },
+  "data": {
+   "header": {
+    "title": "Thuật ngữ ESP32",
+    "side": "5 / 8",
+    "tone": "plain"
+   },
+   "term": {
+    "word": "Ghosting",
+    "fit": "large"
+   },
+   "question": "Vì sao xảy ra trên e-ink, khắc phục thế nào?",
+   "show_page": true,
+   "page": {
+    "pages": 3,
+    "current": 2
+   },
+   "show_body": true,
+   "body": {
+    "text": "Vẽ nhanh nhiều lần làm lệch điện tích tích lại. Pixel đổi càng nhiều thì vết mờ càng rõ.",
+    "size": "medium"
+   },
+   "show_next": true,
+   "next": {
+    "label": "Trang sau",
+    "gesture": "press_b"
+   }
+  }
+ },
+ {
+  "name": "flashcard_concept_back_3",
+  "landscape": false,
+  "bar": {
+   "left": "none",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   }
+  },
+  "data": {
+   "header": {
+    "title": "Thuật ngữ ESP32",
+    "side": "5 / 8",
+    "tone": "plain"
+   },
+   "term": {
+    "word": "Ghosting",
+    "fit": "large"
+   },
+   "question": "Vì sao xảy ra trên e-ink, khắc phục thế nào?",
+   "show_page": true,
+   "page": {
+    "pages": 3,
+    "current": 3
+   },
+   "show_body": true,
+   "body": {
+    "text": "Khắc phục: vẽ lại toàn màn khi vết mờ vượt ngưỡng; giữa hai lần đó chỉ thêm mực, tránh xoá.",
+    "size": "medium"
+   },
+   "show_rating": true,
+   "rating": {
+    "again": {
+     "label": "Lại",
+     "interval": "1 phút",
+     "gesture": "press_a"
+    },
+    "good": {
+     "label": "Tốt",
+     "interval": "3 ngày",
+     "gesture": "press_b"
+    },
+    "hard": {
+     "label": "Khó",
+     "interval": "8 phút",
+     "gesture": "hold_short_a"
+    },
+    "easy": {
+     "label": "Dễ",
+     "interval": "7 ngày",
+     "gesture": "hold_short_b"
+    }
+   }
+  }
+ },
+ {
+  "name": "flashcard_concept_front_wide",
+  "landscape": true,
+  "bar": {
+   "left": "none",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   }
+  },
+  "data": {
+   "header": {
+    "title": "Thuật ngữ ESP32",
+    "side": "5 / 8",
+    "tone": "plain"
+   },
+   "term": {
+    "word": "Ghosting",
+    "fit": "large"
+   },
+   "question": "Vì sao xảy ra trên e-ink?",
+   "show_hint": true,
+   "hint": {
+    "label": "Xem đáp án",
+    "gesture": "press_b"
+   }
+  }
+ },
+ {
+  "name": "flashcard_concept_back_1_wide",
+  "landscape": true,
+  "bar": {
+   "left": "none",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   }
+  },
+  "data": {
+   "header": {
+    "title": "Thuật ngữ ESP32",
+    "side": "5 / 8",
+    "tone": "plain"
+   },
+   "term": {
+    "word": "Ghosting",
+    "fit": "large"
+   },
+   "question": "Vì sao xảy ra trên e-ink?",
+   "show_page": true,
+   "page": {
+    "pages": 3,
+    "current": 1
+   },
+   "show_body": true,
+   "body": {
+    "text": "Hạt mực không về hết vị trí cũ sau khi vẽ, nên hình trước còn in mờ lại trên màn.",
+    "size": "medium"
+   },
+   "show_next": true,
+   "next": {
+    "label": "Trang sau",
+    "gesture": "press_b"
+   }
+  }
+ },
+ {
+  "name": "flashcard_concept_back_2_wide",
+  "landscape": true,
+  "bar": {
+   "left": "none",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   }
+  },
+  "data": {
+   "header": {
+    "title": "Thuật ngữ ESP32",
+    "side": "5 / 8",
+    "tone": "plain"
+   },
+   "term": {
+    "word": "Ghosting",
+    "fit": "large"
+   },
+   "question": "Vì sao xảy ra trên e-ink?",
+   "show_page": true,
+   "page": {
+    "pages": 3,
+    "current": 2
+   },
+   "show_body": true,
+   "body": {
+    "text": "Vẽ nhanh nhiều lần làm lệch điện tích tích lại. Pixel đổi càng nhiều thì vết mờ càng rõ.",
+    "size": "medium"
+   },
+   "show_next": true,
+   "next": {
+    "label": "Trang sau",
+    "gesture": "press_b"
+   }
+  }
+ },
+ {
+  "name": "flashcard_concept_back_3_wide",
+  "landscape": true,
+  "bar": {
+   "left": "none",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   }
+  },
+  "data": {
+   "header": {
+    "title": "Thuật ngữ ESP32",
+    "side": "5 / 8",
+    "tone": "plain"
+   },
+   "term": {
+    "word": "Ghosting",
+    "fit": "large"
+   },
+   "question": "Vì sao xảy ra trên e-ink?",
+   "show_page": true,
+   "page": {
+    "pages": 3,
+    "current": 3
+   },
+   "show_body": true,
+   "body": {
+    "text": "Khắc phục: vẽ lại toàn màn khi vết mờ vượt ngưỡng.",
+    "size": "medium"
+   },
+   "show_rating": true,
+   "rating": {
+    "again": {
+     "label": "Lại",
+     "interval": "1 phút",
+     "gesture": "press_a"
+    },
+    "good": {
+     "label": "Tốt",
+     "interval": "3 ngày",
+     "gesture": "press_b"
+    },
+    "hard": {
+     "label": "Khó",
+     "interval": "8 phút",
+     "gesture": "hold_short_a"
+    },
+    "easy": {
+     "label": "Dễ",
+     "interval": "7 ngày",
+     "gesture": "hold_short_b"
+    }
+   }
+  }
+ }
+]

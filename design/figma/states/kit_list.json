@@ -1,0 +1,836 @@
+[
+ {
+  "name": "flashcard_decks",
+  "landscape": false,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Mở",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "header": {
+    "title": "Flashcard",
+    "side": "1 / 2",
+    "tone": "strong"
+   },
+   "rows": [
+    {
+     "label": "Tiếng Anh B2",
+     "value": "16",
+     "state": "focus"
+    },
+    {
+     "label": "Thuật ngữ ESP32",
+     "value": "8",
+     "state": "idle"
+    },
+    {
+     "label": "Từ vựng kinh tế",
+     "value": "0",
+     "state": "idle"
+    },
+    {
+     "label": "Cấu trúc dữ liệu",
+     "value": "3",
+     "state": "idle"
+    },
+    {
+     "label": "Mạng máy tính",
+     "value": "0",
+     "state": "idle"
+    },
+    {
+     "label": "Phrasal verbs",
+     "value": "12",
+     "state": "idle"
+    },
+    {
+     "label": "Luật giao thông",
+     "value": "0",
+     "state": "idle"
+    }
+   ]
+  }
+ },
+ {
+  "name": "flashcard_decks_wide",
+  "landscape": true,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Mở",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "header": {
+    "title": "Flashcard",
+    "side": "1 / 2",
+    "tone": "strong"
+   },
+   "rows": [
+    {
+     "label": "Tiếng Anh B2",
+     "value": "16",
+     "state": "focus"
+    },
+    {
+     "label": "Thuật ngữ ESP32",
+     "value": "8",
+     "state": "idle"
+    },
+    {
+     "label": "Từ vựng kinh tế",
+     "value": "0",
+     "state": "idle"
+    },
+    {
+     "label": "Cấu trúc dữ liệu",
+     "value": "3",
+     "state": "idle"
+    }
+   ]
+  }
+ },
+ {
+  "name": "settings_list_1",
+  "landscape": false,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "header": {
+    "title": "Cài đặt",
+    "side": "1 / 2",
+    "tone": "strong"
+   },
+   "rows": [
+    {
+     "label": "Hướng màn",
+     "value": "Dọc",
+     "state": "focus"
+    },
+    {
+     "label": "Thanh hệ thống",
+     "value": "Hiện",
+     "state": "idle"
+    },
+    {
+     "label": "Tự ngủ sau",
+     "value": "5 phút",
+     "state": "idle"
+    },
+    {
+     "label": "Cỡ chữ thẻ",
+     "value": "Vừa",
+     "state": "idle"
+    },
+    {
+     "label": "Tốc độ giữ",
+     "value": "0,6 s",
+     "state": "idle"
+    },
+    {
+     "label": "Gán gesture",
+     "value": "",
+     "state": "idle"
+    }
+   ]
+  }
+ },
+ {
+  "name": "settings_list_focus",
+  "landscape": false,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "header": {
+    "title": "Cài đặt",
+    "side": "1 / 2",
+    "tone": "strong"
+   },
+   "rows": [
+    {
+     "label": "Hướng màn",
+     "value": "Dọc",
+     "state": "idle"
+    },
+    {
+     "label": "Thanh hệ thống",
+     "value": "Hiện",
+     "state": "idle"
+    },
+    {
+     "label": "Tự ngủ sau",
+     "value": "5 phút",
+     "state": "focus"
+    },
+    {
+     "label": "Cỡ chữ thẻ",
+     "value": "Vừa",
+     "state": "idle"
+    },
+    {
+     "label": "Tốc độ giữ",
+     "value": "0,6 s",
+     "state": "idle"
+    },
+    {
+     "label": "Gán gesture",
+     "value": "",
+     "state": "idle"
+    }
+   ]
+  }
+ },
+ {
+  "name": "settings_edit",
+  "landscape": false,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "header": {
+    "title": "Cài đặt",
+    "side": "1 / 2",
+    "tone": "strong"
+   },
+   "rows": [
+    {
+     "label": "Hướng màn",
+     "value": "Dọc",
+     "state": "idle"
+    },
+    {
+     "label": "Thanh hệ thống",
+     "value": "Hiện",
+     "state": "idle"
+    },
+    {
+     "label": "Tự ngủ sau",
+     "value": "5 phút",
+     "state": "edit_long",
+     "steps": {
+      "steps": 6,
+      "value": 3
+     }
+    },
+    {
+     "label": "Cỡ chữ thẻ",
+     "value": "Vừa",
+     "state": "idle"
+    },
+    {
+     "label": "Tốc độ giữ",
+     "value": "0,6 s",
+     "state": "idle"
+    },
+    {
+     "label": "Gán gesture",
+     "value": "",
+     "state": "idle"
+    }
+   ]
+  }
+ },
+ {
+  "name": "settings_edit_up",
+  "landscape": false,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "header": {
+    "title": "Cài đặt",
+    "side": "1 / 2",
+    "tone": "strong"
+   },
+   "rows": [
+    {
+     "label": "Hướng màn",
+     "value": "Dọc",
+     "state": "idle"
+    },
+    {
+     "label": "Thanh hệ thống",
+     "value": "Hiện",
+     "state": "idle"
+    },
+    {
+     "label": "Tự ngủ sau",
+     "value": "10 phút",
+     "state": "edit_long",
+     "steps": {
+      "steps": 6,
+      "value": 4
+     }
+    },
+    {
+     "label": "Cỡ chữ thẻ",
+     "value": "Vừa",
+     "state": "idle"
+    },
+    {
+     "label": "Tốc độ giữ",
+     "value": "0,6 s",
+     "state": "idle"
+    },
+    {
+     "label": "Gán gesture",
+     "value": "",
+     "state": "idle"
+    }
+   ]
+  }
+ },
+ {
+  "name": "settings_edit_short",
+  "landscape": false,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "header": {
+    "title": "Cài đặt",
+    "side": "1 / 2",
+    "tone": "strong"
+   },
+   "rows": [
+    {
+     "label": "Hướng màn",
+     "value": "Dọc",
+     "state": "idle"
+    },
+    {
+     "label": "Thanh hệ thống",
+     "value": "Hiện",
+     "state": "idle"
+    },
+    {
+     "label": "Tự ngủ sau",
+     "value": "5 phút",
+     "state": "idle"
+    },
+    {
+     "label": "Cỡ chữ thẻ",
+     "value": "Vừa",
+     "state": "edit_short",
+     "steps": {
+      "steps": 3,
+      "value": 2
+     }
+    },
+    {
+     "label": "Tốc độ giữ",
+     "value": "0,6 s",
+     "state": "idle"
+    },
+    {
+     "label": "Gán gesture",
+     "value": "",
+     "state": "idle"
+    }
+   ]
+  }
+ },
+ {
+  "name": "settings_list_2",
+  "landscape": false,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "header": {
+    "title": "Cài đặt",
+    "side": "2 / 2",
+    "tone": "strong"
+   },
+   "rows": [
+    {
+     "label": "Kết nối",
+     "value": "Wi-Fi",
+     "state": "focus"
+    },
+    {
+     "label": "Máy",
+     "value": "",
+     "state": "idle"
+    }
+   ]
+  }
+ },
+ {
+  "name": "settings_no_bar",
+  "landscape": false,
+  "bar": null,
+  "data": {
+   "header": {
+    "title": "Cài đặt",
+    "side": "1 / 2",
+    "tone": "strong"
+   },
+   "rows": [
+    {
+     "label": "Hướng màn",
+     "value": "Dọc",
+     "state": "idle"
+    },
+    {
+     "label": "Thanh hệ thống",
+     "value": "Ẩn",
+     "state": "focus"
+    },
+    {
+     "label": "Tự ngủ sau",
+     "value": "5 phút",
+     "state": "idle"
+    },
+    {
+     "label": "Cỡ chữ thẻ",
+     "value": "Vừa",
+     "state": "idle"
+    },
+    {
+     "label": "Tốc độ giữ",
+     "value": "0,6 s",
+     "state": "idle"
+    },
+    {
+     "label": "Gán gesture",
+     "value": "",
+     "state": "idle"
+    },
+    {
+     "label": "Kết nối",
+     "value": "Wi-Fi",
+     "state": "idle"
+    }
+   ]
+  }
+ },
+ {
+  "name": "settings_list_1_wide",
+  "landscape": true,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "header": {
+    "title": "Cài đặt",
+    "side": "1 / 2",
+    "tone": "strong"
+   },
+   "rows": [
+    {
+     "label": "Hướng màn",
+     "value": "Ngang",
+     "state": "focus"
+    },
+    {
+     "label": "Thanh hệ thống",
+     "value": "Hiện",
+     "state": "idle"
+    },
+    {
+     "label": "Tự ngủ sau",
+     "value": "5 phút",
+     "state": "idle"
+    },
+    {
+     "label": "Cỡ chữ thẻ",
+     "value": "Vừa",
+     "state": "idle"
+    }
+   ]
+  }
+ },
+ {
+  "name": "settings_list_focus_wide",
+  "landscape": true,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "header": {
+    "title": "Cài đặt",
+    "side": "1 / 2",
+    "tone": "strong"
+   },
+   "rows": [
+    {
+     "label": "Hướng màn",
+     "value": "Ngang",
+     "state": "idle"
+    },
+    {
+     "label": "Thanh hệ thống",
+     "value": "Hiện",
+     "state": "idle"
+    },
+    {
+     "label": "Tự ngủ sau",
+     "value": "5 phút",
+     "state": "focus"
+    },
+    {
+     "label": "Cỡ chữ thẻ",
+     "value": "Vừa",
+     "state": "idle"
+    }
+   ]
+  }
+ },
+ {
+  "name": "settings_edit_wide",
+  "landscape": true,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "header": {
+    "title": "Cài đặt",
+    "side": "1 / 2",
+    "tone": "strong"
+   },
+   "rows": [
+    {
+     "label": "Hướng màn",
+     "value": "Ngang",
+     "state": "idle"
+    },
+    {
+     "label": "Thanh hệ thống",
+     "value": "Hiện",
+     "state": "idle"
+    },
+    {
+     "label": "Tự ngủ sau",
+     "value": "5 phút",
+     "state": "edit_long",
+     "steps": {
+      "steps": 6,
+      "value": 3
+     }
+    },
+    {
+     "label": "Cỡ chữ thẻ",
+     "value": "Vừa",
+     "state": "idle"
+    }
+   ]
+  }
+ },
+ {
+  "name": "settings_edit_up_wide",
+  "landscape": true,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "header": {
+    "title": "Cài đặt",
+    "side": "1 / 2",
+    "tone": "strong"
+   },
+   "rows": [
+    {
+     "label": "Hướng màn",
+     "value": "Ngang",
+     "state": "idle"
+    },
+    {
+     "label": "Thanh hệ thống",
+     "value": "Hiện",
+     "state": "idle"
+    },
+    {
+     "label": "Tự ngủ sau",
+     "value": "10 phút",
+     "state": "edit_long",
+     "steps": {
+      "steps": 6,
+      "value": 4
+     }
+    },
+    {
+     "label": "Cỡ chữ thẻ",
+     "value": "Vừa",
+     "state": "idle"
+    }
+   ]
+  }
+ },
+ {
+  "name": "settings_edit_short_wide",
+  "landscape": true,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "header": {
+    "title": "Cài đặt",
+    "side": "1 / 2",
+    "tone": "strong"
+   },
+   "rows": [
+    {
+     "label": "Hướng màn",
+     "value": "Ngang",
+     "state": "idle"
+    },
+    {
+     "label": "Thanh hệ thống",
+     "value": "Hiện",
+     "state": "idle"
+    },
+    {
+     "label": "Tự ngủ sau",
+     "value": "5 phút",
+     "state": "idle"
+    },
+    {
+     "label": "Cỡ chữ thẻ",
+     "value": "Vừa",
+     "state": "edit_short",
+     "steps": {
+      "steps": 3,
+      "value": 2
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "settings_list_2_wide",
+  "landscape": true,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "header": {
+    "title": "Cài đặt",
+    "side": "2 / 2",
+    "tone": "strong"
+   },
+   "rows": [
+    {
+     "label": "Tốc độ giữ",
+     "value": "0,6 s",
+     "state": "idle"
+    },
+    {
+     "label": "Gán gesture",
+     "value": "",
+     "state": "idle"
+    },
+    {
+     "label": "Kết nối",
+     "value": "Wi-Fi",
+     "state": "focus"
+    },
+    {
+     "label": "Máy",
+     "value": "",
+     "state": "idle"
+    }
+   ]
+  }
+ },
+ {
+  "name": "settings_no_bar_wide",
+  "landscape": true,
+  "bar": null,
+  "data": {
+   "header": {
+    "title": "Cài đặt",
+    "side": "1 / 2",
+    "tone": "strong"
+   },
+   "rows": [
+    {
+     "label": "Hướng màn",
+     "value": "Ngang",
+     "state": "idle"
+    },
+    {
+     "label": "Thanh hệ thống",
+     "value": "Ẩn",
+     "state": "focus"
+    },
+    {
+     "label": "Tự ngủ sau",
+     "value": "5 phút",
+     "state": "idle"
+    },
+    {
+     "label": "Cỡ chữ thẻ",
+     "value": "Vừa",
+     "state": "idle"
+    }
+   ]
+  }
+ }
+]

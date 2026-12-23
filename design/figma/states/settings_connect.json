@@ -1,0 +1,216 @@
+[
+ {
+  "name": "settings_connect",
+  "landscape": false,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "header": {
+    "title": "Kết nối",
+    "side": "",
+    "tone": "strong"
+   },
+   "rows": [
+    {
+     "label": "Wi-Fi",
+     "value": "Bật",
+     "state": "idle"
+    },
+    {
+     "label": "Bluetooth",
+     "value": "Tắt",
+     "state": "idle"
+    },
+    {
+     "label": "Đồng bộ ngay",
+     "value": "",
+     "state": "focus"
+    }
+   ],
+   "infos": [
+    {
+     "value": "21:40",
+     "label": "Lần cuối"
+    },
+    {
+     "value": "320",
+     "label": "Số thẻ"
+    }
+   ]
+  }
+ },
+ {
+  "name": "settings_syncing",
+  "landscape": false,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "header": {
+    "title": "Kết nối",
+    "side": "",
+    "tone": "strong"
+   },
+   "rows": [
+    {
+     "label": "Wi-Fi",
+     "value": "Bật",
+     "state": "idle"
+    },
+    {
+     "label": "Bluetooth",
+     "value": "Tắt",
+     "state": "idle"
+    },
+    {
+     "label": "Đồng bộ ngay",
+     "value": "Bộ 2 / 3",
+     "state": "focus"
+    }
+   ],
+   "infos": [
+    {
+     "value": "21:40",
+     "label": "Lần cuối"
+    },
+    {
+     "value": "320",
+     "label": "Số thẻ"
+    }
+   ],
+   "show_progress": true,
+   "progress": {
+    "steps": 3,
+    "value": 2
+   }
+  }
+ },
+ {
+  "name": "settings_connect_wide",
+  "landscape": true,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "header": {
+    "title": "Kết nối",
+    "side": "",
+    "tone": "strong"
+   },
+   "rows": [
+    {
+     "label": "Wi-Fi",
+     "value": "Bật",
+     "state": "idle"
+    },
+    {
+     "label": "Bluetooth",
+     "value": "Tắt",
+     "state": "idle"
+    },
+    {
+     "label": "Đồng bộ ngay",
+     "value": "",
+     "state": "focus"
+    }
+   ],
+   "infos": [
+    {
+     "value": "21:40",
+     "label": "Lần cuối"
+    }
+   ]
+  }
+ },
+ {
+  "name": "settings_syncing_wide",
+  "landscape": true,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "header": {
+    "title": "Kết nối",
+    "side": "",
+    "tone": "strong"
+   },
+   "rows": [
+    {
+     "label": "Wi-Fi",
+     "value": "Bật",
+     "state": "idle"
+    },
+    {
+     "label": "Bluetooth",
+     "value": "Tắt",
+     "state": "idle"
+    },
+    {
+     "label": "Đồng bộ ngay",
+     "value": "Bộ 2 / 3",
+     "state": "focus"
+    }
+   ],
+   "infos": [
+    {
+     "value": "21:40",
+     "label": "Lần cuối"
+    }
+   ],
+   "show_progress": true,
+   "progress": {
+    "steps": 3,
+    "value": 2
+   }
+  }
+ }
+]

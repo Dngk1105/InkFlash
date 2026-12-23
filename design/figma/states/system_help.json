@@ -1,0 +1,496 @@
+[
+ {
+  "name": "system_help_list",
+  "landscape": false,
+  "bar": {
+   "left": "none",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   }
+  },
+  "data": {
+   "header": {
+    "title": "Trợ giúp",
+    "side": "",
+    "tone": "strong"
+   },
+   "first": [
+    {
+     "label": "Lùi",
+     "side": "bấm",
+     "gesture": "press_a"
+    },
+    {
+     "label": "Tới",
+     "side": "bấm",
+     "gesture": "press_b"
+    },
+    {
+     "label": "Quay lại",
+     "side": "giữ 0,6 s",
+     "gesture": "hold_short_a"
+    },
+    {
+     "label": "Chọn",
+     "side": "giữ 0,6 s",
+     "gesture": "hold_short_b"
+    }
+   ],
+   "second": [
+    {
+     "label": "Đóng",
+     "side": "bấm",
+     "gesture": "press_ab"
+    },
+    {
+     "label": "Về Home",
+     "side": "giữ 2 s",
+     "gesture": "hold_ab_short"
+    },
+    {
+     "label": "Tắt nguồn",
+     "side": "giữ 30 s",
+     "gesture": "hold_ab_long"
+    }
+   ]
+  }
+ },
+ {
+  "name": "system_help_edit",
+  "landscape": false,
+  "bar": {
+   "left": "none",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   }
+  },
+  "data": {
+   "header": {
+    "title": "Trợ giúp",
+    "side": "",
+    "tone": "strong"
+   },
+   "first": [
+    {
+     "label": "Giảm",
+     "side": "bấm",
+     "gesture": "press_a"
+    },
+    {
+     "label": "Tăng",
+     "side": "bấm",
+     "gesture": "press_b"
+    },
+    {
+     "label": "Huỷ",
+     "side": "giữ 0,6 s",
+     "gesture": "hold_short_a"
+    },
+    {
+     "label": "Lưu",
+     "side": "giữ 0,6 s",
+     "gesture": "hold_short_b"
+    }
+   ],
+   "second": [
+    {
+     "label": "Đóng",
+     "side": "bấm",
+     "gesture": "press_ab"
+    },
+    {
+     "label": "Về Home",
+     "side": "giữ 2 s",
+     "gesture": "hold_ab_short"
+    },
+    {
+     "label": "Tắt nguồn",
+     "side": "giữ 30 s",
+     "gesture": "hold_ab_long"
+    }
+   ]
+  }
+ },
+ {
+  "name": "system_help_card_front",
+  "landscape": false,
+  "bar": {
+   "left": "none",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   }
+  },
+  "data": {
+   "header": {
+    "title": "Trợ giúp",
+    "side": "",
+    "tone": "strong"
+   },
+   "first": [
+    {
+     "label": "Lật thẻ",
+     "side": "bấm",
+     "gesture": "press_b"
+    },
+    {
+     "label": "Thoát",
+     "side": "giữ 2 s",
+     "gesture": "hold_a"
+    }
+   ],
+   "second": [
+    {
+     "label": "Đóng",
+     "side": "bấm",
+     "gesture": "press_ab"
+    },
+    {
+     "label": "Về Home",
+     "side": "giữ 2 s",
+     "gesture": "hold_ab_short"
+    },
+    {
+     "label": "Tắt nguồn",
+     "side": "giữ 30 s",
+     "gesture": "hold_ab_long"
+    }
+   ]
+  }
+ },
+ {
+  "name": "system_help_card_back",
+  "landscape": false,
+  "bar": {
+   "left": "none",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   }
+  },
+  "data": {
+   "header": {
+    "title": "Trợ giúp",
+    "side": "",
+    "tone": "strong"
+   },
+   "first": [
+    {
+     "label": "Lại",
+     "side": "bấm",
+     "gesture": "press_a"
+    },
+    {
+     "label": "Tốt",
+     "side": "bấm",
+     "gesture": "press_b"
+    },
+    {
+     "label": "Khó",
+     "side": "giữ 0,6 s",
+     "gesture": "hold_short_a"
+    },
+    {
+     "label": "Dễ",
+     "side": "giữ 0,6 s",
+     "gesture": "hold_short_b"
+    }
+   ],
+   "second": [
+    {
+     "label": "Thoát",
+     "side": "giữ 2 s",
+     "gesture": "hold_a"
+    },
+    {
+     "label": "Đóng",
+     "side": "bấm",
+     "gesture": "press_ab"
+    },
+    {
+     "label": "Về Home",
+     "side": "giữ 2 s",
+     "gesture": "hold_ab_short"
+    },
+    {
+     "label": "Tắt nguồn",
+     "side": "giữ 30 s",
+     "gesture": "hold_ab_long"
+    }
+   ]
+  }
+ },
+ {
+  "name": "system_help_list_wide",
+  "landscape": true,
+  "bar": {
+   "left": "none",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   }
+  },
+  "data": {
+   "header": {
+    "title": "Trợ giúp",
+    "side": "",
+    "tone": "strong"
+   },
+   "first": [
+    {
+     "label": "Lùi",
+     "side": "bấm",
+     "gesture": "press_a"
+    },
+    {
+     "label": "Tới",
+     "side": "bấm",
+     "gesture": "press_b"
+    },
+    {
+     "label": "Quay lại",
+     "side": "giữ 0,6 s",
+     "gesture": "hold_short_a"
+    },
+    {
+     "label": "Chọn",
+     "side": "giữ 0,6 s",
+     "gesture": "hold_short_b"
+    }
+   ],
+   "second": [
+    {
+     "label": "Đóng",
+     "side": "bấm",
+     "gesture": "press_ab"
+    },
+    {
+     "label": "Về Home",
+     "side": "giữ 2 s",
+     "gesture": "hold_ab_short"
+    },
+    {
+     "label": "Tắt nguồn",
+     "side": "giữ 30 s",
+     "gesture": "hold_ab_long"
+    }
+   ]
+  }
+ },
+ {
+  "name": "system_help_edit_wide",
+  "landscape": true,
+  "bar": {
+   "left": "none",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   }
+  },
+  "data": {
+   "header": {
+    "title": "Trợ giúp",
+    "side": "",
+    "tone": "strong"
+   },
+   "first": [
+    {
+     "label": "Giảm",
+     "side": "bấm",
+     "gesture": "press_a"
+    },
+    {
+     "label": "Tăng",
+     "side": "bấm",
+     "gesture": "press_b"
+    },
+    {
+     "label": "Huỷ",
+     "side": "giữ 0,6 s",
+     "gesture": "hold_short_a"
+    },
+    {
+     "label": "Lưu",
+     "side": "giữ 0,6 s",
+     "gesture": "hold_short_b"
+    }
+   ],
+   "second": [
+    {
+     "label": "Đóng",
+     "side": "bấm",
+     "gesture": "press_ab"
+    },
+    {
+     "label": "Về Home",
+     "side": "giữ 2 s",
+     "gesture": "hold_ab_short"
+    },
+    {
+     "label": "Tắt nguồn",
+     "side": "giữ 30 s",
+     "gesture": "hold_ab_long"
+    }
+   ]
+  }
+ },
+ {
+  "name": "system_help_card_front_wide",
+  "landscape": true,
+  "bar": {
+   "left": "none",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   }
+  },
+  "data": {
+   "header": {
+    "title": "Trợ giúp",
+    "side": "",
+    "tone": "strong"
+   },
+   "first": [
+    {
+     "label": "Lật thẻ",
+     "side": "bấm",
+     "gesture": "press_b"
+    },
+    {
+     "label": "Thoát",
+     "side": "giữ 2 s",
+     "gesture": "hold_a"
+    }
+   ],
+   "second": [
+    {
+     "label": "Đóng",
+     "side": "bấm",
+     "gesture": "press_ab"
+    },
+    {
+     "label": "Về Home",
+     "side": "giữ 2 s",
+     "gesture": "hold_ab_short"
+    },
+    {
+     "label": "Tắt nguồn",
+     "side": "giữ 30 s",
+     "gesture": "hold_ab_long"
+    }
+   ]
+  }
+ },
+ {
+  "name": "system_help_card_back_wide",
+  "landscape": true,
+  "bar": {
+   "left": "none",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   }
+  },
+  "data": {
+   "header": {
+    "title": "Trợ giúp",
+    "side": "",
+    "tone": "strong"
+   },
+   "first": [
+    {
+     "label": "Lại",
+     "side": "bấm",
+     "gesture": "press_a"
+    },
+    {
+     "label": "Tốt",
+     "side": "bấm",
+     "gesture": "press_b"
+    },
+    {
+     "label": "Khó",
+     "side": "giữ 0,6 s",
+     "gesture": "hold_short_a"
+    },
+    {
+     "label": "Dễ",
+     "side": "giữ 0,6 s",
+     "gesture": "hold_short_b"
+    }
+   ],
+   "second": [
+    {
+     "label": "Thoát",
+     "side": "giữ 2 s",
+     "gesture": "hold_a"
+    },
+    {
+     "label": "Đóng",
+     "side": "bấm",
+     "gesture": "press_ab"
+    },
+    {
+     "label": "Về Home",
+     "side": "giữ 2 s",
+     "gesture": "hold_ab_short"
+    },
+    {
+     "label": "Tắt nguồn",
+     "side": "giữ 30 s",
+     "gesture": "hold_ab_long"
+    }
+   ]
+  }
+ }
+]

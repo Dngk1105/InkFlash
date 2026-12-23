@@ -166,6 +166,13 @@ def check_view(path, text):
         err(path, 0, f"tên view phải bắt đầu bằng tên app '{m.group(1)}_' để không trùng symbol khi link")
 
 
+def check_design_files():
+    """Every generated file must be what design/figma/snapshot.json gives."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import figma2ink
+    errors.extend(f"{path}: không khớp design/figma/snapshot.json; chạy python tools/figma2ink.py build" for path in figma2ink.stale())
+
+
 def component_dirs():
     for base in ("components", "templates/components"):
         top = os.path.join(ROOT, base)
@@ -440,6 +447,7 @@ def main():
         check_component(comp)
     if not args.no_format:
         check_format(code_files)
+    check_design_files()
     check_doc_links()
     check_terms()
     check_synced_docs()

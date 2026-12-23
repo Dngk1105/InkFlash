@@ -3,8 +3,8 @@
 
     python tools/build_all.py
 
-Các bước: tools/check.py → clang-tidy và host test (tools/gate.py) → host renderer vẽ view mẫu → công cụ sinh view chạy
-trên snapshot mẫu (tools/figma2ink/) rồi vẽ → build templates/ → build firmware (thêm board BB1) → stack
+Các bước: tools/check.py → clang-tidy và host test (tools/gate.py) → vẽ mọi màn và so ảnh chuẩn (tools/figma2ink.py) →
+build templates/ → build firmware (thêm board BB1) → stack
 frame và DIRAM (tools/gate.py).
 Dừng ở bước đầu tiên lỗi.
 """
@@ -33,13 +33,7 @@ def main():
     run("clang-tidy", [sys.executable, "tools/gate.py", "tidy"])
     run("Host test, GCC", [sys.executable, "tools/gate.py", "host"])
     run("Host test, sanitizer", [sys.executable, "tools/gate.py", "host-asan"])
-    run("Host renderer, view mẫu", [sys.executable, "tools/render_view.py", "example_view"], env)
-    for fixture, view in (("fixture", "flashcard_front_view"), ("fixture_wide", "flashcard_wide_view"),
-                          ("fixture_figma", "flashcard_front_view")):
-        out = os.path.join("build-render", "figma2ink")
-        run(f"Công cụ sinh view, {fixture}", [sys.executable, "tools/figma2ink.py", f"tools/figma2ink/{fixture}",
-                                              "--app", "flashcard", "--out", out])
-        run(f"Host renderer, {view}", [sys.executable, "tools/render_view.py", os.path.join(out, f"{view}.gen.h")], env)
+    run("So mọi màn với ảnh chuẩn", [sys.executable, "tools/figma2ink.py", "verify"], env)
 
     idf = shutil.which("idf.py") or shutil.which("idf.py.exe")
     if not idf:

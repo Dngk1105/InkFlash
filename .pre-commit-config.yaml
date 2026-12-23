@@ -15,6 +15,19 @@ repos:
         pass_filenames: false
         always_run: true
         verbose: true
+      - id: figma2ink
+        name: So mọi màn với ảnh chuẩn (figma2ink.py verify)
+        entry: python tools/figma2ink.py verify
+        language: system
+        pass_filenames: false
+        always_run: true
+        verbose: true
+      - id: figma2ink-test
+        name: Test của figma2ink
+        entry: python -m unittest discover -s tools/figma2ink_lib -t tools
+        language: system
+        pass_filenames: false
+        always_run: true
       - id: tidy
         name: clang-tidy và danh sách nợ
         entry: python tools/gate.py tidy

@@ -1,0 +1,393 @@
+[
+ {
+  "name": "settings_gesture",
+  "landscape": false,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "header": {
+    "title": "Gán gesture",
+    "side": "",
+    "tone": "strong"
+   },
+   "gestures": [
+    {
+     "label": "Lùi",
+     "gesture": "press_a",
+     "state": "idle"
+    },
+    {
+     "label": "Tới",
+     "gesture": "press_b",
+     "state": "idle"
+    },
+    {
+     "label": "Quay lại",
+     "gesture": "hold_short_a",
+     "state": "focus"
+    },
+    {
+     "label": "Chọn",
+     "gesture": "hold_short_b",
+     "state": "idle"
+    },
+    {
+     "label": "Trợ giúp",
+     "gesture": "press_ab",
+     "state": "idle"
+    }
+   ],
+   "options": [
+    {
+     "label": "Hiện khi bấm",
+     "value": "Bật",
+     "state": "idle"
+    },
+    {
+     "label": "Về mặc định",
+     "value": "",
+     "state": "idle"
+    }
+   ]
+  }
+ },
+ {
+  "name": "settings_gesture_capture",
+  "landscape": false,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "header": {
+    "title": "Gán gesture",
+    "side": "",
+    "tone": "strong"
+   },
+   "gestures": [
+    {
+     "label": "Lùi",
+     "gesture": "press_a",
+     "state": "idle"
+    },
+    {
+     "label": "Tới",
+     "gesture": "press_b",
+     "state": "idle"
+    },
+    {
+     "label": "Quay lại",
+     "gesture": "hold_short_a",
+     "state": "capture"
+    },
+    {
+     "label": "Chọn",
+     "gesture": "hold_short_b",
+     "state": "idle"
+    },
+    {
+     "label": "Trợ giúp",
+     "gesture": "press_ab",
+     "state": "idle"
+    }
+   ],
+   "options": [
+    {
+     "label": "Hiện khi bấm",
+     "value": "Bật",
+     "state": "idle"
+    },
+    {
+     "label": "Về mặc định",
+     "value": "",
+     "state": "idle"
+    }
+   ]
+  }
+ },
+ {
+  "name": "settings_gesture_wide",
+  "landscape": true,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "header": {
+    "title": "Gán gesture",
+    "side": "1 / 2",
+    "tone": "strong"
+   },
+   "gestures": [
+    {
+     "label": "Lùi",
+     "gesture": "press_a",
+     "state": "idle"
+    },
+    {
+     "label": "Tới",
+     "gesture": "press_b",
+     "state": "idle"
+    },
+    {
+     "label": "Quay lại",
+     "gesture": "hold_short_a",
+     "state": "focus"
+    },
+    {
+     "label": "Chọn",
+     "gesture": "hold_short_b",
+     "state": "idle"
+    }
+   ],
+   "options": []
+  }
+ },
+ {
+  "name": "settings_gesture_capture_wide",
+  "landscape": true,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "header": {
+    "title": "Gán gesture",
+    "side": "1 / 2",
+    "tone": "strong"
+   },
+   "gestures": [
+    {
+     "label": "Lùi",
+     "gesture": "press_a",
+     "state": "idle"
+    },
+    {
+     "label": "Tới",
+     "gesture": "press_b",
+     "state": "idle"
+    },
+    {
+     "label": "Quay lại",
+     "gesture": "hold_short_a",
+     "state": "capture"
+    },
+    {
+     "label": "Chọn",
+     "gesture": "hold_short_b",
+     "state": "idle"
+    }
+   ],
+   "options": []
+  }
+ },
+ {
+  "name": "settings_gesture_2_wide",
+  "landscape": true,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "header": {
+    "title": "Gán gesture",
+    "side": "2 / 2",
+    "tone": "strong"
+   },
+   "gestures": [
+    {
+     "label": "Trợ giúp",
+     "gesture": "press_ab",
+     "state": "focus"
+    }
+   ],
+   "options": [
+    {
+     "label": "Hiện khi bấm",
+     "value": "Bật",
+     "state": "idle"
+    },
+    {
+     "label": "Về mặc định",
+     "value": "",
+     "state": "idle"
+    }
+   ]
+  }
+ },
+ {
+  "name": "settings_gesture_edit",
+  "landscape": false,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "header": {
+    "title": "Gán gesture",
+    "side": "",
+    "tone": "strong"
+   },
+   "gestures": [
+    {
+     "label": "Lùi",
+     "gesture": "press_a",
+     "state": "idle"
+    },
+    {
+     "label": "Tới",
+     "gesture": "press_b",
+     "state": "idle"
+    },
+    {
+     "label": "Quay lại",
+     "gesture": "hold_short_a",
+     "state": "idle"
+    },
+    {
+     "label": "Chọn",
+     "gesture": "hold_short_b",
+     "state": "idle"
+    },
+    {
+     "label": "Trợ giúp",
+     "gesture": "press_ab",
+     "state": "idle"
+    }
+   ],
+   "options": [
+    {
+     "label": "Hiện khi bấm",
+     "value": "Bật",
+     "state": "edit_short",
+     "steps": {
+      "steps": 2,
+      "value": 2
+     }
+    },
+    {
+     "label": "Về mặc định",
+     "value": "",
+     "state": "idle"
+    }
+   ]
+  }
+ },
+ {
+  "name": "settings_gesture_edit_wide",
+  "landscape": true,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "header": {
+    "title": "Gán gesture",
+    "side": "2 / 2",
+    "tone": "strong"
+   },
+   "gestures": [
+    {
+     "label": "Trợ giúp",
+     "gesture": "press_ab",
+     "state": "idle"
+    }
+   ],
+   "options": [
+    {
+     "label": "Hiện khi bấm",
+     "value": "Bật",
+     "state": "edit_short",
+     "steps": {
+      "steps": 2,
+      "value": 2
+     }
+    },
+    {
+     "label": "Về mặc định",
+     "value": "",
+     "state": "idle"
+    }
+   ]
+  }
+ }
+]

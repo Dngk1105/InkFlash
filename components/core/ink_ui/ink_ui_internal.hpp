@@ -118,6 +118,9 @@ class Canvas {
     /** @return Size of `text` broken to `max_width` px in `style`. */
     [[nodiscard]] ink_ui_size_t text_measure(const char *text, int16_t max_width, const ink_ui_text_style_t &style) noexcept;
 
+    /** @return Bytes of `text` taken by its first `lines` lines. */
+    [[nodiscard]] size_t text_fit(const char *text, int16_t max_width, const ink_ui_text_style_t &style, uint8_t lines) noexcept;
+
     /** @return Size of the text drawn into `rect`. */
     ink_ui_size_t text_draw(ink_ui_rect_t rect, const char *text, const ink_ui_text_style_t &style, ink_ui_paint_t paint) noexcept;
 

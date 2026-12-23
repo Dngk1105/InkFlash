@@ -528,3 +528,13 @@ terms:
     meaning: 'ô cỡ cố định trên Home cho app đang chọn tự vẽ nội dung; dọc 240 × 223 px, ngang 192 × 240 px.'
     avoid: [ô Home, ô nội dung app]
     symbols: []
+  - id: golden
+    term: golden
+    meaning: 'ảnh chuẩn của một trạng thái màn, đã được duyệt; `figma2ink.py verify` so ảnh mới với nó từng pixel.'
+    avoid: []
+    symbols: []
+  - id: kit
+    term: kit
+    meaning: 'bộ component vẽ dùng chung, sinh từ page Kit trong Figma (`ink_kit`).'
+    avoid: []
+    symbols: []

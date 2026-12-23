@@ -329,6 +329,54 @@ static void test_align_uses_advance_width(void) {
     }
 }
 
+static const ink_ui_text_style_t s_body = {.font = &ink_ui_font_sans_16, .align = INK_UI_ALIGN_START};
+
+/* Purpose: text cut into pages must lose nothing and break where drawing breaks.
+ * Does: takes two lines at a time from a paragraph; checks that every part is two lines high at most, that no part ends
+ * inside a word, and that the parts add up to the whole text. */
+static void test_fit_splits_text_into_pages(void) {
+    const char  *text   = "Hạt mực không về hết vị trí cũ sau khi vẽ, nên hình trước còn in mờ lại trên màn.";
+    const size_t length = strlen(text);
+    size_t       at     = 0;
+    int          pages  = 0;
+    while (at < length) {
+        const size_t count = ink_ui_text_fit(&s_canvas, text + at, 208, &s_body, 2);
+        TEST_ASSERT_TRUE(count > 0 && at + count <= length);
+        char part[128] = {0};
+        memcpy(part, text + at, count);
+        TEST_ASSERT_LESS_OR_EQUAL_INT16(2 * 27, ink_ui_text_measure(&s_canvas, part, 208, &s_body).height);
+        TEST_ASSERT_TRUE(at + count == length || text[at + count - 1] == ' ');
+        at += count;
+        pages++;
+    }
+    TEST_ASSERT_EQUAL(2, pages);
+}
+
+/* Purpose: short text and bad arguments have a defined result.
+ * Does: asks for more lines than there are, for zero lines, and passes NULL. */
+static void test_fit_edge_cases(void) {
+    TEST_ASSERT_EQUAL(strlen("ngắn"), ink_ui_text_fit(&s_canvas, "ngắn", 208, &s_body, 3));
+    TEST_ASSERT_EQUAL(3, ink_ui_text_fit(&s_canvas, "ab\ncd", 208, &s_body, 1));
+    TEST_ASSERT_EQUAL(0, ink_ui_text_fit(&s_canvas, "abc", 208, &s_body, 0));
+    TEST_ASSERT_EQUAL(0, ink_ui_text_fit(&s_canvas, "", 208, &s_body, 1));
+    TEST_ASSERT_EQUAL(0, ink_ui_text_fit(&s_canvas, NULL, 208, &s_body, 1));
+    TEST_ASSERT_EQUAL(0, ink_ui_text_fit(&s_canvas, "abc", 208, NULL, 1));
+}
+
+/* Purpose: a cut line uses the whole width, as Figma does, and has no space before the ellipsis.
+ * Does: draws a two-word name that only fits partly; the drawn width must be close to the rect width, and the same as the
+ * width of the expected text measured on its own. */
+static void test_cut_line_is_filled_to_the_edge(void) {
+    const ink_ui_rect_t rect  = {0, 0, 128, 27};
+    const ink_ui_size_t drawn = ink_ui_text_draw(&s_canvas, rect, "English for Hardware Engineers", &s_body, INK_UI_PAINT_BLACK);
+    TEST_ASSERT_EQUAL_INT16(ink_ui_text_measure(&s_canvas, "English for Har…", 240, &s_body).width, drawn.width);
+
+    const int16_t       narrow = (int16_t)(ink_ui_text_measure(&s_canvas, "English for…", 240, &s_body).width + 3);
+    const ink_ui_size_t space =
+        ink_ui_text_draw(&s_canvas, (ink_ui_rect_t){0, 0, narrow, 27}, "English for Hardware", &s_body, INK_UI_PAINT_BLACK);
+    TEST_ASSERT_EQUAL_INT16(narrow - 3, space.width);
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_line_height_positive);
@@ -344,5 +392,8 @@ int main(void) {
     RUN_TEST(test_draw_pixels_only_inside_rect);
     RUN_TEST(test_line_longer_than_127_bytes_stays_whole);
     RUN_TEST(test_word_longer_than_line_buffer_breaks_cleanly);
+    RUN_TEST(test_fit_splits_text_into_pages);
+    RUN_TEST(test_fit_edge_cases);
+    RUN_TEST(test_cut_line_is_filled_to_the_edge);
     return UNITY_END();
 }

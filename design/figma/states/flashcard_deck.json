@@ -1,0 +1,95 @@
+[
+ {
+  "name": "flashcard_deck",
+  "landscape": false,
+  "bar": {
+   "left": "none",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   }
+  },
+  "data": {
+   "header": {
+    "title": "Tiếng Anh B2",
+    "side": "312 thẻ",
+    "tone": "plain"
+   },
+   "due": {
+    "value": "16",
+    "label": "thẻ hôm nay"
+   },
+   "stats": [
+    {
+     "value": "5",
+     "label": "Mới"
+    },
+    {
+     "value": "3",
+     "label": "Đang học"
+    },
+    {
+     "value": "8",
+     "label": "Đến hạn"
+    }
+   ],
+   "hint": {
+    "label": "Bắt đầu học",
+    "gesture": "hold_short_b"
+   },
+   "last": "Lần cuối: hôm qua, 20 thẻ"
+  }
+ },
+ {
+  "name": "flashcard_deck_wide",
+  "landscape": true,
+  "bar": {
+   "left": "none",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   }
+  },
+  "data": {
+   "header": {
+    "title": "Tiếng Anh B2",
+    "side": "312 thẻ",
+    "tone": "plain"
+   },
+   "due": {
+    "value": "16",
+    "label": "thẻ hôm nay"
+   },
+   "stats": [
+    {
+     "value": "5",
+     "label": "Mới"
+    },
+    {
+     "value": "3",
+     "label": "Đang học"
+    },
+    {
+     "value": "8",
+     "label": "Đến hạn"
+    }
+   ],
+   "hint": {
+    "label": "Bắt đầu học",
+    "gesture": "hold_short_b"
+   }
+  }
+ }
+]

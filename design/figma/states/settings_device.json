@@ -1,0 +1,108 @@
+[
+ {
+  "name": "settings_device",
+  "landscape": false,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "header": {
+    "title": "Máy",
+    "side": "",
+    "tone": "strong"
+   },
+   "infos": [
+    {
+     "value": "23/12 21:45",
+     "label": "Ngày giờ"
+    },
+    {
+     "value": "82%",
+     "label": "Pin"
+    },
+    {
+     "value": "38%",
+     "label": "Bộ nhớ trống"
+    },
+    {
+     "value": "320",
+     "label": "Số thẻ"
+    },
+    {
+     "value": "0.3.0",
+     "label": "Phiên bản"
+    }
+   ],
+   "erase": {
+    "label": "Xoá dữ liệu",
+    "value": "",
+    "state": "focus"
+   }
+  }
+ },
+ {
+  "name": "settings_device_wide",
+  "landscape": true,
+  "bar": {
+   "left": "hint",
+   "gesture": "idle",
+   "status": {
+    "icon": "wifi_20",
+    "signal": {
+     "level": 4
+    },
+    "battery": {
+     "level": 5
+    }
+   },
+   "text": "Chọn",
+   "hint_gesture": "hold_short_b"
+  },
+  "data": {
+   "header": {
+    "title": "Máy",
+    "side": "",
+    "tone": "strong"
+   },
+   "infos": [
+    {
+     "value": "23/12 21:45",
+     "label": "Ngày giờ"
+    },
+    {
+     "value": "82%",
+     "label": "Pin"
+    },
+    {
+     "value": "38%",
+     "label": "Bộ nhớ trống"
+    },
+    {
+     "value": "320",
+     "label": "Số thẻ"
+    },
+    {
+     "value": "0.3.0",
+     "label": "Phiên bản"
+    }
+   ],
+   "erase": {
+    "label": "Xoá dữ liệu",
+    "value": "",
+    "state": "focus"
+   }
+  }
+ }
+]

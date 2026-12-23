@@ -48,7 +48,8 @@ Bốn nhóm họa cụ khai báo đầy đủ tại `ink_ui.h`:
 
 - **Primitive:** `fill`, `stroke`, `line`, `bitmap` 1 bit.
 - **Paint:** màu mong muốn (`red`, `green`, `blue`) và mode (`COPY` / `XOR`).
-- **Text:** đo chữ, vẽ chữ UTF-8 xuống dòng theo từ, giới hạn số dòng, cắt dấu ba chấm, căn trái/giữa/phải.
+- **Text:** đo chữ, vẽ chữ UTF-8 xuống dòng theo từ, giới hạn số dòng, cắt bằng dấu ba chấm
+  (dòng cuối điền đầy tới mép như Figma), căn trái/giữa/phải, đếm số byte vừa trong n dòng để chia trang.
 - **Ruler:** `inset`, `split` (fixed + flex), `align` thuần số học, không cần canvas.
 
 Paint giữ màu mong muốn để tách app khỏi pixel format. Ánh xạ sang `K1`:
@@ -60,7 +61,7 @@ Paint giữ màu mong muốn để tách app khỏi pixel format. Ánh xạ sang
 
 ### Font
 
-Font là dữ liệu const trong flash theo định dạng U8g2, sinh bởi `tools/u8g2_font.py` hoặc `tools/u8g2_font_ttf.py` vào
+Font là dữ liệu const trong flash theo định dạng U8g2, sinh bởi các script `tools/u8g2_font*.py` vào
 `components/core/ink_ui/fonts/`. Danh sách symbol font (`ink_ui_font_*`), chiều cao dòng và độ phủ ký tự khai báo trực
 tiếp tại `ink_ui.h`. Font có dấu chồng cao (như `tiny5_*`) dùng `line_gap` âm để thu gọn khoảng cách dòng.
 

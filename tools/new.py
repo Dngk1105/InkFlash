@@ -26,9 +26,8 @@ KINDS = {
 }
 
 TEXT_EXT = (".c", ".cpp", ".h", ".hpp", ".txt", ".cmake", ".json")
-# Extra tokens renamed per kind, after the main token: the sample view of the app template
-# (docs/design/figma-to-code.md) and its accessor ink::app_<name>().
-EXTRA_TOKENS = {"app": (("example_view", "{name}_view"), ("app_example", "app_{name}"))}
+# Extra tokens renamed per kind, after the main token: the accessor ink::app_<name>() of the app template.
+EXTRA_TOKENS = {"app": (("app_example", "app_{name}"),)}
 DESIGN_RE = re.compile(r"(?:Design|Thiết kế): docs/[\w/.-]+\.md")
 CMAKE_INCLUDE_RE = re.compile(r"include\(\$\{CMAKE_CURRENT_LIST_DIR\}/[./]*cmake/ink\.cmake\)")
 

@@ -89,6 +89,11 @@ class Canvas {
         return ink_ui_text_measure(&raw_, text, max_width, &style);
     }
 
+    /** @brief Bytes of `text` taken by its first `lines` lines. See ink_ui_text_fit(). */
+    [[nodiscard]] size_t text_fit(const char *text, int16_t max_width, const ink_ui_text_style_t &style, uint8_t lines) noexcept {
+        return ink_ui_text_fit(&raw_, text, max_width, &style, lines);
+    }
+
     /** @brief Draw text inside `rect`; returns the size drawn. See ink_ui_text_draw(). */
     ink_ui_size_t text_draw(ink_ui_rect_t rect, const char *text, const ink_ui_text_style_t &style, ink_ui_paint_t paint) noexcept {
         return ink_ui_text_draw(&raw_, rect, text, &style, paint);

@@ -210,15 +210,21 @@ TextLayout Canvas::break_lines(const char *text, int16_t max_width) noexcept {
     return layout;
 }
 
-/* Shorten `last` until it plus the ellipsis fits max_width, and update its width to include the ellipsis. */
+/* The cut last line, as in Figma: as many characters as fit max_width together with the ellipsis, also from inside the
+ * next word, and no space before the ellipsis. The width includes the ellipsis. */
 TextLine Canvas::with_ellipsis(const TextLine &last, int16_t max_width) noexcept {
     TextLine      result = last;
     u8g2_t       &u8g2   = screen().u8g2;
     const int16_t el_w   = advance_width(u8g2, ellipsis_text(u8g2));
 
+    for (const char *next = result.start + result.length; *next != '\0' && *next != '\n'; next = result.start + result.length) {
+        const size_t longer = result.length + utf8_char_len(*next);
+        if (longer >= kSpanBytes || measure_span({result.start, longer}) + el_w > max_width) { break; }
+        result.length = static_cast<uint16_t>(longer);
+    }
     while (result.length > 0) {
         const int16_t text_w = measure_span(result.text());
-        if (text_w + el_w <= max_width) {
+        if (text_w + el_w <= max_width && result.start[result.length - 1] != ' ') {
             result.width = to_i16(text_w + el_w);
             return result;
         }
@@ -280,6 +286,13 @@ ink_ui_size_t Canvas::text_measure(const char *text, int16_t max_width, const in
     return layout.size(font_line_height(), style.line_gap);
 }
 
+size_t Canvas::text_fit(const char *text, int16_t max_width, const ink_ui_text_style_t &style, uint8_t lines) noexcept {
+    if (style.font == nullptr || max_width <= 0 || lines == 0 || lines >= kMaxLines) { return 0; }
+    select_font(*style.font);
+    const TextLayout layout = break_lines(text, max_width);
+    return layout.count > lines ? static_cast<size_t>(layout.items[lines].start - text) : std::strlen(text);
+}
+
 ink_ui_size_t Canvas::text_draw(ink_ui_rect_t rect, const char *text, const ink_ui_text_style_t &style, ink_ui_paint_t paint) noexcept {
     if (!ready() || text == nullptr || style.font == nullptr || rect.width <= 0 || rect.height <= 0) { return {}; }
     select_font(*style.font);
@@ -310,6 +323,11 @@ int16_t ink_ui_text_line_height(ink_ui_canvas_t *canvas, const ink_ui_font_t *fo
 ink_ui_size_t ink_ui_text_measure(ink_ui_canvas_t *canvas, const char *text, int16_t max_width, const ink_ui_text_style_t *style) {
     if (canvas == nullptr || text == nullptr || style == nullptr) { return {}; }
     return Canvas(*canvas).text_measure(text, max_width, *style);
+}
+
+size_t ink_ui_text_fit(ink_ui_canvas_t *canvas, const char *text, int16_t max_width, const ink_ui_text_style_t *style, uint8_t lines) {
+    if (canvas == nullptr || text == nullptr || style == nullptr) { return 0; }
+    return Canvas(*canvas).text_fit(text, max_width, *style, lines);
 }
 
 ink_ui_size_t ink_ui_text_draw(ink_ui_canvas_t *canvas, ink_ui_rect_t rect, const char *text, const ink_ui_text_style_t *style,
